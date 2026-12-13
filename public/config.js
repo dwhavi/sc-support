@@ -1,4 +1,4 @@
-// SC Fitting Sim 서비스 연결 설정.
+// SC Support 서비스 연결 설정.
 // 이 파일은 공개 저장소에 올라가도 되는 값만 둔다 (URL, 공개 anon 키, 서버 ID).
 // anon 키는 공개돼도 RLS로 보호되는 공개용 키다. 서비스 롤 키·봇 토큰은 절대 여기 두지 않는다.
 // 설정 방법은 docs/SETUP_DISCORD_SUPABASE.md 참고.

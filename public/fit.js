@@ -1,4 +1,4 @@
-// SC Fitting Sim — 최적 피팅 템플릿 + 구매처 (app.js 뒤에 로드, app.js 전역을 사용)
+// SC Support — 최적 피팅 템플릿 + 구매처 (app.js 뒤에 로드, app.js 전역을 사용)
 // - 취향(전투/스텔스/이동/방어/균형) 프리셋 -> 부품 조합 탐색 (fitStats 를 평가 함수로 재사용)
 // - 구매처: shops.json (fetch_shops.py 가 UEX Corp API 에서 생성한 스냅샷, 커뮤니티 제보 기반)
 (function () {

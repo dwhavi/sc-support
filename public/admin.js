@@ -1,4 +1,4 @@
-// SC Fitting Sim — 관리 화면 (관리자 전용)
+// SC Support — 관리 화면 (관리자 전용)
 // 권한 검사는 서버 RLS가 최종 담당. 여기서는 화면 노출만 가린다.
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -299,3 +299,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
+
+document.getElementById('brandTitle')?.addEventListener('click',()=>{location.href='./';});

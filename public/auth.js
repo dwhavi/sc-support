@@ -1,4 +1,4 @@
-// SC Fitting Sim — Discord 로그인과 권한 동기화 (1단계)
+// SC Support — Discord 로그인과 권한 동기화 (1단계)
 // config.js 값이 비어 있으면 로그인은 "준비 중"으로만 표시하고 사이트는 지금과 같이 동작한다.
 (function () {
   const cfg = window.SCFIT_CONFIG || {};

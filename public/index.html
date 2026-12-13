@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SC Fitting Sim — Star Citizen 함선 피팅 시뮬레이터</title>
+<title>SC Support — Star Citizen 함선 피팅·도감·채광</title>
 <style>
 :root{--bg:#0b0f14;--panel:#131a23;--line:#233041;--txt:#d7e1ec;--dim:#8aa0b4;--acc:#4cc2ff;--warn:#ffb454;--bad:#ff6b6b;--ok:#51d88a;--down:#5aa9ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,system-ui,"Noto Sans KR",sans-serif;font-size:14px}
 header{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 header h1{font-size:17px;margin:0}header small{color:var(--dim)}
+.brand{cursor:pointer;user-select:none}.brand:hover{color:var(--acc)}
 .main-nav{display:flex;gap:6px}
 .main-nav button{font-size:13px;padding:7px 14px;font-weight:700}
 .main-nav button.active{background:#12314a;color:var(--acc);border-color:var(--acc)}
@@ -283,7 +284,7 @@ body.cx-modal-open{overflow:hidden}
 </head>
 <body>
 <header>
-<h1>🚀 SC Fitting Sim</h1><small>Star Citizen 함선 피팅 시뮬레이터 (MVP · 데이터: scunpacked + FleetYards)</small>
+<h1 id="brandTitle" class="brand" title="새로고침">🚀 SC Support</h1><small>Star Citizen 함선 피팅 시뮬레이터 (MVP · 데이터: scunpacked + FleetYards)</small>
 <nav class="main-nav" id="mainNav">
   <button data-view="fitting" class="active">함선피팅</button>
   <button data-view="codex">스타도감</button>
@@ -462,7 +463,7 @@ body.cx-modal-open{overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=1"></script>
 <script src="auth.js?v=1"></script>
-<script src="app.js?v=152"></script>
+<script src="app.js?v=153"></script>
 <script src="fit.js?v=11"></script>
 <script src="cloud.js?v=5"></script>
 <script src="codex.js?v=21"></script>

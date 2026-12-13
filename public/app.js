@@ -1,4 +1,4 @@
-// SC Fitting Sim MVP — db.json + FleetYards live hardpoints
+// SC Support MVP — db.json + FleetYards live hardpoints
 let DB = null, FY = [];
 let SHIP_STATUS = null; // public/ship_status.json — 인게임 구현 감사 결과 (2026-11-21)
 let curShip = '';
@@ -45,6 +45,8 @@ const NO_POWER_KINDS = new Set(['missile']);
 // pw 미보유 부품만 PowerDraw 추정치로 폴백(estCount 로 집계).
 
 const $ = id => document.getElementById(id);
+// 왼쪽 상단 타이틀 클릭 시 현재 페이지를 새로고침한다.
+$('brandTitle')?.addEventListener('click',()=>location.reload());
 const fmt = n => n == null ? '—' : (Math.round(n * 10) / 10).toLocaleString('en-US');
 
 // 병합된 무기 별칭 클래스 -> 대표 클래스 (2026-11-28 무기 중복 정리, weapon_variants.py)

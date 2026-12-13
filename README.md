@@ -1,6 +1,6 @@
-# SC Fitting Sim
+# SC Support
 
-Star Citizen 함선 피팅 시뮬레이터 — 정적 SPA (vanilla JS, 빌드 도구 없음).
+Star Citizen 지원 도구 — 함선 피팅, 스타 도감, 미션 도감, 채광도감을 한곳에서 보는 정적 SPA (vanilla JS, 빌드 도구 없음).
 
 **https://sc-fitting-sim.vercel.app**
 

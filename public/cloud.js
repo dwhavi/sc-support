@@ -1,4 +1,4 @@
-// SC Fitting Sim — 서버 피팅 저장/불러오기 (로그인 필요, 2단계)
+// SC Support — 서버 피팅 저장/불러오기 (로그인 필요, 2단계)
 // 공개 피팅만 RLS로 직접 읽는다. 그룹 지정 피팅과 본인 목록은 fittings-api
 // Edge Function이 Discord 역할을 즉시 재검증한 뒤 중개한다. 이 파일은 화면과 요청만 담당.
 (function () {
