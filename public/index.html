@@ -63,6 +63,7 @@ button.on:hover{background:#134d2e}
 #status{font-size:12px;color:var(--dim);margin-top:6px}
 .auth-area{margin-left:auto;display:flex;gap:8px;align-items:center}
 .auth-btn{font-size:12px;padding:5px 10px}
+.download-btn{font-size:12px;padding:5px 10px;background:#0e2a1e;color:var(--ok);border:1px solid #1e6e3e;border-radius:6px;text-decoration:none;font-weight:700;white-space:nowrap}.download-btn:hover{background:#123524}
 .auth-btn:disabled{opacity:.5;cursor:default}
 .auth-chip{font-size:12px;color:var(--txt);background:#0e141c;border:1px solid var(--line);border-radius:6px;padding:5px 9px}
 .auth-admin{color:var(--acc);font-size:12px;text-decoration:none;border:1px solid #1e4a6e;border-radius:6px;padding:5px 9px;background:#12314a}
@@ -284,14 +285,14 @@ body.cx-modal-open{overflow:hidden}
 </head>
 <body>
 <header>
-<h1 id="brandTitle" class="brand" title="새로고침">🚀 SC Support</h1><small>Star Citizen 함선 피팅 시뮬레이터 (MVP · 데이터: scunpacked + FleetYards)</small>
+<h1 id="brandTitle" class="brand" title="새로고침">🚀 SC Support</h1>
 <nav class="main-nav" id="mainNav">
-  <button data-view="fitting" class="active">함선피팅</button>
+  <button data-view="fitting" class="active">함선도감</button>
   <button data-view="codex">스타도감</button>
   <button data-view="mission">미션도감</button>
   <button data-view="mining">채광도감</button>
 </nav>
-<div id="authArea" class="auth-area"></div>
+<div class="auth-area"><a class="download-btn" href="https://github.com/dwhavi/Sc_PadSupport/releases/latest/download/Sc_PadSupport.exe" title="Sc_PadSupport 최신본 다운로드">⬇ Sc_PadSupport 다운로드</a><div id="authArea" style="display:contents"></div></div>
 </header>
 <div id="msticky">
 <div id="mstats">
