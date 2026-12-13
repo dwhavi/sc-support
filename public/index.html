@@ -174,8 +174,11 @@ main>*{min-width:0}.stat{min-width:0;overflow-wrap:anywhere}
 #missionView[hidden]{display:none}
 #miningView{display:block;max-width:1760px}
 #miningView[hidden]{display:none}
-.mm-check{display:flex;align-items:center;gap:4px;font-size:12px;background:#0e141c;border:1px solid var(--line);border-radius:999px;padding:4px 10px 4px 6px;cursor:pointer}
-.mm-check input{width:auto;margin:0;flex:none}
+.mm-check{display:flex;align-items:center;gap:7px;font-size:13px;line-height:1.4;white-space:nowrap;background:#0e141c;border:1px solid var(--line);border-radius:999px;padding:8px 16px 8px 10px;cursor:pointer;flex:0 0 auto}
+.mm-check input{width:16px;height:16px;margin:0;flex:0 0 auto;padding:0}
+.mm-method-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.mm-method-row .mm-check{min-width:170px;justify-content:flex-start;font-size:14px;padding:10px 20px 10px 14px}
+.mm-method-row .mm-check input{width:18px;height:18px}
 .mm-loc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
 .mm-rank{color:var(--acc);font-weight:700;font-size:12px}
 .mm-total{color:var(--warn);font-weight:700;font-variant-numeric:tabular-nums}
@@ -398,7 +401,7 @@ body.cx-modal-open{overflow:hidden}
     <h2>⛏️ 채광도감 — 방법·항성계·광물 선택</h2>
     <div class="cx-sub" style="margin-bottom:8px">채광 방법, 항성계, 광물을 체크박스로 고르면 선택한 광물들의 출현 확률을 위치별로 취합해 확률 합산이 높은 순으로 보여줍니다. 확률 합산은 각 광물을 독립으로 본 참고 지표입니다.</div>
     <div class="sec-h">1. 채광 방법</div>
-    <div class="cx-filters" id="mmMethodChecks" style="margin-top:4px"></div>
+    <div class="mm-method-row" id="mmMethodChecks"></div>
     <div class="sec-h" style="margin-top:10px">2. 항성계</div>
     <div class="cx-filters" id="mmSystemChecks" style="margin-top:4px"></div>
     <div class="sec-h" style="margin-top:10px">3. 광물 (여러 개 선택 가능)</div>
