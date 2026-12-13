@@ -1366,10 +1366,43 @@ function updateStats() {
 // 세 축을 각각 계산한다. 레이더 상수는 크기로 결정 (S0 .7 / S1 .8 / S2 .9 / S3+ .95).
 // S3 상수는 가이드에서 추정값이라 감도 최댓값(0.95)으로 보수적으로 둔다.
 // 전력 Qn 은 SPViewer 규칙을 그대로 쓴다 (PowerRanges 구간 Modifier).
-let DETECT = { targetSlug: '', noise: 0, axis: 'max' };
+let DETECT = { targetSlug: '', targetRadar: '', noise: 0 };
 function radarConst(size) {
   const s = Number(size || 0);
   return s <= 0 ? 0.7 : s === 1 ? 0.8 : s === 2 ? 0.9 : 0.95;
+}
+function opponentRadarSlots(slug) {
+  const all = (window.SHIP_SLOTS && window.SHIP_SLOTS.slots) || [];
+  return all.filter(s => s.slug === slug && s.port && s.port.category === 'radar' && s.port.source === 'game_files');
+}
+function opponentRadarOptions(tgt) {
+  // 상대 함선 레이더 슬롯(크기)마다 탑재 가능한 플레이 레이더 전체를 나열한다.
+  // 순정 장착품(scKey)은 기본 선택으로 표시한다. DB에 없는 순정품은 옵션에 넣되 수치는 —.
+  const out = [];
+  const seen = new Set();
+  for (const s of opponentRadarSlots(tgt.slug)) {
+    const sz = s.port.maxSize;
+    const stockKey = (s.port.component || {}).scKey || '';
+    const stockCls = stockKey ? ((DB.radars || []).find(c => (c.class || '').toLowerCase() === String(stockKey).toLowerCase()) || null) : null;
+    for (const c of (optionsFor('radar', sz) || [])) {
+      if (!c || seen.has(c.class)) continue;
+      // placeholder/스톡 전용 변형은 선택 목록에서 제외한다 (fit.js okName 규칙과 동일)
+      if (/PLACEHOLDER/i.test(c.name || '') || c.radarStockOnly) continue;
+      seen.add(c.class);
+      out.push({ c, stock: !!(stockCls && c.class === stockCls.class), slotSize: sz });
+    }
+    if (stockCls && !seen.has(stockCls.class)) {
+      seen.add(stockCls.class);
+      out.push({ c: stockCls, stock: true, slotSize: sz });
+    }
+  }
+  out.sort((a, b) => (a.c.size - b.c.size) || ((a.c.name || '').localeCompare(b.c.name || '')));
+  return out;
+}
+function opponentRadarQn(c) {
+  // 상대 전력 배분은 모델링하지 않는다: 탑재 레이더의 최대 핍(pw)에서 Qn을 구한다.
+  const units = c && c.pw != null ? Math.max(1, Math.ceil(c.pw)) : 1;
+  return qnSpv(units, c ? c.pranges : null);
 }
 function fitEmissionOf(ship) {
   // 현재 화면의 배출값은 스톡 총합을 쓴다. 부품 교체에 따른 EM 보정은
@@ -1394,6 +1427,13 @@ function renderDetect() {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const ships = (DB.ships || []).slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   const opts = ships.map(s => `<option value="${esc(s.slug)}"${s.slug === DETECT.targetSlug ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
+  const oppRanks = opponentRadarOptions(tgt);
+  const oppStock = oppRanks.find(o => o.stock) || null;
+  if (!DETECT.targetRadar || !oppRanks.some(o => o.c.class === DETECT.targetRadar)) DETECT.targetRadar = oppStock ? oppStock.c.class : (oppRanks[0] ? oppRanks[0].c.class : '');
+  const oppSel = oppRanks.find(o => o.c.class === DETECT.targetRadar) || null;
+  const oppRadarOpts = oppRanks.length
+    ? oppRanks.map(o => `<option value="${esc(o.c.class)}"${o.c.class === DETECT.targetRadar ? ' selected' : ''}>${esc(o.c.name || o.c.class)} S${o.c.size}${o.stock ? ' · 순정' : ''} · ${o.c.pw != null ? o.c.pw + '핍' : '핍 ?'}</option>`).join('')
+    : '<option value="">탑재 가능한 레이더 없음</option>';
   const radars = f && f.radars && f.radars.length ? f.radars : [];
   const rows = [];
   if (!radars.length) {
@@ -1416,29 +1456,38 @@ function renderDetect() {
       rows.push(`<div class="stat"><div class="v" style="font-size:16px">${outRange}</div><div class="k">${esc(r.c.name || '레이더')} S${r.c.size} · ${r.off ? 'OFF' : r.units + '/' + r.maxUnits + '핍'} · Qn ${qn}<br>감지: EM ${rangeFor(tgtEm, 'EM')} · IR ${rangeFor(tgtIr, 'IR')} · CS ${rangeFor(tgtCs, 'CS')}${best ? ` · 최대 ${esc(best[0])}` : ''}</div></div>`);
     }
   }
-  // 내가 들키는 거리: 내 배출값을 크기별 대표 레이더(감도)로 계산
-  const leak = [];
-  for (const [sz, sens] of [[0, 0.75], [1, 0.8], [2, 0.9], [3, 0.95]]) {
-    const cand = [['EM', myEm, sens], ['IR', myIr, sens], ['CS', myMaxCs, sz >= 3 ? sens : sens]];
-    const b = cand.filter(c => c[1] != null).sort((a, b2) => b2[1] - a[1])[0];
-    const rng = b ? Math.max(0, (b[1] - (DETECT.noise || 0)) * radarConst(sz) * b[2]) : null;
-    leak.push(`S${sz} ${rng == null ? '—' : fmt(rng) + 'm'}${b ? '(' + b[0] + ')' : ''}`);
+  // 내가 들키는 거리: 선택한 상대 레이더 기준으로 계산한다 (상대 전력 배분은 최대 핍 가정).
+  let leakText;
+  if (oppSel) {
+    const oc = oppSel.c;
+    const osens = (oc.detection && oc.detection.Sensitivity) || {};
+    const oq = opponentRadarQn(oc);
+    const cand = [['EM', myEm, osens.EM], ['IR', myIr, osens.IR], ['CS', myMaxCs, osens.CS]]
+      .filter(v => v[1] != null);
+    const b = cand.sort((a, b2) => b2[1] - a[1])[0];
+    const rng = b ? Math.max(0, (b[1] - (DETECT.noise || 0)) * radarConst(oc.size) * (b[2] || 1) * oq) : null;
+    leakText = rng == null ? '—' : fmt(rng) + 'm' + (b ? ` (${b[0]} 기준 · ${esc(oc.name || oc.class)} S${oc.size} · 최대 ${oc.pw != null ? oc.pw : '?'}핍 Qn ${oq})` : '');
+  } else {
+    leakText = '상대 레이더 슬롯 없음';
   }
   const csNote = ship.cs ? `CS X ${fmt(ship.cs.X)} · Y ${fmt(ship.cs.Y)} · Z ${fmt(ship.cs.Z)} (축별 거리 차이 있음)` : 'CS 원본값 없음 — EM/IR 중 큰 값으로만 추정';
   el.innerHTML = `
     <div class="detect-ctl">
       <label>상대 함선<select id="detectTarget">${opts}</select></label>
+      <label>상대 레이더<select id="detectRadar">${oppRadarOpts}</select></label>
       <label>배경 잡음<input id="detectNoise" type="number" min="0" step="100" value="${DETECT.noise || 0}"></label>
     </div>
     <div class="stats">${rows.join('')}</div>
     <div style="font-size:12px;margin-top:8px;line-height:1.7">
-      <b>내가 들키는 거리</b> (상대 레이더 크기별 최대 배출 기준): ${leak.join(' · ')}<br>
+      <b>내가 들키는 거리</b> (선택한 상대 레이더 기준): ${leakText}<br>
       <span style="color:var(--dim)">내 배출 — EM ${fmt(myEm)} · IR ${fmt(myIr)} · ${csNote}</span><br>
       <span style="color:var(--dim)">상대 배출 — EM ${fmt(tgtEm)} · IR ${fmt(tgtIr)} · CS ${tgt.cs ? 'X ' + fmt(tgt.cs.X) + ' / Y ' + fmt(tgt.cs.Y) + ' / Z ' + fmt(tgt.cs.Z) : '원본 없음'}</span>
     </div>
     <div class="detect-note">공식(공개 가이드 단순식): 감지거리 = max(0, 배출값 − 배경잡음) × 레이더 상수(크기별) × 감도 × 전력 Qn. 배출값은 EM·IR·CS 중 가장 큰 값 하나만 사용합니다. 레이더 핍 배분을 바꾸면 거리와 Qn이 함께 변합니다. SPViewer 최신 번들의 정확한 감도 적용식은 실행 승인 제한으로 확인하지 못해, 공개 공식과 게임 덤프 PowerRanges를 이용한 추정치입니다. 실제 게임 탐지 거리는 환경·각도·배경에 따라 달라집니다.</div>`;
   const sel = document.getElementById('detectTarget');
-  if (sel) sel.onchange = () => { DETECT.targetSlug = sel.value; renderDetect(); };
+  if (sel) sel.onchange = () => { DETECT.targetSlug = sel.value; DETECT.targetRadar = ''; renderDetect(); };
+  const rsel = document.getElementById('detectRadar');
+  if (rsel) rsel.onchange = () => { DETECT.targetRadar = rsel.value; renderDetect(); };
   const nz = document.getElementById('detectNoise');
   if (nz) nz.onchange = () => { DETECT.noise = Math.max(0, Number(nz.value) || 0); renderDetect(); };
 }
