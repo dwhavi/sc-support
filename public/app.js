@@ -1366,7 +1366,7 @@ function updateStats() {
 // 세 축을 각각 계산한다. 레이더 상수는 크기로 결정 (S0 .7 / S1 .8 / S2 .9 / S3+ .95).
 // S3 상수는 가이드에서 추정값이라 감도 최댓값(0.95)으로 보수적으로 둔다.
 // 전력 Qn 은 SPViewer 규칙을 그대로 쓴다 (PowerRanges 구간 Modifier).
-let DETECT = { targetSlug: '', targetRadar: '', noise: 0 };
+let DETECT = { targetSlug: '', targetRadar: '', targetPips: null, noise: 0 };
 function radarConst(size) {
   const s = Number(size || 0);
   return s <= 0 ? 0.7 : s === 1 ? 0.8 : s === 2 ? 0.9 : 0.95;
@@ -1399,10 +1399,16 @@ function opponentRadarOptions(tgt) {
   out.sort((a, b) => (a.c.size - b.c.size) || ((a.c.name || '').localeCompare(b.c.name || '')));
   return out;
 }
-function opponentRadarQn(c) {
-  // 상대 전력 배분은 모델링하지 않는다: 탑재 레이더의 최대 핍(pw)에서 Qn을 구한다.
-  const units = c && c.pw != null ? Math.max(1, Math.ceil(c.pw)) : 1;
-  return qnSpv(units, c ? c.pranges : null);
+function opponentRadarQn(c, pips) {
+  // 상대 전력 배분: 선택한 핍 수(기본 최대 pw)에서 Qn을 구한다.
+  const maxU = c && c.pw != null ? Math.max(1, Math.ceil(c.pw)) : 1;
+  const units = pips == null ? maxU : Math.max(0, Math.min(maxU, Math.round(pips)));
+  return { qn: qnSpv(units, c ? c.pranges : null), units, maxUnits: maxU };
+}
+function aimAssistText(c) {
+  const aa = c && c.detection && c.detection.AimAssist;
+  if (!aa || aa.DistanceMaxAssignment == null) return '조준보조 —';
+  return `조준보조 ${fmt(aa.DistanceMaxAssignment)}m`;
 }
 function fitEmissionOf(ship) {
   // 현재 화면의 배출값은 스톡 총합을 쓴다. 부품 교체에 따른 EM 보정은
@@ -1431,6 +1437,10 @@ function renderDetect() {
   const oppStock = oppRanks.find(o => o.stock) || null;
   if (!DETECT.targetRadar || !oppRanks.some(o => o.c.class === DETECT.targetRadar)) DETECT.targetRadar = oppStock ? oppStock.c.class : (oppRanks[0] ? oppRanks[0].c.class : '');
   const oppSel = oppRanks.find(o => o.c.class === DETECT.targetRadar) || null;
+  const oppMaxPips = oppSel && oppSel.c.pw != null ? Math.max(1, Math.ceil(oppSel.c.pw)) : 0;
+  if (!oppRanks.length || !oppSel) DETECT.targetPips = 0;
+  else if (DETECT.targetPips == null) DETECT.targetPips = oppMaxPips;
+  else DETECT.targetPips = Math.max(0, Math.min(oppMaxPips, Math.round(DETECT.targetPips)));
   const oppRadarOpts = oppRanks.length
     ? oppRanks.map(o => `<option value="${esc(o.c.class)}"${o.c.class === DETECT.targetRadar ? ' selected' : ''}>${esc(o.c.name || o.c.class)} S${o.c.size}${o.stock ? ' · 순정' : ''} · ${o.c.pw != null ? o.c.pw + '핍' : '핍 ?'}</option>`).join('')
     : '<option value="">탑재 가능한 레이더 없음</option>';
@@ -1453,7 +1463,7 @@ function renderDetect() {
         const sig = best[0] === 'EM' ? tgtEm : best[0] === 'IR' ? tgtIr : tgtCs;
         return fmt(Math.max(0, (sig - (DETECT.noise || 0)) * radarConst(r.c.size) * (sens[best[0].startsWith('CS') ? 'CS' : best[0]] || 1) * qn)) + 'm';
       })();
-      rows.push(`<div class="stat"><div class="v" style="font-size:16px">${outRange}</div><div class="k">${esc(r.c.name || '레이더')} S${r.c.size} · ${r.off ? 'OFF' : r.units + '/' + r.maxUnits + '핍'} · Qn ${qn}<br>감지: EM ${rangeFor(tgtEm, 'EM')} · IR ${rangeFor(tgtIr, 'IR')} · CS ${rangeFor(tgtCs, 'CS')}${best ? ` · 최대 ${esc(best[0])}` : ''}</div></div>`);
+      rows.push(`<div class="stat"><div class="v" style="font-size:16px">${outRange}</div><div class="k">${esc(r.c.name || '레이더')} S${r.c.size} · ${r.off ? 'OFF' : r.units + '/' + r.maxUnits + '핍'} · Qn ${qn} · EM ${fmt(r.c.em)} · ${aimAssistText(r.c)}<br>감지: EM ${rangeFor(tgtEm, 'EM')} · IR ${rangeFor(tgtIr, 'IR')} · CS ${rangeFor(tgtCs, 'CS')}${best ? ` · 최대 ${esc(best[0])}` : ''}</div></div>`);
     }
   }
   // 내가 들키는 거리: 선택한 상대 레이더 기준으로 계산한다 (상대 전력 배분은 최대 핍 가정).
@@ -1461,12 +1471,13 @@ function renderDetect() {
   if (oppSel) {
     const oc = oppSel.c;
     const osens = (oc.detection && oc.detection.Sensitivity) || {};
-    const oq = opponentRadarQn(oc);
+    const oqInfo = opponentRadarQn(oc, DETECT.targetPips);
+    const oq = oqInfo.qn;
     const cand = [['EM', myEm, osens.EM], ['IR', myIr, osens.IR], ['CS', myMaxCs, osens.CS]]
       .filter(v => v[1] != null);
     const b = cand.sort((a, b2) => b2[1] - a[1])[0];
     const rng = b ? Math.max(0, (b[1] - (DETECT.noise || 0)) * radarConst(oc.size) * (b[2] || 1) * oq) : null;
-    leakText = rng == null ? '—' : fmt(rng) + 'm' + (b ? ` (${b[0]} 기준 · ${esc(oc.name || oc.class)} S${oc.size} · 최대 ${oc.pw != null ? oc.pw : '?'}핍 Qn ${oq})` : '');
+    leakText = rng == null ? '—' : fmt(rng) + 'm' + (b ? ` (${b[0]} 기준 · ${esc(oc.name || oc.class)} S${oc.size} · ${oqInfo.units}핍 Qn ${oq} · EM ${fmt(oc.em)} · ${aimAssistText(oc)})` : '');
   } else {
     leakText = '상대 레이더 슬롯 없음';
   }
@@ -1475,6 +1486,7 @@ function renderDetect() {
     <div class="detect-ctl">
       <label>상대 함선<select id="detectTarget">${opts}</select></label>
       <label>상대 레이더<select id="detectRadar">${oppRadarOpts}</select></label>
+      <label>상대 레이더 핍 <span id="detectPipsVal">${DETECT.targetPips || 0}</span>/${oppMaxPips || 0}<input id="detectPips" type="range" min="0" max="${oppMaxPips || 0}" step="1" value="${DETECT.targetPips || 0}" style="width:130px;margin-top:3px"></label>
       <label>배경 잡음<input id="detectNoise" type="number" min="0" step="100" value="${DETECT.noise || 0}"></label>
     </div>
     <div class="stats">${rows.join('')}</div>
@@ -1483,11 +1495,13 @@ function renderDetect() {
       <span style="color:var(--dim)">내 배출 — EM ${fmt(myEm)} · IR ${fmt(myIr)} · ${csNote}</span><br>
       <span style="color:var(--dim)">상대 배출 — EM ${fmt(tgtEm)} · IR ${fmt(tgtIr)} · CS ${tgt.cs ? 'X ' + fmt(tgt.cs.X) + ' / Y ' + fmt(tgt.cs.Y) + ' / Z ' + fmt(tgt.cs.Z) : '원본 없음'}</span>
     </div>
-    <div class="detect-note">공식(공개 가이드 단순식): 감지거리 = max(0, 배출값 − 배경잡음) × 레이더 상수(크기별) × 감도 × 전력 Qn. 배출값은 EM·IR·CS 중 가장 큰 값 하나만 사용합니다. 레이더 핍 배분을 바꾸면 거리와 Qn이 함께 변합니다. SPViewer 최신 번들의 정확한 감도 적용식은 실행 승인 제한으로 확인하지 못해, 공개 공식과 게임 덤프 PowerRanges를 이용한 추정치입니다. 실제 게임 탐지 거리는 환경·각도·배경에 따라 달라집니다.</div>`;
+    <div class="detect-note">공식(공개 가이드 단순식): 감지거리 = max(0, 배출값 − 배경잡음) × 레이더 상수(크기별) × 감도 × 전력 Qn. 배출값은 EM·IR·CS 중 가장 큰 값 하나만 사용합니다. 레이더 핍 배분을 바꾸면 거리와 Qn이 함께 변합니다. 같은 크기 레이더끼리는 감도·관통 원본값이 동일해 최대 핍에서는 탐지 거리가 같고, 레이더별 차이는 조준보조 거리와 레이더 자체 EM으로 표시합니다. SPViewer 최신 번들의 정확한 감도 적용식은 실행 승인 제한으로 확인하지 못해, 공개 공식과 게임 덤프 PowerRanges를 이용한 추정치입니다. 실제 게임 탐지 거리는 환경·각도·배경에 따라 달라집니다.</div>`;
   const sel = document.getElementById('detectTarget');
-  if (sel) sel.onchange = () => { DETECT.targetSlug = sel.value; DETECT.targetRadar = ''; renderDetect(); };
+  if (sel) sel.onchange = () => { DETECT.targetSlug = sel.value; DETECT.targetRadar = ''; DETECT.targetPips = null; renderDetect(); };
   const rsel = document.getElementById('detectRadar');
-  if (rsel) rsel.onchange = () => { DETECT.targetRadar = rsel.value; renderDetect(); };
+  if (rsel) rsel.onchange = () => { DETECT.targetRadar = rsel.value; DETECT.targetPips = null; renderDetect(); };
+  const psel = document.getElementById('detectPips');
+  if (psel) psel.oninput = () => { DETECT.targetPips = Number(psel.value); const pv = document.getElementById('detectPipsVal'); if (pv) pv.textContent = psel.value; renderDetect(); };
   const nz = document.getElementById('detectNoise');
   if (nz) nz.onchange = () => { DETECT.noise = Math.max(0, Number(nz.value) || 0); renderDetect(); };
 }

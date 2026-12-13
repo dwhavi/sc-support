@@ -1,4 +1,4 @@
-"""Raw radar attributes. No grade/price/AimAssist proxy for detection."""
+"""Raw radar attributes. AimAssist is preserved for display only — never used as a detection-distance proxy."""
 import re
 
 
@@ -8,7 +8,7 @@ def radar_fields(item):
     if r:
         out['detection'] = {k: r[k] for k in (
             'Sensitivity', 'Piercing', 'GroundVehicleDetectionSensitivity',
-            'GroundVehicleSensitivityAddition', 'SignatureDetection', 'Cooldown') if k in r}
+            'GroundVehicleSensitivityAddition', 'SignatureDetection', 'Cooldown', 'AimAssist') if k in r}
     # Bespoke/internal variants are not proven interchangeable by a size match.
     if re.search(r'Fake|Default|Template|TEMP|_Piercing|_Polaris', item.get('className', ''), re.I):
         out['radarStockOnly'] = True
