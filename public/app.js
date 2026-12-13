@@ -72,7 +72,7 @@ function weaponByClass(cls) {
 
 async function init() {
   $('status').textContent = 'DB 로딩 중…';
-  const r = await fetch('db.json?v=149', {cache:'no-store'});
+  const r = await fetch('db.json?v=150', {cache:'no-store'});
   if (!r.ok) throw new Error('DB HTTP ' + r.status);
   DB = await r.json();
   buildWeaponAliases();
@@ -691,7 +691,7 @@ function fitStats() {
   //   pw     : 소비 SPowerSegmentResourceUnit.units (실드1 Shimmer=1, 무기 1.2 등)
   //   pwGen  : 발전 SPowerSegmentResourceUnit.units (파워플랜트 10~25)
   //   블럭 수 = ceil(raw), 총량 계산은 raw. 값이 없으면 PowerDraw 추정 + estCount++.
-  const s = { dps: 0, alpha: 0, power: 0, output: 0, powerBase: 0, heat: 0, cooling: 0, hp: 0, regen: 0, guns: 0, qdspeed: 0, wregen: 0, avail: 0, short: 0, ppPips: 0, estCount: 0, shieldAbs: {}, downedDelay: 0, damagedDelay: 0 };
+  const s = { dps: 0, alpha: 0, power: 0, output: 0, powerBase: 0, heat: 0, cooling: 0, hp: 0, regen: 0, guns: 0, qdspeed: 0, wregen: 0, avail: 0, short: 0, ppPips: 0, estCount: 0, shieldAbs: {}, downedDelay: 0, damagedDelay: 0, radars: [], fittedEm: null, fittedIr: null };
   const typeDps = {};
   const guns = [];
   const poolItems = []; // 에너지 무기 풀 스케일 대상 {c, sus, ratio}
@@ -874,6 +874,7 @@ function fitStats() {
       grpLeft[it.grp] = (grpLeft[it.grp] || 0) - take;
       units = take;
     }
+    if (it.kind === 'radar') s.radars.push({ slotId, c: it.c, units, maxUnits: it.maxU, pwRaw: it.pwRaw, off: !!pwr.grpOff[it.grp] });
     const eff = it.maxU > 0 ? it.pwRaw * units / it.maxU * (it.kind === 'weapon' ? 0 : 1) : 0;
     s.power += eff; s.powerBase += it.c.powerBase || 0;
     if (!it.real) s.estCount = (s.estCount || 0) + 1;
@@ -1323,6 +1324,8 @@ window.deltaSetBaseline = deltaSetBaseline;
 
 function updateStats() {
   const f = fitStats();
+  window.__fitCache = f;
+  renderDetect();
   renderPwrBlocks();
   renderShieldTank(f);
   renderMissiles(f);
@@ -1356,6 +1359,89 @@ function updateStats() {
 
 }
 
+// ---------- 감지 거리 추정 ----------
+// 공개 가이드(Doctrine Radar Guide 2024-03-13) 단순식 + 게임 덤프 실측값:
+//   거리(m) = max(0, 배출값 - 배경잡음) × 레이더 상수 × 감도 × 전력 Qn
+// 배출값은 EM/IR/CS 중 가장 큰 값 하나만 쓴다. CS는 축(X/Y/Z)별로 결과가 다르므로
+// 세 축을 각각 계산한다. 레이더 상수는 크기로 결정 (S0 .7 / S1 .8 / S2 .9 / S3+ .95).
+// S3 상수는 가이드에서 추정값이라 감도 최댓값(0.95)으로 보수적으로 둔다.
+// 전력 Qn 은 SPViewer 규칙을 그대로 쓴다 (PowerRanges 구간 Modifier).
+let DETECT = { targetSlug: '', noise: 0, axis: 'max' };
+function radarConst(size) {
+  const s = Number(size || 0);
+  return s <= 0 ? 0.7 : s === 1 ? 0.8 : s === 2 ? 0.9 : 0.95;
+}
+function fitEmissionOf(ship) {
+  // 현재 화면의 배출값은 스톡 총합을 쓴다. 부품 교체에 따른 EM 보정은
+  // stockSig 기반 별도 모델이 필요해 이번 패널에서는 스톡값을 명시한다.
+  return { em: ship ? ship.emTotal : null, ir: ship ? ship.irTotal : null };
+}
+function renderDetect() {
+  const el = document.getElementById('detectPanel');
+  if (!el) return;
+  const ship = (DB.ships || []).find(x => (x.slug === curShip || x.class === curShip)) || {};
+  if (!ship.class) { el.innerHTML = '<div style="font-size:12px;color:var(--dim)">함선을 선택하세요</div>'; return; }
+  const f = window.__fitCache || null;
+  const mySig = fitEmissionOf(ship);
+  const myEm = mySig.em, myIr = mySig.ir;
+  const csAxes = ship.cs ? [['X', ship.cs.X], ['Y', ship.cs.Y], ['Z', ship.cs.Z]] : [];
+  const myMaxCs = csAxes.length ? Math.max(...csAxes.map(a => a[1] || 0)) : null;
+  // 상대 함선: 선택값이 없으면 내 함선과 가장 비슷한 스톡값 기준(자기 자신)으로 둔다.
+  let tgt = (DB.ships || []).find(x => x.slug === DETECT.targetSlug) || ship;
+  if (!DETECT.targetSlug) DETECT.targetSlug = tgt.slug;
+  const tgtEm = tgt.emTotal, tgtIr = tgt.irTotal;
+  const tgtCs = tgt.cs ? Math.max(tgt.cs.X || 0, tgt.cs.Y || 0, tgt.cs.Z || 0) : null;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const ships = (DB.ships || []).slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  const opts = ships.map(s => `<option value="${esc(s.slug)}"${s.slug === DETECT.targetSlug ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
+  const radars = f && f.radars && f.radars.length ? f.radars : [];
+  const rows = [];
+  if (!radars.length) {
+    rows.push('<div class="stat"><div class="v" style="font-size:13px">레이더 없음</div><div class="k">이 함선에 레이더 슬롯이 없습니다</div></div>');
+  } else {
+    for (const r of radars) {
+      const sens = (r.c.detection && r.c.detection.Sensitivity) || {};
+      const qn = qnSpv(r.off ? 0 : r.units, r.c.pranges);
+      const rangeFor = (value, key) => {
+        if (value == null) return '—';
+        if (r.off) return 'OFF';
+        return fmt(Math.max(0, (value - (DETECT.noise || 0)) * radarConst(r.c.size) * (sens[key] || 1) * qn)) + 'm';
+      };
+      const values = [['EM', tgtEm], ['IR', tgtIr], ['CS(최대축)', tgtCs]];
+      const best = values.filter(v => v[1] != null).sort((a, b) => b[1] - a[1])[0];
+      const outRange = (r.off || !r.units || !best) ? (r.off ? 'OFF' : '0m') : (() => {
+        const sig = best[0] === 'EM' ? tgtEm : best[0] === 'IR' ? tgtIr : tgtCs;
+        return fmt(Math.max(0, (sig - (DETECT.noise || 0)) * radarConst(r.c.size) * (sens[best[0].startsWith('CS') ? 'CS' : best[0]] || 1) * qn)) + 'm';
+      })();
+      rows.push(`<div class="stat"><div class="v" style="font-size:16px">${outRange}</div><div class="k">${esc(r.c.name || '레이더')} S${r.c.size} · ${r.off ? 'OFF' : r.units + '/' + r.maxUnits + '핍'} · Qn ${qn}<br>감지: EM ${rangeFor(tgtEm, 'EM')} · IR ${rangeFor(tgtIr, 'IR')} · CS ${rangeFor(tgtCs, 'CS')}${best ? ` · 최대 ${esc(best[0])}` : ''}</div></div>`);
+    }
+  }
+  // 내가 들키는 거리: 내 배출값을 크기별 대표 레이더(감도)로 계산
+  const leak = [];
+  for (const [sz, sens] of [[0, 0.75], [1, 0.8], [2, 0.9], [3, 0.95]]) {
+    const cand = [['EM', myEm, sens], ['IR', myIr, sens], ['CS', myMaxCs, sz >= 3 ? sens : sens]];
+    const b = cand.filter(c => c[1] != null).sort((a, b2) => b2[1] - a[1])[0];
+    const rng = b ? Math.max(0, (b[1] - (DETECT.noise || 0)) * radarConst(sz) * b[2]) : null;
+    leak.push(`S${sz} ${rng == null ? '—' : fmt(rng) + 'm'}${b ? '(' + b[0] + ')' : ''}`);
+  }
+  const csNote = ship.cs ? `CS X ${fmt(ship.cs.X)} · Y ${fmt(ship.cs.Y)} · Z ${fmt(ship.cs.Z)} (축별 거리 차이 있음)` : 'CS 원본값 없음 — EM/IR 중 큰 값으로만 추정';
+  el.innerHTML = `
+    <div class="detect-ctl">
+      <label>상대 함선<select id="detectTarget">${opts}</select></label>
+      <label>배경 잡음<input id="detectNoise" type="number" min="0" step="100" value="${DETECT.noise || 0}"></label>
+    </div>
+    <div class="stats">${rows.join('')}</div>
+    <div style="font-size:12px;margin-top:8px;line-height:1.7">
+      <b>내가 들키는 거리</b> (상대 레이더 크기별 최대 배출 기준): ${leak.join(' · ')}<br>
+      <span style="color:var(--dim)">내 배출 — EM ${fmt(myEm)} · IR ${fmt(myIr)} · ${csNote}</span><br>
+      <span style="color:var(--dim)">상대 배출 — EM ${fmt(tgtEm)} · IR ${fmt(tgtIr)} · CS ${tgt.cs ? 'X ' + fmt(tgt.cs.X) + ' / Y ' + fmt(tgt.cs.Y) + ' / Z ' + fmt(tgt.cs.Z) : '원본 없음'}</span>
+    </div>
+    <div class="detect-note">공식(공개 가이드 단순식): 감지거리 = max(0, 배출값 − 배경잡음) × 레이더 상수(크기별) × 감도 × 전력 Qn. 배출값은 EM·IR·CS 중 가장 큰 값 하나만 사용합니다. 레이더 핍 배분을 바꾸면 거리와 Qn이 함께 변합니다. SPViewer 최신 번들의 정확한 감도 적용식은 실행 승인 제한으로 확인하지 못해, 공개 공식과 게임 덤프 PowerRanges를 이용한 추정치입니다. 실제 게임 탐지 거리는 환경·각도·배경에 따라 달라집니다.</div>`;
+  const sel = document.getElementById('detectTarget');
+  if (sel) sel.onchange = () => { DETECT.targetSlug = sel.value; renderDetect(); };
+  const nz = document.getElementById('detectNoise');
+  if (nz) nz.onchange = () => { DETECT.noise = Math.max(0, Number(nz.value) || 0); renderDetect(); };
+}
 function renderSig() {
   // P2: 시그니처(EM/IR) + 기동 — 함선 스톡값 표시. 장착 변경과 무관한 hull 고정값.
   const el = $('sigPanel');

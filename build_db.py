@@ -546,6 +546,10 @@ def main():
                       'stockUsed': _su or None,
                       'stockMax': _sm or None,
                       'emGroups': {(_map[k] if k in _map else k): v for k, v in _eg.items()} or None,
+                      # CS axes from the raw ship file (X=side, Y=top/bottom, Z=front/back).
+                      # 140/207 hulls in the current dump; absent stays absent (no estimate).
+                      'cs': ({k: (s.get('CrossSection') or {}).get(k) for k in ('X', 'Y', 'Z')}
+                             if (s.get('CrossSection') or {}).get('X') is not None else None),
                       'emTotal': _em.get('EmShields'),
                       'emQuantum': _em.get('EmQuantum'),
                       'irTotal': _em.get('IrShields'),

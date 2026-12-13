@@ -10,6 +10,11 @@
 header{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 header h1{font-size:17px;margin:0}header small{color:var(--dim)}
 .brand{cursor:pointer;user-select:none}.brand:hover{color:var(--acc)}
+.detect-ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:6px 0 8px}
+.detect-ctl label{font-size:12px;color:var(--dim)}
+.detect-ctl select{width:auto;min-width:200px;margin-top:3px}
+.detect-ctl input{width:120px;margin-top:3px}
+.detect-note{font-size:11px;color:var(--dim);line-height:1.6;margin-top:6px}
 .main-nav{display:flex;gap:6px}
 .main-nav button{font-size:13px;padding:7px 14px;font-weight:700}
 .main-nav button.active{background:#12314a;color:var(--acc);border-color:var(--acc)}
@@ -355,6 +360,8 @@ body.cx-modal-open{overflow:hidden}
     <div class="stats" id="mslPanel"></div>
     <div class="sec-h">📡 시그니처 · 기동 (게임 덤프 스톡값)</div>
     <div class="stats" id="sigPanel"></div>
+    <div class="sec-h">📡 감지 거리 추정 — 레이더 배분·상대 함선 반영</div>
+    <div id="detectPanel"></div>
     <div id="powerBar" style="margin-top:8px"></div>
   </div>
   <div class="panel" data-mtab="power">
@@ -464,7 +471,7 @@ body.cx-modal-open{overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=1"></script>
 <script src="auth.js?v=1"></script>
-<script src="app.js?v=153"></script>
+<script src="app.js?v=154"></script>
 <script src="fit.js?v=11"></script>
 <script src="cloud.js?v=5"></script>
 <script src="codex.js?v=21"></script>
