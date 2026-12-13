@@ -100,11 +100,11 @@
       grid.appendChild(card);
     });
   }
-  function refineMetricsFor(m, meth) {
+  // 정제와 판매를 분리: 정제 효율은 판매가와 분리해 본다. 시간당 가치는 쓰지 않는다.
+  function refiningOutput(meth) {
     const y = Number(meth.yield_pct || 0) / 100;
     const t = Number(meth.time_h_per_32 || 0);
-    const price = Number(m.price || 0);
-    return { perHourValue: t > 0 ? price * y * 32 / t : 0 };
+    return { out32: y * 32, perHourScu: t > 0 ? y * 32 / t : 0 };
   }
   function drawRefine() {
     const list = $('mmRefineList');
@@ -123,24 +123,31 @@
       card.style.marginBottom = '10px';
       const h = document.createElement('h3');
       h.style.margin = '0';
-      h.innerHTML = esc(m.name) + ' <span class="cx-sub">' + esc([m.rarity, m.rs ? ('RS ' + m.rs) : '', m.price ? ('기준 판매가 ' + fmtInt(m.price) + ' aUEC/SCU') : '가격 정보 없음'].filter(Boolean).join(' · ')) + '</span>';
+      h.innerHTML = esc(m.name) + ' <span class="cx-sub">' + esc([m.rarity, m.rs ? ('RS ' + m.rs) : ''].filter(Boolean).join(' · ')) + '</span>';
       card.appendChild(h);
+      const sec = document.createElement('p'); sec.className = 'cx-sub';
+      sec.textContent = '정제 정보 — 판매가와 분리해서 봅니다. 맡겨 둔 뒤 나중에 판매하므로 시간당 가치는 쓰지 않습니다.';
+      card.appendChild(sec);
       const tbl = document.createElement('table'); tbl.className = 'mm-ref-table';
-      tbl.innerHTML = '<thead><tr><th>정제 방식</th><th>수율</th><th>시간(32SCU)</th><th>수수료</th><th>시간당 가치</th></tr></thead>';
+      tbl.innerHTML = '<thead><tr><th>정제 방식</th><th>수율</th><th>시간(32SCU)</th><th>수수료</th><th>정제 산출량(32 SCU)</th><th>시간당 SCU</th></tr></thead>';
       const tbody = document.createElement('tbody');
-      const scored = (DATA.refining_methods || []).map(meth => ({ meth, met: refineMetricsFor(m, meth) }))
-        .sort((a, b) => b.met.perHourValue - a.met.perHourValue);
+      const scored = (DATA.refining_methods || []).map(meth => ({ meth, met: refiningOutput(meth) }))
+        .sort((a, b) => b.met.perHourScu - a.met.perHourScu);
       scored.forEach((row, idx) => {
         const tr = document.createElement('tr');
         const hrs = Number(row.meth.time_h_per_32 || 0);
         const timeTxt = hrs >= 1 ? hrs.toFixed(1).replace(/\.0$/, '') + 'h' : Math.round(hrs * 60) + 'm';
         tr.innerHTML = '<td>' + esc(row.meth.name_ko) + '<br><span class="cx-sub">' + esc(row.meth.name) + ' · ' + esc(row.meth.speed) + '</span></td>' +
           '<td>' + row.meth.yield_pct + '%</td><td>' + timeTxt + '</td><td>' + fmtInt(row.meth.fee_per_batch) + '</td>' +
-          '<td class="' + (idx === 0 ? 'best' : '') + '">' + fmtInt(Math.round(row.met.perHourValue)) + ' aUEC/h</td>';
+          '<td>' + row.met.out32.toFixed(1).replace(/\.0$/, '') + ' SCU</td>' +
+          '<td class="' + (idx === 0 ? 'best' : '') + '">' + row.met.perHourScu.toFixed(2) + ' SCU/h</td>';
         tbody.appendChild(tr);
       });
       tbl.appendChild(tbody);
       card.appendChild(tbl);
+      const sellTitle = document.createElement('p'); sellTitle.className = 'cx-sub';
+      sellTitle.textContent = '판매 정보 — 정제와 분리해서, 나중에 팔 때 확인하세요. 기준 판매가 ' + (m.price ? fmtInt(m.price) + ' aUEC/SCU' : '정보 없음') + (DATA.sell_collected_at ? (' · 판매처 수집 ' + String(DATA.sell_collected_at).slice(0, 10)) : '');
+      card.appendChild(sellTitle);
       const sellBox = document.createElement('div'); sellBox.className = 'mm-sell';
       const spots = (m.sell_spots || []).slice(0, 5);
       if (spots.length) {
