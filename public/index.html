@@ -428,13 +428,25 @@ body.cx-modal-open{overflow:hidden}
   </div>
   <div class="panel" id="mmSubRefine" style="margin:0 12px 12px" hidden>
     <h2>정제 — 모든 방식 비교</h2>
-    <div class="cx-sub" style="margin-bottom:8px">채광 탭에서 체크한 광물의 모든 정제 방식을 수율 높은 순으로 보여줍니다. ★ 최고 수율과 ⚡ 가장 빠름을 표시합니다. 시간당 가치는 쓰지 않습니다 — 정제는 맡겨 두고 나중에 판매하므로 판매가와 분리해서 봅니다. 정제 산출량은 32 SCU 원광 기준입니다.</div>
-    <div id="mmRefineList"></div>
+    <div class="cx-sub" style="margin-bottom:8px">아래에서 광물을 체크하면 체크한 광물의 모든 정제 방식을 수율 높은 순으로 보여줍니다. ★ 최고 수율과 ⚡ 가장 빠름을 표시합니다. 시간당 가치는 쓰지 않습니다 — 정제는 맡겨 두고 나중에 판매하므로 판매가와 분리해서 봅니다. 정제 산출량은 32 SCU 원광 기준입니다.</div>
+    <div class="sec-h">광물 (정제 전용 · 기본 해제)</div>
+    <div class="cx-filters" id="mmRefineMineralChecks" style="margin-top:4px"></div>
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+      <button id="mmRefineSelectAll" type="button">광물 전체 선택</button>
+      <button id="mmRefineClearAll" type="button">광물 선택 해제</button>
+    </div>
+    <div id="mmRefineList" style="margin-top:10px"></div>
   </div>
   <div class="panel" id="mmSubSell" style="margin:0 12px 12px" hidden>
     <h2>판매 — 어디서 팔지</h2>
-    <div class="cx-sub" style="margin-bottom:8px">채광 탭에서 체크한 광물의 판매처 상위 가격만 보여줍니다. 가격은 변동될 수 있습니다.</div>
-    <div id="mmSellList"></div>
+    <div class="cx-sub" style="margin-bottom:8px">아래에서 광물을 체크하면 체크한 광물의 판매처 상위 가격만 보여줍니다. 가격은 변동될 수 있습니다.</div>
+    <div class="sec-h">광물 (판매 전용 · 기본 해제)</div>
+    <div class="cx-filters" id="mmSellMineralChecks" style="margin-top:4px"></div>
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+      <button id="mmSellSelectAll" type="button">광물 전체 선택</button>
+      <button id="mmSellClearAll" type="button">광물 선택 해제</button>
+    </div>
+    <div id="mmSellList" style="margin-top:10px"></div>
   </div>
 </main>
 <div id="mbbar">
@@ -455,6 +467,6 @@ body.cx-modal-open{overflow:hidden}
 <script src="cloud.js?v=5"></script>
 <script src="codex.js?v=21"></script>
 <script src="missions.js?v=3"></script>
-<script src="mining.js?v=3"></script>
+<script src="mining.js?v=4"></script>
 </body>
 </html>

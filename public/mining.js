@@ -35,6 +35,9 @@
     fillChecks('mmMethodChecks', methods, { Ship: 'Ship (함선)', ROC: 'ROC (차량)', Hand: 'Hand (손채굴)' }, methods, drawAll);
     fillChecks('mmSystemChecks', systems, {}, systems, drawAll);
     fillChecks('mmMineralChecks', minerals, {}, minerals, drawAll);
+    // 정제·판매 탭 전용 광물 선택: 기본 해제, 전용 체크만 해당 탭에 표시한다.
+    fillChecks('mmRefineMineralChecks', minerals, {}, [], drawRefine);
+    fillChecks('mmSellMineralChecks', minerals, {}, [], drawSell);
   }
   function aggregated() {
     const methods = checkedValues('mmMethodChecks');
@@ -121,9 +124,9 @@
       || (Number(a.meth.time_h_per_32 || 0) - Number(b.meth.time_h_per_32 || 0))
       || (Number(a.meth.fee_per_batch || 0) - Number(b.meth.fee_per_batch || 0)));
   }
-  function selectedMinerals() {
-    const selected = new Set(checkedValues('mmMineralChecks'));
-    const boxesBuilt = $('mmMineralChecks')?.dataset.built === '1';
+  function selectedMinerals(boxId) {
+    const selected = new Set(checkedValues(boxId));
+    const boxesBuilt = $(boxId)?.dataset.built === '1';
     if (!boxesBuilt || !selected.size) return null;
     return (DATA.minerals || []).filter(m => selected.has(m.name))
       .sort((a, b) => (b.price || 0) - (a.price || 0) || a.name.localeCompare(b.name));
@@ -131,8 +134,8 @@
   function drawRefine() {
     const list = $('mmRefineList');
     if (!list || !DATA) return;
-    const minerals = selectedMinerals();
-    if (!minerals) { list.innerHTML = '<p class="cx-sub">채광 탭에서 광물을 체크하세요. 체크한 광물의 모든 정제 방식을 보여줍니다.</p>'; return; }
+    const minerals = selectedMinerals('mmRefineMineralChecks');
+    if (!minerals) { list.innerHTML = '<p class="cx-sub">위에서 광물을 체크하세요. 체크한 광물의 모든 정제 방식을 보여줍니다.</p>'; return; }
     if (!minerals.length) { list.innerHTML = '<p class="cx-sub">선택한 광물의 정제 정보가 없습니다.</p>'; return; }
     const rows = refiningRows();
     if (!rows.length) { list.innerHTML = '<p class="cx-sub">정제 방식 데이터가 없습니다.</p>'; return; }
@@ -166,8 +169,8 @@
   function drawSell() {
     const list = $('mmSellList');
     if (!list || !DATA) return;
-    const minerals = selectedMinerals();
-    if (!minerals) { list.innerHTML = '<p class="cx-sub">채광 탭에서 광물을 체크하세요. 체크한 광물의 판매처를 보여줍니다.</p>'; return; }
+    const minerals = selectedMinerals('mmSellMineralChecks');
+    if (!minerals) { list.innerHTML = '<p class="cx-sub">위에서 광물을 체크하세요. 체크한 광물의 판매처를 보여줍니다.</p>'; return; }
     if (!minerals.length) { list.innerHTML = '<p class="cx-sub">선택한 광물의 판매 정보가 없습니다.</p>'; return; }
     list.replaceChildren();
     minerals.forEach(m => {
@@ -249,6 +252,11 @@
       search.dataset.bound = '1';
       search.addEventListener('input', drawLocations);
     }
+    const rAll = $('mmRefineSelectAll'), rClr = $('mmRefineClearAll'), sAll = $('mmSellSelectAll'), sClr = $('mmSellClearAll');
+    if (rAll && !rAll.dataset.bound) { rAll.dataset.bound = '1'; rAll.addEventListener('click', () => { document.querySelectorAll('#mmRefineMineralChecks input[type="checkbox"]').forEach(e => { e.checked = true; }); drawRefine(); }); }
+    if (rClr && !rClr.dataset.bound) { rClr.dataset.bound = '1'; rClr.addEventListener('click', () => { document.querySelectorAll('#mmRefineMineralChecks input[type="checkbox"]').forEach(e => { e.checked = false; }); drawRefine(); }); }
+    if (sAll && !sAll.dataset.bound) { sAll.dataset.bound = '1'; sAll.addEventListener('click', () => { document.querySelectorAll('#mmSellMineralChecks input[type="checkbox"]').forEach(e => { e.checked = true; }); drawSell(); }); }
+    if (sClr && !sClr.dataset.bound) { sClr.dataset.bound = '1'; sClr.addEventListener('click', () => { document.querySelectorAll('#mmSellMineralChecks input[type="checkbox"]').forEach(e => { e.checked = false; }); drawSell(); }); }
     const all = $('mmSelectAll'), clr = $('mmClearAll');
     if (all && !all.dataset.bound) {
       all.dataset.bound = '1';
