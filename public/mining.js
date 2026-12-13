@@ -7,6 +7,7 @@
   const fmtPct = n => (Math.round(Number(n || 0) * 10) / 10).toString().replace(/\.0$/, '') + '%';
 
   let DATA = null, built = false;
+  let subTab = 'mining';
 
   function checkedValues(boxId) {
     return [...document.querySelectorAll('#' + boxId + ' input[type="checkbox"]:checked')].map(e => e.value);
@@ -100,22 +101,41 @@
       grid.appendChild(card);
     });
   }
-  // 정제와 판매를 분리: 정제 효율은 판매가와 분리해 본다. 시간당 가치는 쓰지 않는다.
+  // 정제와 판매를 분리: 정제 탭은 모든 방식을 보여준다(빠른 정제가 필요할 수도 있다). 시간당 가치는 쓰지 않는다.
   function refiningOutput(meth) {
     const y = Number(meth.yield_pct || 0) / 100;
     const t = Number(meth.time_h_per_32 || 0);
     return { out32: y * 32, perHourScu: t > 0 ? y * 32 / t : 0 };
   }
+  function refiningRows() {
+    const methods = DATA?.refining_methods || [];
+    if (!methods.length) return [];
+    const maxYield = Math.max(...methods.map(m => Number(m.yield_pct || 0)));
+    const minTime = Math.min(...methods.map(m => Number(m.time_h_per_32 || Infinity)));
+    return methods.map(meth => {
+      const badges = [];
+      if (Number(meth.yield_pct || 0) === maxYield) badges.push('★ 최고 수율');
+      if (Number(meth.time_h_per_32 || Infinity) === minTime) badges.push('⚡ 가장 빠름');
+      return { meth, out: refiningOutput(meth), badges };
+    }).sort((a, b) => (Number(b.meth.yield_pct || 0) - Number(a.meth.yield_pct || 0))
+      || (Number(a.meth.time_h_per_32 || 0) - Number(b.meth.time_h_per_32 || 0))
+      || (Number(a.meth.fee_per_batch || 0) - Number(b.meth.fee_per_batch || 0)));
+  }
+  function selectedMinerals() {
+    const selected = new Set(checkedValues('mmMineralChecks'));
+    const boxesBuilt = $('mmMineralChecks')?.dataset.built === '1';
+    if (!boxesBuilt || !selected.size) return null;
+    return (DATA.minerals || []).filter(m => selected.has(m.name))
+      .sort((a, b) => (b.price || 0) - (a.price || 0) || a.name.localeCompare(b.name));
+  }
   function drawRefine() {
     const list = $('mmRefineList');
     if (!list || !DATA) return;
-    const selected = new Set(checkedValues('mmMineralChecks'));
-    const boxesBuilt = $('mmMineralChecks')?.dataset.built === '1';
-    if (!boxesBuilt) { list.innerHTML = '<p class="cx-sub">불러오는 중…</p>'; return; }
-    if (!selected.size) { list.innerHTML = '<p class="cx-sub">위에서 광물을 체크하세요. 체크한 광물의 정제·판매 정보만 표시됩니다.</p>'; return; }
-    let minerals = (DATA.minerals || []).filter(m => selected.has(m.name));
-    minerals.sort((a, b) => (b.price || 0) - (a.price || 0) || a.name.localeCompare(b.name));
+    const minerals = selectedMinerals();
+    if (!minerals) { list.innerHTML = '<p class="cx-sub">채광 탭에서 광물을 체크하세요. 체크한 광물의 모든 정제 방식을 보여줍니다.</p>'; return; }
     if (!minerals.length) { list.innerHTML = '<p class="cx-sub">선택한 광물의 정제 정보가 없습니다.</p>'; return; }
+    const rows = refiningRows();
+    if (!rows.length) { list.innerHTML = '<p class="cx-sub">정제 방식 데이터가 없습니다.</p>'; return; }
     list.replaceChildren();
     minerals.forEach(m => {
       const card = document.createElement('article');
@@ -125,29 +145,39 @@
       h.style.margin = '0';
       h.innerHTML = esc(m.name) + ' <span class="cx-sub">' + esc([m.rarity, m.rs ? ('RS ' + m.rs) : ''].filter(Boolean).join(' · ')) + '</span>';
       card.appendChild(h);
-      const sec = document.createElement('p'); sec.className = 'cx-sub';
-      sec.textContent = '정제 정보 — 판매가와 분리해서 봅니다. 맡겨 둔 뒤 나중에 판매하므로 시간당 가치는 쓰지 않습니다.';
-      card.appendChild(sec);
       const tbl = document.createElement('table'); tbl.className = 'mm-ref-table';
-      tbl.innerHTML = '<thead><tr><th>정제 방식</th><th>수율</th><th>시간(32SCU)</th><th>수수료</th><th>정제 산출량(32 SCU)</th><th>시간당 SCU</th></tr></thead>';
+      tbl.innerHTML = '<thead><tr><th>정제 방식</th><th>수율</th><th>시간(32SCU)</th><th>수수료</th><th>산출량</th></tr></thead>';
       const tbody = document.createElement('tbody');
-      const scored = (DATA.refining_methods || []).map(meth => ({ meth, met: refiningOutput(meth) }))
-        .sort((a, b) => b.met.perHourScu - a.met.perHourScu);
-      scored.forEach((row, idx) => {
-        const tr = document.createElement('tr');
-        const hrs = Number(row.meth.time_h_per_32 || 0);
+      rows.forEach(r => {
+        const meth = r.meth;
+        const hrs = Number(meth.time_h_per_32 || 0);
         const timeTxt = hrs >= 1 ? hrs.toFixed(1).replace(/\.0$/, '') + 'h' : Math.round(hrs * 60) + 'm';
-        tr.innerHTML = '<td>' + esc(row.meth.name_ko) + '<br><span class="cx-sub">' + esc(row.meth.name) + ' · ' + esc(row.meth.speed) + '</span></td>' +
-          '<td>' + row.meth.yield_pct + '%</td><td>' + timeTxt + '</td><td>' + fmtInt(row.meth.fee_per_batch) + '</td>' +
-          '<td>' + row.met.out32.toFixed(1).replace(/\.0$/, '') + ' SCU</td>' +
-          '<td class="' + (idx === 0 ? 'best' : '') + '">' + row.met.perHourScu.toFixed(2) + ' SCU/h</td>';
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td>' + esc(meth.name_ko) + '<br><span class="cx-sub">' + esc(meth.name) + ' · ' + esc(meth.speed) + (r.badges.length ? ' · ' + esc(r.badges.join(' ')) : '') + '</span></td>' +
+          '<td>' + meth.yield_pct + '%</td><td>' + timeTxt + '</td><td>' + fmtInt(meth.fee_per_batch) + '</td>' +
+          '<td class="' + (r.badges.includes('★ 최고 수율') ? 'best' : '') + '">' + r.out.out32.toFixed(1).replace(/\.0$/, '') + ' SCU</td>';
         tbody.appendChild(tr);
       });
       tbl.appendChild(tbody);
       card.appendChild(tbl);
-      const sellTitle = document.createElement('p'); sellTitle.className = 'cx-sub';
-      sellTitle.textContent = '판매 정보 — 정제와 분리해서, 나중에 팔 때 확인하세요. 기준 판매가 ' + (m.price ? fmtInt(m.price) + ' aUEC/SCU' : '정보 없음') + (DATA.sell_collected_at ? (' · 판매처 수집 ' + String(DATA.sell_collected_at).slice(0, 10)) : '');
-      card.appendChild(sellTitle);
+      list.appendChild(card);
+    });
+  }
+  function drawSell() {
+    const list = $('mmSellList');
+    if (!list || !DATA) return;
+    const minerals = selectedMinerals();
+    if (!minerals) { list.innerHTML = '<p class="cx-sub">채광 탭에서 광물을 체크하세요. 체크한 광물의 판매처를 보여줍니다.</p>'; return; }
+    if (!minerals.length) { list.innerHTML = '<p class="cx-sub">선택한 광물의 판매 정보가 없습니다.</p>'; return; }
+    list.replaceChildren();
+    minerals.forEach(m => {
+      const card = document.createElement('article');
+      card.className = 'mm-loc';
+      card.style.marginBottom = '10px';
+      const h = document.createElement('h3');
+      h.style.margin = '0';
+      h.innerHTML = esc(m.name) + ' <span class="cx-sub">기준 판매가 ' + (m.price ? fmtInt(m.price) + ' aUEC/SCU' : '정보 없음') + '</span>';
+      card.appendChild(h);
       const sellBox = document.createElement('div'); sellBox.className = 'mm-sell';
       const spots = (m.sell_spots || []).slice(0, 5);
       if (spots.length) {
@@ -167,9 +197,25 @@
     src.textContent = '판매처 출처: ' + (DATA.sell_source || 'UEX') + (DATA.sell_collected_at ? (' · 수집 ' + String(DATA.sell_collected_at).slice(0, 19).replace('T', ' ')) : '') + '. 가격은 실시간으로 변동됩니다. 위치 데이터 패치 ' + (DATA.version || '없음') + '.';
     list.appendChild(src);
   }
+  function applySubTab() {
+    const mining = subTab === 'mining';
+    const refine = subTab === 'refine';
+    const sell = subTab === 'sell';
+    const a = $('mmSubMining'); if (a) a.hidden = !mining;
+    const b = $('mmBody'); if (b) b.hidden = !mining;
+    const r = $('mmSubRefine'); if (r) r.hidden = !refine;
+    const s = $('mmSubSell'); if (s) s.hidden = !sell;
+    document.querySelectorAll('#mmSubTabs button').forEach(btn => {
+      const on = btn.dataset.mmSub === subTab;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  }
   function drawAll() {
     drawLocations();
     drawRefine();
+    drawSell();
+    applySubTab();
   }
   function build() {
     const grid = $('mmGrid');
@@ -185,7 +231,19 @@
       if (grid) grid.innerHTML = '<div class="cx-empty">채광 정보를 불러오지 못했습니다.</div>';
       const list = $('mmRefineList');
       if (list) list.innerHTML = '<p class="cx-sub">채광 정보를 불러오지 못했습니다.</p>';
+      const sellList = $('mmSellList');
+      if (sellList) sellList.innerHTML = '<p class="cx-sub">채광 정보를 불러오지 못했습니다.</p>';
     });
+    const tabs = $('mmSubTabs');
+    if (tabs && !tabs.dataset.bound) {
+      tabs.dataset.bound = '1';
+      tabs.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          subTab = btn.dataset.mmSub || 'mining';
+          drawAll();
+        });
+      });
+    }
     const search = $('mmSearch');
     if (search && !search.dataset.bound) {
       search.dataset.bound = '1';
