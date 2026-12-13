@@ -172,6 +172,22 @@ main>*{min-width:0}.stat{min-width:0;overflow-wrap:anywhere}
 #codexView[hidden]{display:none}
 #missionView{display:block;max-width:1760px}
 #missionView[hidden]{display:none}
+#miningView{display:block;max-width:1760px}
+#miningView[hidden]{display:none}
+.mm-check{display:flex;align-items:center;gap:4px;font-size:12px;background:#0e141c;border:1px solid var(--line);border-radius:999px;padding:4px 10px 4px 6px;cursor:pointer}
+.mm-check input{width:auto;margin:0;flex:none}
+.mm-loc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.mm-rank{color:var(--acc);font-weight:700;font-size:12px}
+.mm-total{color:var(--warn);font-weight:700;font-variant-numeric:tabular-nums}
+.mm-parts{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.mm-part{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#0e141c;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px}
+.mm-tag{background:#12314a;color:#ffa726;border:1px solid #6e5a1e;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:700;white-space:nowrap}
+.mm-ref-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+.mm-ref-table th,.mm-ref-table td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:right;font-variant-numeric:tabular-nums}
+.mm-ref-table th:first-child,.mm-ref-table td:first-child{text-align:left}
+.mm-ref-table .best{color:var(--ok);font-weight:700}
+.mm-sell{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.mm-sell div{display:flex;justify-content:space-between;gap:8px;background:#0e141c;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px}
 #msBody{display:block;gap:12px;padding:12px;align-items:start}
 #msGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;min-width:0}
 .ms-chk{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);cursor:pointer;white-space:nowrap}
@@ -266,6 +282,7 @@ body.cx-modal-open{overflow:hidden}
   <button data-view="fitting" class="active">함선피팅</button>
   <button data-view="codex">스타도감</button>
   <button data-view="mission">미션도감</button>
+  <button data-view="mining">채광도감</button>
 </nav>
 <div id="authArea" class="auth-area"></div>
 </header>
@@ -376,10 +393,37 @@ body.cx-modal-open{overflow:hidden}
     <div id="msGrid"></div>
   </div>
 </main>
+<main id="miningView" hidden>
+  <div class="panel" style="margin:12px 12px 0">
+    <h2>⛏️ 채광도감 — 방법·항성계·광물 선택</h2>
+    <div class="cx-sub" style="margin-bottom:8px">채광 방법, 항성계, 광물을 체크박스로 고르면 선택한 광물들의 출현 확률을 위치별로 취합해 확률 합산이 높은 순으로 보여줍니다. 확률 합산은 각 광물을 독립으로 본 참고 지표입니다.</div>
+    <div class="sec-h">1. 채광 방법</div>
+    <div class="cx-filters" id="mmMethodChecks" style="margin-top:4px"></div>
+    <div class="sec-h" style="margin-top:10px">2. 항성계</div>
+    <div class="cx-filters" id="mmSystemChecks" style="margin-top:4px"></div>
+    <div class="sec-h" style="margin-top:10px">3. 광물 (여러 개 선택 가능)</div>
+    <div class="cx-filters" id="mmMineralChecks" style="margin-top:4px"></div>
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+      <button id="mmSelectAll" type="button">광물 전체 선택</button>
+      <button id="mmClearAll" type="button">광물 선택 해제</button>
+    </div>
+    <input id="mmSearch" placeholder="위치·항성계·행성·광물 검색 (예: Clio, MicroTech, Quantainium)" style="margin-top:10px">
+    <div class="cx-sub" id="mmMeta" style="margin-top:6px"></div>
+  </div>
+  <div id="mmBody" style="padding:12px">
+    <div id="mmGrid"></div>
+  </div>
+  <div class="panel" style="margin:0 12px 12px">
+    <h2>정제·판매 — 체크한 광물만</h2>
+    <div class="cx-sub" style="margin-bottom:8px">위에서 체크한 광물의 정제 방식 9종 수율·시간·수수료·시간당 가치와 판매처(상위 가격)만 보여줍니다. 시간당 가치는 판매가 × 수율 × 32 ÷ 시간 기준 참고 지표입니다. 가격은 변동될 수 있습니다.</div>
+    <div id="mmRefineList"></div>
+  </div>
+</main>
 <div id="mbbar">
   <button data-mb="fitting" class="active">⚙️ 피팅</button>
   <button data-mb="codex">📖 도감</button>
   <button data-mb="mission">📜 미션</button>
+  <button data-mb="mining">⛏️ 채광</button>
   <button data-mb="save">💾 저장</button>
   <button data-mb="opt">🎯 최적</button>
 </div>
@@ -393,5 +437,6 @@ body.cx-modal-open{overflow:hidden}
 <script src="cloud.js?v=5"></script>
 <script src="codex.js?v=20"></script>
 <script src="missions.js?v=3"></script>
+<script src="mining.js?v=1"></script>
 </body>
 </html>

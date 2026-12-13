@@ -89,23 +89,24 @@ async function init() {
   // 모바일 하단 탭바 (기획안 6): 피팅/도감 전환 + 저장/최적 바로가기
   document.querySelectorAll('#mbbar button').forEach(b => b.onclick = () => {
     const k = b.dataset.mb;
-    if (k === 'fitting' || k === 'codex' || k === 'mission') { switchView(k); return; }
+    if (k === 'fitting' || k === 'codex' || k === 'mission' || k === 'mining') { switchView(k); return; }
     switchView('fitting');
     if (k === 'save') $('saveBtn').click();
     else if (k === 'opt') $('fitBtn').click();
   });
-  window.addEventListener('hashchange', () => switchView(location.hash === '#codex' ? 'codex' : location.hash === '#mission' ? 'mission' : 'fitting', true));
+  window.addEventListener('hashchange', () => switchView(location.hash === '#codex' ? 'codex' : location.hash === '#mission' ? 'mission' : location.hash === '#mining' ? 'mining' : 'fitting', true));
   setMtab('summary');
   const hasFitLink = !!new URLSearchParams(location.search).get('fit');
-  switchView(hasFitLink ? 'fitting' : (location.hash === '#codex' ? 'codex' : location.hash === '#mission' ? 'mission' : 'fitting'), true);
+  switchView(hasFitLink ? 'fitting' : (location.hash === '#codex' ? 'codex' : location.hash === '#mission' ? 'mission' : location.hash === '#mining' ? 'mining' : 'fitting'), true);
 }
 
-// 대메뉴 전환: 같은 페이지 안에서 #fitting / #codex / #mission 해시 유지. ?fit= 링크는 함선피팅으로 연다.
+// 대메뉴 전환: 같은 페이지 안에서 #fitting / #codex / #mission / #mining 해시 유지. ?fit= 링크는 함선피팅으로 연다.
 function switchView(view, fromHash) {
-  const v = view === 'codex' ? 'codex' : view === 'mission' ? 'mission' : 'fitting';
+  const v = view === 'codex' ? 'codex' : view === 'mission' ? 'mission' : view === 'mining' ? 'mining' : 'fitting';
   $('fittingView').hidden = v !== 'fitting';
   $('codexView').hidden = v !== 'codex';
   $('missionView').hidden = v !== 'mission';
+  const mv = $('miningView'); if (mv) mv.hidden = v !== 'mining';
   const mt = $('mtabbar'); if (mt) mt.style.display = v === 'fitting' ? '' : 'none';
   const mst = $('mstats'); if (mst) mst.style.display = v === 'fitting' ? '' : 'none';
   document.querySelectorAll('#mainNav button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
@@ -113,6 +114,7 @@ function switchView(view, fromHash) {
   if (!fromHash && (('#' + v) !== location.hash)) history.pushState(null, '', '#' + v);
   if (v === 'codex' && window.codexShow) window.codexShow();
   if (v === 'mission' && window.missionShow) window.missionShow();
+  if (v === 'mining' && window.miningShow) window.miningShow();
 }
 window.switchView = switchView;
 function setMtab(tab) {

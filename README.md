@@ -15,8 +15,10 @@ public/                  배포 대상 (Vercel 정적 호스팅)
   fit.js                 최적 피팅 템플릿(취향 프리셋) + 구매 목록 패널 (app.js 전역 사용)
   shops.json             부품 구매처·가격 스냅샷 ← fetch_shops.py 산출물 (UEX Corp API)
 
-fetch_shops.py           shops.json 생성 (UEX Corp API 2.0, 표준 라이브러리만)
-build_db.py              db.json 생성 (scunpacked 원본 → 큐레이션, 단독 실행)
+  fetch_shops.py           shops.json 생성 (UEX Corp API 2.0, 표준 라이브러리만)
+  mining.js                채광도감 UI (방법·항성계·광물 체크박스 → 확률 합산 내림차순)
+  mining.json              채광 스냅샷 ← SC_PadControl /api/mining-info (수동 복사본)
+  build_db.py              db.json 생성 (scunpacked 원본 → 큐레이션, 단독 실행)
 sync_data.py             scunpacked 원본 동기화 + 패치 감지
 extract_power_rn.py      전력 핍 추출 검증용 (build_db 내장, 교차검증 시 사용)
 fetch_all_ship_slots.py  슬롯 스냅샷 생성 (FleetYards)
@@ -29,6 +31,7 @@ enrich_turret_slots.py   터렛 호환 보강 (ship_slots.json 후처리)
 |---|---|
 | 부품 · 함선 성능 | `StarCitizenWiki/scunpacked-data` (게임 파일 덤프, 패치마다 갱신) |
 | 함선 슬롯 | FleetYards API `/v1/models/{slug}/hardpoints` (`source=game_files`만) |
+| 채광 위치·확률·정제·판매처 | `SC_PadControl`의 `/api/mining-info` 스냅샷 (위치: Mining Material Finder 2.0 4.10, 판매처: UEX) |
 
 `data/raw/` 는 동기화된 프리스틴 원본이며 `.gitignore` 대상입니다 (`sync_data.py` 로 복구).
 
