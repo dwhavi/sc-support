@@ -104,7 +104,9 @@
       grid.appendChild(card);
     });
   }
-  // 정제와 판매를 분리: 정제 탭은 모든 방식을 보여준다(빠른 정제가 필요할 수도 있다). 시간당 가치는 쓰지 않는다.
+  // 정제와 판매를 분리: 정제 탭은 모든 방식을 보여준다(빠른 정제가 필요할 수도 있다).
+  // 효율량 = 시간당 정제 산출량(SCU/h) = (수율 ÷ 100 × 32 SCU) ÷ 정제 시간(h/32 SCU).
+  // 판매가는 섞지 않는다 — 정제는 맡겨 두고 나중에 판매하므로 시간당 가치는 쓰지 않는다.
   function refiningOutput(meth) {
     const y = Number(meth.yield_pct || 0) / 100;
     const t = Number(meth.time_h_per_32 || 0);
@@ -149,7 +151,7 @@
       h.innerHTML = esc(m.name) + ' <span class="cx-sub">' + esc([m.rarity, m.rs ? ('RS ' + m.rs) : ''].filter(Boolean).join(' · ')) + '</span>';
       card.appendChild(h);
       const tbl = document.createElement('table'); tbl.className = 'mm-ref-table';
-      tbl.innerHTML = '<thead><tr><th>정제 방식</th><th>수율</th><th>시간(32SCU)</th><th>수수료</th><th>산출량</th></tr></thead>';
+      tbl.innerHTML = '<thead><tr><th>정제 방식</th><th>수율</th><th>시간(32SCU)</th><th>수수료(32SCU)</th><th>산출량</th><th>효율량</th></tr></thead>';
       const tbody = document.createElement('tbody');
       rows.forEach(r => {
         const meth = r.meth;
@@ -158,11 +160,15 @@
         const tr = document.createElement('tr');
         tr.innerHTML = '<td>' + esc(meth.name_ko) + '<br><span class="cx-sub">' + esc(meth.name) + ' · ' + esc(meth.speed) + (r.badges.length ? ' · ' + esc(r.badges.join(' ')) : '') + '</span></td>' +
           '<td>' + meth.yield_pct + '%</td><td>' + timeTxt + '</td><td>' + fmtInt(meth.fee_per_batch) + '</td>' +
-          '<td class="' + (r.badges.includes('★ 최고 수율') ? 'best' : '') + '">' + r.out.out32.toFixed(1).replace(/\.0$/, '') + ' SCU</td>';
+          '<td class="' + (r.badges.includes('★ 최고 수율') ? 'best' : '') + '">' + r.out.out32.toFixed(1).replace(/\.0$/, '') + ' SCU</td>' +
+          '<td>' + r.out.perHourScu.toFixed(2) + ' SCU/h</td>';
         tbody.appendChild(tr);
       });
       tbl.appendChild(tbody);
       card.appendChild(tbl);
+      const note = document.createElement('p'); note.className = 'cx-sub'; note.style.marginTop = '6px';
+      note.textContent = '산출량 = 32 SCU × 수율 ÷ 100 · 효율량 = 산출량 ÷ 시간 (SCU/h). 예: 수율 45% · 시간 9.6h → 산출량 14.4 SCU, 효율량 1.50 SCU/h. 수수료는 32 SCU(1배치) 기준입니다.';
+      card.appendChild(note);
       list.appendChild(card);
     });
   }
