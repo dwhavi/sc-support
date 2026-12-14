@@ -206,17 +206,19 @@ function renderShipModalList(){
   document.querySelectorAll('#mShipList .ship-card').forEach(b=>b.onclick=()=>{ closeModal(); selectShip(b.dataset.slug); });
 }
 function emFmt(c){ return c.em!=null?` · EM ${fmt(c.em)}`:''; }
+function irFmt(c){ return c.ir!=null?` · IR ${fmt(c.ir)}`:''; }
+function sigFmt(c){ return emFmt(c)+irFmt(c); }
 function pipFmt(c){ if(c.pw!=null) return `${fmt(Math.ceil(c.pw))}핍`; if(c.power!=null) return `~${fmt(Math.ceil(c.power))}핍?`; return ''; }
 function compShort(kind,c){
   if(!c) return '';
   const cb=clsBadge(c.cls);
-  if(kind==='weapon'){ const fam=c.family?` · ${c.family}`:''; const ft=fireBadge(c); return `${c.name}${fam} · ${fmt(c.dps)} DPS${susFmt(c)}${ft}${speedFmt(c)} · ${pipFmt(c)}${emFmt(c)}`; }
-  if(kind==='shield') return `${cb}${c.name} · HP ${fmt(c.hp)} · ${pipFmt(c)}${emFmt(c)}`;
-  if(kind==='power') return `${cb}${c.name} · ${fmt(c.pwGen!=null?c.pwGen:c.output)}p${emFmt(c)}`;
-  if(kind==='cooler') return `${cb}${c.name} · ${fmt(c.rate)} · ${pipFmt(c)}${emFmt(c)}`;
-  if(kind==='qd') return `${cb}${c.name} · ${(c.speed/1e6).toFixed(0)}M m/s · ${pipFmt(c)}${emFmt(c)}`;
+  if(kind==='weapon'){ const fam=c.family?` · ${c.family}`:''; const ft=fireBadge(c); return `${c.name}${fam} · ${fmt(c.dps)} DPS${susFmt(c)}${ft}${speedFmt(c)} · ${pipFmt(c)}${sigFmt(c)}`; }
+  if(kind==='shield') return `${cb}${c.name} · HP ${fmt(c.hp)} · ${pipFmt(c)}${sigFmt(c)}`;
+  if(kind==='power') return `${cb}${c.name} · ${fmt(c.pwGen!=null?c.pwGen:c.output)}p${sigFmt(c)}`;
+  if(kind==='cooler') return `${cb}${c.name} · ${fmt(c.rate)} · ${pipFmt(c)}${sigFmt(c)}`;
+  if(kind==='qd') return `${cb}${c.name} · ${(c.speed/1e6).toFixed(0)}M m/s · ${pipFmt(c)}${sigFmt(c)}`;
   if(kind==='missile') return `${cb}${c.name} · ${c.missiles}xS${c.msize}`;
-  if(kind==='radar') return `${cb}${c.name} · ${pipFmt(c)}${emFmt(c)}`;
+  if(kind==='radar') return `${cb}${c.name} · ${pipFmt(c)}${sigFmt(c)}`;
   if(kind==='mount'||kind==='turret'||kind==='turretbase'){ const lay=isGimbalCard(c)?('S'+c.size+' 짐벌'):((c.guns?' · '+c.guns:'')); return `${c.name}${lay}`; }
   return (c.cls?clsBadge(c.cls):'')+c.name;
 }
@@ -267,7 +269,8 @@ function openCompModal(slotId, kind, opts){
       return (pv(b)-pv(a))||((a.name||'').localeCompare(b.name||''));
     }],
     pipAsc:['핍 적은 순',(a,b)=>(((a.pw==null?1e9:a.pw))-((b.pw==null?1e9:b.pw)))],
-    emAsc:['EM 낮은 순',(a,b)=>(((a.em==null?1e9:a.em))-((b.em==null?1e9:b.em)))]
+    emAsc:['EM 낮은 순',(a,b)=>(((a.em==null?1e9:a.em))-((b.em==null?1e9:b.em)))],
+    irAsc:['IR 낮은 순',(a,b)=>(((a.ir==null?1e9:a.ir))-((b.ir==null?1e9:b.ir)))]
   };
   $('mCompSort').innerHTML=Object.entries(SORTS).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join('');
   $('mCompSort').addEventListener('change',e=>{ compSort=e.target.value; redraw(); });
@@ -296,11 +299,11 @@ function openCompModal(slotId, kind, opts){
   drawChips();
   const redraw=()=>draw(($('mCompQ').value||'').toLowerCase().trim());
   const specMini=(kk,c)=>{
-    if(kk==='weapon') return `<span class="spec-mini">${fmt(c.dps)} DPS${c.sustain!=null?` (지속 ${fmt(c.sustain)})`:''}</span><span class="spec-mini">${c.speed!=null?`탄속 ${fmt(c.speed)}m/s`:'탄속 —'}</span><span class="spec-mini">${pipFmt(c)||'—'}</span>${c.em!=null?`<span class="spec-mini">EM ${fmt(c.em)}</span>`:''}`;
-    if(kk==='shield') return `<span class="spec-mini">HP ${fmt(c.hp)}</span><span class="spec-mini">${pipFmt(c)||'—'}</span>${c.em!=null?`<span class="spec-mini">EM ${fmt(c.em)}</span>`:''}`;
-    if(kk==='power') return `<span class="spec-mini">${fmt(c.pwGen!=null?c.pwGen:c.output)}p</span>${c.em!=null?`<span class="spec-mini">EM ${fmt(c.em)}</span>`:''}`;
-    if(kk==='cooler') return `<span class="spec-mini">${fmt(c.rate)}</span><span class="spec-mini">${pipFmt(c)||'—'}</span>${c.em!=null?`<span class="spec-mini">EM ${fmt(c.em)}</span>`:''}`;
-    if(kk==='qd') return `<span class="spec-mini">${(c.speed/1e6).toFixed(0)}M m/s</span><span class="spec-mini">${pipFmt(c)||'—'}</span>${c.em!=null?`<span class="spec-mini">EM ${fmt(c.em)}</span>`:''}`;
+    if(kk==='weapon') return `<span class="spec-mini">${fmt(c.dps)} DPS${c.sustain!=null?` (지속 ${fmt(c.sustain)})`:''}</span><span class="spec-mini">${c.speed!=null?`탄속 ${fmt(c.speed)}m/s`:'탄속 —'}</span><span class="spec-mini">${pipFmt(c)||'—'}</span>${c.em!=null?`<span class="spec-mini">EM ${fmt(c.em)}</span>`:''}${c.ir!=null?`<span class="spec-mini">IR ${fmt(c.ir)}</span>`:''}`;
+    if(kk==='shield') return `<span class="spec-mini">HP ${fmt(c.hp)}</span><span class="spec-mini">${pipFmt(c)||'—'}</span>${c.em!=null?`<span class="spec-mini">EM ${fmt(c.em)}</span>`:''}${c.ir!=null?`<span class="spec-mini">IR ${fmt(c.ir)}</span>`:''}`;
+    if(kk==='power') return `<span class="spec-mini">${fmt(c.pwGen!=null?c.pwGen:c.output)}p</span>${c.em!=null?`<span class="spec-mini">EM ${fmt(c.em)}</span>`:''}${c.ir!=null?`<span class="spec-mini">IR ${fmt(c.ir)}</span>`:''}`;
+    if(kk==='cooler') return `<span class="spec-mini">${fmt(c.rate)}</span><span class="spec-mini">${pipFmt(c)||'—'}</span>${c.em!=null?`<span class="spec-mini">EM ${fmt(c.em)}</span>`:''}${c.ir!=null?`<span class="spec-mini">IR ${fmt(c.ir)}</span>`:''}`;
+    if(kk==='qd') return `<span class="spec-mini">${(c.speed/1e6).toFixed(0)}M m/s</span><span class="spec-mini">${pipFmt(c)||'—'}</span>${c.em!=null?`<span class="spec-mini">EM ${fmt(c.em)}</span>`:''}${c.ir!=null?`<span class="spec-mini">IR ${fmt(c.ir)}</span>`:''}`;
     if(kk==='missile') return `<span class="spec-mini">${c.missiles}xS${c.msize}</span>`;
     return '';
   };
@@ -1515,7 +1518,7 @@ function renderSig() {
   if (ship.emTotal != null)
     rows.push(`<div class="stat"><div class="v">${fmt(ship.emTotal)}<span class="dlt" data-delta="emTotal"></span></div><div class="k">EM 총합 (스톡 · QD시 ${fmt(ship.emQuantum)})</div></div>`);
   if (ship.irTotal != null)
-    rows.push(`<div class="stat"><div class="v">${fmt(ship.irTotal)}<span class="dlt" data-delta="irTotal"></span></div><div class="k">IR 총합 (스톡)</div></div>`);
+    rows.push(`<div class="stat"><div class="v">${fmt(ship.irTotal)}<span class="dlt" data-delta="irTotal"></span></div><div class="k">IR 총합 (스톡 배기열)</div></div>`);
   if (ship.emGroups) {
     const top = Object.entries(ship.emGroups).sort((a, b) => b[1] - a[1]).slice(0, 3)
       .map(([k, v]) => `${k} ${fmt(v)}`).join(' · ');
