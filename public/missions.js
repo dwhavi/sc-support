@@ -20,6 +20,7 @@
   const sysKo = id => (SYS.find(s => s[0] === id) || [id, id])[1];
 
   let DATA = null, KO = {}, TITLE_KO = {}, built = false;
+  let BPX = null, bpSel = null;
   let sys = 'Stanton', cat = 'all', q = '', onlyBp = false, giver = 'all';
 
   const CAT_ORDER = ['용병', '현상금 사냥', '배달', '커리어', '운송', '운송 (로컬)', '운송 (행성 내)', '운송 (항성계 내)', '운송 (항성계간)', '조사', '우선 임무', '샐비지', '함선 채광', '지상 차량 채광', '수동 채광', '채광', '급유', '정비', '수집', '수색', '레이싱', '서비스 비컨', '약속', '위켈로 (탈것)', '위켈로 (기타 아이템)', '바탈리아', 'RSI 디스커버리 이벤트', 'PvP', '연구', 'ECN 경보', '기타'];
@@ -47,6 +48,55 @@
       (giver === 'all' || (m.g || []).includes(giver)) &&
       (!onlyBp || (m.bp || []).length > 0) &&
       (!q || (m.t + ' ' + (m.g || []).join(' ') + ' ' + (m.pre || []).join(' ') + ' ' + (m.bp || []).map(b => b.n).join(' ') + ' ' + (m.loc || []).join(' ')).toLowerCase().includes(q)));
+  }
+
+  // ── 청사진 검색: 청사진 이름(영문 원문 + 일부 한글 보조어)으로 찾아 보상으로 주는 미션을 나열 ──
+  const chText = ch => (ch && ch.length) ? [...new Set(ch.map(c => Math.round(c * 100)))].join('/') + '%' : null;
+  function bpRangeText(e) {
+    if (e.max == null) return '확률 데이터 없음';
+    const lo = Math.round(e.min * 100), hi = Math.round(e.max * 100);
+    return '획득 확률 ' + (lo === hi ? lo : lo + '~' + hi) + '%';
+  }
+  function renderBpPanel() {
+    const P = $('msBpPanel'), qv = $('msBpSearch').value;
+    if (!qv.trim()) { P.hidden = true; P.innerHTML = ''; bpSel = null; return; }
+    const res = window.MissionBp.search(BPX, qv);
+    P.hidden = false;
+    if (!res.length) { P.innerHTML = '<h4>청사진 검색 결과 없음</h4><div class="ms-dim">일치하는 청사진이 없습니다. 이름은 게임 데이터의 영문 원문 기준이고, 헬멧·다리·저격 등 일반 단어는 한글로도 검색됩니다.</div>'; return; }
+    if (bpSel && !res.some(e => e.key === bpSel)) bpSel = null;
+    if (!bpSel && res.length === 1) bpSel = res[0].key;
+    const shown = res.slice(0, 40);
+    let h = `<h4><span>📐 청사진 ${res.length}종${res.length > shown.length ? ' (상위 ' + shown.length + '종 표시)' : ''}</span><button type="button" class="ms-bpx" id="msBpClear">검색 닫기</button></h4>`;
+    shown.forEach(e => {
+      const on = e.key === bpSel;
+      h += `<button type="button" class="ms-bpr${on ? ' on' : ''}" data-bpk="${esc(e.key)}"><span class="nm">${esc(e.name)}</span><span class="meta">미션 ${e.missions.length}개 · ${esc(bpRangeText(e))}</span><span class="meta" data-bpl="${esc(e.name)}"></span></button>`;
+      if (on) {
+        const ms = e.missions.slice().sort((a, b) => (Math.max.apply(null, (b.ch || [-1])) - Math.max.apply(null, (a.ch || [-1]))));
+        h += ms.map(r => {
+          const m = DATA.items[r.mi];
+          const sysT = (m.sys && m.sys.length) ? m.sys.map(sysKo).join('·') : '지역 데이터 없음';
+          return `<button type="button" class="ms-bpm" data-bpmi="${r.mi}"><b>${esc(m.t || dbgName(m.dbg))}</b>${m.tk ? '' : ''} <span class="ms-dim">${esc(m.c)} · ${esc((m.g || []).join(', ') || '발주처 데이터 없음')} · ${esc(sysT)}</span> — <span class="ch">${chText(r.ch) ? '획득 확률 ' + chText(r.ch) : '<span class="ms-dim">확률 데이터 없음</span>'}</span></button>`;
+        }).join('');
+      }
+    });
+    P.innerHTML = h;
+    $('msBpClear').onclick = () => { $('msBpSearch').value = ''; renderBpPanel(); };
+    P.querySelectorAll('[data-bpk]').forEach(b => b.onclick = () => { bpSel = bpSel === b.dataset.bpk ? null : b.dataset.bpk; renderBpPanel(); });
+    P.querySelectorAll('[data-bpmi]').forEach(b => b.onclick = () => openModal(DATA.items[+b.dataset.bpmi]));
+    if (window.cxBpLinks) {
+      const spans = [...P.querySelectorAll('[data-bpl]')];
+      window.cxBpLinks(spans.map(s => s.dataset.bpl)).then(ok => spans.forEach(s => {
+        if (!ok[s.dataset.bpl] || !s.isConnected) return;
+        s.innerHTML = '<a href="#" class="ms-bplink" title="스타도감 상세 팝업 열기">스타도감 🔍</a>';
+        s.firstChild.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); window.cxBpOpen(s.dataset.bpl); };
+      })).catch(() => {});
+    }
+  }
+  function searchBp(name) {
+    closeModal();
+    $('msBpSearch').value = name; bpSel = window.MissionBp.norm(name);
+    renderBpPanel();
+    $('msBpPanel').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   function rewardText(m) {
@@ -177,13 +227,14 @@
       <table class="cx-d-table">${rows.join('')}</table>
       <div class="cx-sub ms-note">출처: ${esc(DATA.meta.source)} · 게임 버전 ${esc(DATA.meta.gameVersion)}. 게임 파일 추출 값이라 실제 패치·서버 상태에 따라 다를 수 있습니다. 값이 없는 항목은 '데이터 없음'이며 추정값이 아닙니다.</div></div>`;
     document.body.appendChild(d); document.body.classList.add('cx-modal-open');
+    d.querySelectorAll('[data-bpn]').forEach(s => { s.classList.add('ms-bpn'); s.title = '이 청사진을 주는 다른 미션 검색'; s.style.cursor = 'pointer'; s.onclick = ev => { if (ev.target.closest('.ms-bplink')) return; searchBp(s.dataset.bpn); }; });
     if (m.bp && m.bp.length && window.cxBpLinks) {
       const spans = [...d.querySelectorAll('[data-bpn]')];
       window.cxBpLinks(spans.map(s => s.dataset.bpn)).then(ok => {
         spans.forEach(s => {
           if (!ok[s.dataset.bpn] || !s.isConnected) return;
-          s.innerHTML = '<a href="#" class="ms-bplink" title="스타도감 상세 팝업 열기">' + s.innerHTML + ' 🔍</a>';
-          s.firstChild.onclick = ev => { ev.preventDefault(); window.cxBpOpen(s.dataset.bpn); };
+          s.insertAdjacentHTML('beforeend', ' <a href="#" class="ms-bplink" title="스타도감 상세 팝업 열기">🔍</a>');
+          s.lastElementChild.onclick = ev => { ev.preventDefault(); window.cxBpOpen(s.dataset.bpn); };
         });
       }).catch(() => {});
     }
@@ -211,6 +262,8 @@
     renderTabs();
     $('msSearch').oninput = () => { q = $('msSearch').value.trim().toLowerCase(); render(); };
     $('msGiver').onchange = () => { giver = $('msGiver').value; render(); };
+    BPX = window.MissionBp.buildIndex(DATA.items);
+    $('msBpSearch').oninput = () => { bpSel = null; renderBpPanel(); };
     $('msBp').onchange = () => { onlyBp = $('msBp').checked; render(); };
     $('msMeta').textContent = `미션 ${DATA.meta.missionGroups}개 (계약 ${DATA.meta.contractsReleased.toLocaleString('en-US')}개 묶음) · 출처: scunpacked-data · 게임 버전 ${DATA.meta.gameVersion}`;
     render();

@@ -203,6 +203,18 @@ main>*{min-width:0}.stat{min-width:0;overflow-wrap:anywhere}
 .mm-sell div{display:flex;justify-content:space-between;gap:8px;background:#0e141c;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px}
 #msBody{display:block;gap:12px;padding:12px;align-items:start}
 #msGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;min-width:0}
+.ms-bpp{margin-top:10px;padding:10px 12px;border:1px solid var(--acc);border-radius:10px;background:#0c1219;max-height:62vh;overflow:auto}
+.ms-bpp[hidden]{display:none}
+.ms-bpp h4{margin:0 0 8px;font-size:13px;color:var(--acc);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.ms-bpp .ms-bpx{background:none;border:1px solid var(--line);color:var(--dim);border-radius:6px;cursor:pointer;padding:2px 8px;font-family:inherit}
+.ms-bpr{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:7px 8px;margin-bottom:6px;background:#0e141c;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:13px;width:100%;color:var(--txt);text-align:left;font-family:inherit}
+.ms-bpr:hover,.ms-bpr.on{border-color:var(--acc);background:#16222f}
+.ms-bpr .nm{font-weight:700;flex:1 1 180px;min-width:0;word-break:break-word}
+.ms-bpr .meta{font-size:11px;color:var(--dim)}
+.ms-bpm{display:block;width:100%;text-align:left;padding:6px 8px;margin:0 0 5px 10px;max-width:calc(100% - 10px);background:#0a1018;border:1px solid var(--line);border-radius:8px;color:var(--txt);cursor:pointer;font-family:inherit;font-size:12px}
+.ms-bpm:hover{border-color:var(--acc)}
+.ms-bpm .ch{color:var(--ok);font-weight:700}
+@media(max-width:640px){#msBpSearch{width:100%}.ms-bpp{max-height:70vh}}
 .ms-chk{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);cursor:pointer;white-space:nowrap}
 .ms-bp{align-self:flex-start;font-size:11px;font-weight:700;color:var(--ok);background:#0e3d24;border:1px solid #1e6e42;border-radius:4px;padding:1px 6px}
 .ms-ill{align-self:flex-start;font-size:11px;font-weight:700;color:var(--bad);background:#2a1114;border:1px solid #6e1e1e;border-radius:4px;padding:1px 6px}
@@ -399,9 +411,11 @@ body.cx-modal-open{overflow:hidden}
     <div class="cx-tabs" id="msTabs"></div>
     <div class="cx-filters">
       <input id="msSearch" placeholder="미션명·발주처·청사진·지역 검색">
+      <input id="msBpSearch" placeholder="🔎 청사진 검색 (예: Monde, 헬멧, 저격)" autocomplete="off">
       <select id="msGiver"></select>
       <label class="ms-chk"><input type="checkbox" id="msBp" style="width:auto"> 청사진 보상만</label>
     </div>
+    <div id="msBpPanel" class="ms-bpp" hidden></div>
     <div class="cx-sub" id="msMeta" style="margin-top:6px"></div>
   </div>
   <div id="msBody">
@@ -475,7 +489,8 @@ body.cx-modal-open{overflow:hidden}
 <script src="fit.js?v=11"></script>
 <script src="cloud.js?v=5"></script>
 <script src="codex.js?v=21"></script>
-<script src="missions.js?v=3"></script>
+<script src="mission_bp.js?v=1"></script>
+<script src="missions.js?v=4"></script>
 <script src="mining.js?v=5"></script>
 </body>
 </html>

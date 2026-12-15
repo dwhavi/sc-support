@@ -82,6 +82,7 @@ jobs:
           node tests/test_power.cjs
           node tests/test_weapon_variants.cjs
           node tests/test_radar.cjs
+          node tests/test_mission_bp.cjs
 
       - name: 변경 사항 PR 로 올리기
         if: steps.decide.outputs.run == 'true'
