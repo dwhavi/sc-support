@@ -150,6 +150,11 @@ jobs:
           if [ -z "$(git status --porcelain public)" ]; then
             echo "데이터 변경 없음. PR 만들지 않음."; exit 0
           fi
+          current_main=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [ "$current_main" != "$GITHUB_SHA" ]; then
+            echo '실행 도중 main이 바뀌었습니다. 최신 main에서 다시 실행하세요.'
+            exit 1
+          fi
           ver="${{ steps.check.outputs.version }}"
           branch="data-update/$(date -u +%Y%m%d)-${{ steps.decide.outputs.reason }}"
           git config user.name "sc-fitting-sim-bot"
@@ -177,5 +182,5 @@ jobs:
           if [ -n "$existing" ]; then
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/pulls/$existing" -F body=@/tmp/body.md --jq .html_url
           else
-            gh pr create --base main --head "$branch" --title "데이터 자동 갱신 ($ver, ${{ steps.decide.outputs.reason }})" --body-file /tmp/body.md \
+            gh pr create --base main --head "$branch" --title "데이터 자동 갱신 ($ver, ${{ steps.decide.outputs.reason }})" --body-file /tmp/body.md
           fi
