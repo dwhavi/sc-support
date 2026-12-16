@@ -1,4 +1,4 @@
-// 채광도감 — mining.json(SC 도우미 /api/mining-info 스냅샷)만 표시. 없는 값은 '없음', 추정 안 함.
+// 채광도감 — mining.json(Sc_PadSupport 데이터 스냅샷)만 표시. 없는 값은 '없음', 추정 안 함.
 // 방법·항성계·광물 체크박스 선택 → 위치별 확률 합산 내림차순. 정제·판매는 체크한 광물만 표시.
 (function () {
   const $ = id => document.getElementById(id);

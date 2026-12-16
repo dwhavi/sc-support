@@ -85,6 +85,32 @@ jobs:
           python3 scripts/mission_translation_status.py | tee /tmp/mission-translation.txt
           cat /tmp/mission-translation.txt >> "$GITHUB_STEP_SUMMARY"
 
+      - name: 채광 원본 스냅샷 받기
+        id: mining_source
+        uses: actions/checkout@v4
+        if: steps.decide.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 3
+        with:
+          repository: dwhavi/Sc_PadSupport
+          path: .mining-source
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /mining_locations.json
+            /minerals.json
+            /signatures.json
+            /sell_prices.json
+
+      - name: 채광도감 갱신 (실패하면 이전 데이터 유지)
+        id: mining
+        if: steps.mining_source.outcome == 'success'
+        continue-on-error: true
+        run: |
+          git -C .mining-source log -1 --format='채광 원본 %H'
+          python3 scripts/build_mining.py .mining-source | tee /tmp/mining.txt
+          cat /tmp/mining.txt >> "$GITHUB_STEP_SUMMARY"
+
       - name: 구매처 갱신 (실패하면 이전 데이터 유지)
         id: shops
         if: steps.decide.outputs.run == 'true'
@@ -113,6 +139,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ "${{ steps.mining.outcome }}" != 'success' ]; then
+            git restore -- public/mining.json
+            echo '채광도감 갱신 실패: 기존 스냅샷 유지.' >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ "${{ steps.shops.outcome }}" != 'success' ]; then
             git restore -- public/shops.json
             echo '구매처 갱신 실패: 기존 스냅샷 유지.' >> "$GITHUB_STEP_SUMMARY"
@@ -132,8 +162,9 @@ jobs:
           if [ "${{ steps.nodetest.outcome }}" = "success" ]; then node_res="Node 테스트 통과"; else node_res="⚠ Node 테스트 실패: 소스 커밋이 바뀌면 tests/source_stock.json 고정본과 어긋납니다. 머지 전 tests/snapshot_source.py 로 고정본을 갱신하고 차이를 검토하세요."; fi
           {
             echo "자동 갱신 (사유: ${{ steps.decide.outputs.reason }}, 원본 버전 $ver)."
-            echo "갱신 대상: 함선/부품/슬롯, 미사일, 개인 화기 및 발사 모드, 제작 보정, 미션 및 청사진 보상, 구매처. Python 테스트 통과. $node_res"
+            echo "갱신 대상: 함선/부품/슬롯, 미사일, 개인 화기 및 발사 모드, 제작 보정, 미션 및 청사진 보상, 채광도감, 구매처. Python 테스트 통과. $node_res"
             cat /tmp/mission-translation.txt
+            if [ "${{ steps.mining.outcome }}" = 'success' ]; then cat /tmp/mining.txt; else echo '⚠ 채광도감 갱신 실패: 기존 스냅샷 유지.'; fi
             if [ "${{ steps.shops.outcome }}" != 'success' ]; then echo '⚠ 구매처 갱신 실패: 기존 스냅샷 유지.'; fi
             echo "머지하면 Vercel 이 자동 배포합니다. 아래 요약에서 함선 변경과 경고를 먼저 확인하세요."
             echo
@@ -142,5 +173,9 @@ jobs:
             echo '변경 파일:'
             git diff --stat origin/main...HEAD | sed 's/^/    /'
           } > /tmp/body.md
-          gh pr create --base main --head "$branch" --title "데이터 자동 갱신 ($ver, ${{ steps.decide.outputs.reason }})" --body-file /tmp/body.md \
-            || gh pr view "$branch" --json url,state --jq 'select(.state == "OPEN") | .url' | grep -E '^https://github.com/'
+          existing=$(gh pr list --state open --base main --head "$branch" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/pulls/$existing" -F body=@/tmp/body.md --jq .html_url
+          else
+            gh pr create --base main --head "$branch" --title "데이터 자동 갱신 ($ver, ${{ steps.decide.outputs.reason }})" --body-file /tmp/body.md \
+          fi

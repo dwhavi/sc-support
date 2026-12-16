@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import sync_data
 from scripts.build_codex_extras import crafting, missile_stats
+from scripts.build_mining import rebuild
 from scripts.mission_translation_status import missing
 
 
@@ -52,3 +53,16 @@ class UpdateExtensionTests(unittest.TestCase):
     def test_pending_translation_counts_distinct_current_keys(self):
         items = [{'t': 'One', 'tv': ['Two', 'One'], 'desc': 'Body', 'desch': 'hash'}, {'t': 'One'}]
         self.assertEqual(missing(items, {'One': 'ko', 'Old': 'unused'}, {}), (1, 1))
+
+    def test_mining_keeps_source_version_and_sale_timestamp(self):
+        locations = {'version': 'older', 'materials': ['One'], 'locations': [
+            {'name': 'Station', 'system': 'System', 'methods': {'Ship': [{'name': 'One', 'chance': 1}]}}]}
+        minerals = {'minerals': {'One': {'value_auec_scu': 3}}}
+        signatures = {'ship_ores': {'One': 1200}, 'roc_gems': {}, 'hand_gems': {}}
+        sales = {'collected_at': '2026-12-12', 'source': 'source', 'sell': {'One': [{'price': 2}]}}
+        output = rebuild(locations, minerals, signatures, sales, {'minerals': [], 'refining_methods': ['curated']})
+        self.assertEqual(output['version'], 'older')
+        self.assertEqual(output['sell_collected_at'], '2026-12-12')
+        self.assertEqual(output['minerals'][0]['best_planet'], '')
+        self.assertEqual(output['minerals'][0]['rs'], 1200)
+        self.assertEqual(output['refining_methods'], ['curated'])
