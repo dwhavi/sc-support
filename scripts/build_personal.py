@@ -28,7 +28,9 @@ def build(L):
                 pw = dict(pw, type=ty, **({'class': 'Energy (Laser)'} if m.group(2) == 'energy' else {'class': 'Ballistic'}))
         knife = x.get('classification') == 'FPS.Weapon.Knife'
         if not (knife or ty in KIND or ty in OTHER): continue
-        if 'reference' in (x.get('class_name') or '').lower(): continue  # 개발용 더미(탄창 99999)
+        cn = (x.get('class_name') or '').lower()
+        if 'reference' in cn or re.search(r'(?:^|_)test(?:_|$)', cn):
+            continue  # 개발용 더미 및 테스트 변형
         it = {'n': x['name'], 'cn': x.get('class_name') or '', 'm': (x.get('manufacturer') or {}).get('name') or ''}
         if knife:
             it['k'] = 'knife'; items.append(it); continue
@@ -46,19 +48,14 @@ def build(L):
     return items
 import re, collections
 
-SD = "https://raw.githubusercontent.com/StarCitizenWiki/scunpacked-data/master/items/"
 DT = [('AlphaPhysical', '물리'), ('AlphaEnergy', '에너지'), ('AlphaDistortion', '디스토션'), ('AlphaThermal', '열'), ('AlphaBiochemical', '생화학'), ('AlphaStun', '스턴')]
-def attach_modes(items):
+def attach_modes(items, snapshot):
     """발사 모드가 2개 이상인 무기에 모드별 수치(scunpacked-data stdItem.Weapon.Modes, 게임 파일 추출) 부착.
     modes[]: f 발사형식, r rpm, d 발당 피해(소스값), p 펠릿 수, h 발당 열, dps 소스 DPS, ty 피해종류, su 스핀업(초), ammo 발당 탄 소모."""
     for it in items:
         cn = it.get('cn')
         if not cn or it.get('k') in ('knife', None): continue
-        try:
-            r = urllib.request.Request(SD + cn + '.json', headers={'User-Agent': 'Mozilla/5.0'})
-            w = (json.load(urllib.request.urlopen(r, timeout=60))['Item']['stdItem'].get('Weapon') or {})
-        except Exception as e:
-            print('modes fetch fail', cn, e); continue
+        w = snapshot.get(cn.lower(), {}).get('Weapon') or {}
         ms = w.get('Modes') or []
         if len(ms) < 2: continue
         out = []
@@ -98,16 +95,38 @@ def merge(items, craft):
         if names: r['vn'] = names
         out.append(r)
     return out, report
-if __name__ == '__main__':
+def main():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    public = root / 'public'
+    raw_dir = root / 'data' / 'raw'
     L = fetch()
+    if not L:
+        raise SystemExit('개인 화기 위키 응답이 비었습니다.')
+    versions = {x.get('version') for x in L}
+    if (raw_dir / '.sync_meta.json').exists():
+        meta = json.loads((raw_dir / '.sync_meta.json').read_text())
+        ver = meta['version']
+        if not meta.get('complete') or '-LIVE.' not in ver or versions != {ver}:
+            raise SystemExit(f'개인 화기 원본 버전 불일치: LIVE {ver}; 위키 {sorted(map(str, versions))}')
+        with (raw_dir / 'items.json').open(encoding='utf-8') as fp:
+            snapshot = {x['className'].lower(): x.get('stdItem') or {} for x in json.load(fp)}
+    else:
+        raise SystemExit('먼저 sync_data.py로 LIVE 스냅샷을 검증하세요.')
     items = build(L)
-    cp = os.path.join(os.path.dirname(__file__), '..', 'public', 'crafting.json')
-    craft = json.load(open(cp))['items'] if os.path.exists(cp) else {}
+    if not items:
+        raise SystemExit('개인 화기 데이터가 비었습니다.')
+    craft = json.loads((public / 'crafting.json').read_text())['items']
     raw = len(items)
     items, rep = merge(items, craft)
-    attach_modes(items)
+    attach_modes(items, snapshot)
     print('raw', raw, 'merged', len(items), 'exceptions', rep, 'multi-mode', sum(1 for i in items if i.get('modes')))
-    ver = json.load(open(os.path.join(os.path.dirname(__file__), '..', 'public', 'personal.json')))['meta']['version']
-    meta = {'source': 'star-citizen.wiki API (api.star-citizen.wiki/api/weapons)', 'modes_source': 'scunpacked-data (game files, same 4.10.3-LIVE build)', 'version': ver, 'count': len(items)}
-    json.dump({'meta': meta, 'items': items}, open(os.path.join(os.path.dirname(__file__), '..', 'public', 'personal.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
-    print(len(items))
+    meta = {'source': 'star-citizen.wiki API (api.star-citizen.wiki/api/weapons)',
+            'modes_source': 'scunpacked-data (game files, pinned LIVE commit)',
+            'version': ver, 'count': len(items)}
+    with (public / 'personal.json').open('w', encoding='utf-8') as fp:
+        json.dump({'meta': meta, 'items': items}, fp, ensure_ascii=False, separators=(',', ':'))
+
+
+if __name__ == '__main__':
+    main()

@@ -18,4 +18,4 @@ print(f'현재 {cur} / 원본 {version} ({sha[:8]}) -> {"갱신 필요" if chang
 out = os.environ.get('GITHUB_OUTPUT')
 if out:
     with open(out, 'a') as f:
-        f.write(f'changed={"true" if changed else "false"}\nversion={version}\n')
+        f.write(f'changed={"true" if changed else "false"}\nversion={version}\nsha={sha}\n')

@@ -11,8 +11,11 @@
 import json, glob, os, re, sys, collections, subprocess, hashlib
 
 def find_scunpacked():
-    for p in sys.argv[1:] or []:
-        if os.path.isdir(os.path.join(p, 'contracts')): return p
+    if len(sys.argv) > 1:
+        p = sys.argv[1]
+        if not os.path.isdir(os.path.join(p, 'contracts')):
+            raise SystemExit('지정한 원본에 contracts 디렉터리가 없습니다.')
+        return p
     for p in ('/downloads/scunpacked', 'scunpacked-data', '../scunpacked-data'):
         if os.path.isdir(os.path.join(p, 'contracts')): return p
     # 없으면 contracts/starmap.json 만 sparse clone
@@ -166,13 +169,26 @@ def main():
                              capture_output=True, text=True, check=True).stdout.strip()
     except Exception:
         ver = 'unknown'
-    files = glob.glob(os.path.join(root, 'contracts', '*.json'))
+    if expected := os.environ.get('EXPECTED_SOURCE_SHA'):
+        actual = subprocess.check_output(['git', '-C', root, 'rev-parse', 'HEAD'], text=True).strip()
+        if actual != expected or not os.path.isfile(os.path.join(root, 'starmap.json')):
+            raise SystemExit('미션 원본 커밋 또는 starmap.json 검증 실패')
+        from sync_data import VERSION_RE
+        match = VERSION_RE.match(ver)
+        if not match or '-LIVE.' not in match.group():
+            raise SystemExit('미션 원본 LIVE 버전 확인 실패')
+        ver = match.group()
+    files = sorted(glob.glob(os.path.join(root, 'contracts', '*.json')))
+    if not files:
+        raise SystemExit('미션 원본이 비었습니다.')
+    contracts = []
+    for f in files:
+        with open(f, encoding='utf-8') as fp:
+            contracts.append(json.load(fp))
     byuuid, byname = load_starmap_systems(root)
     # 전역 제목 토큰 사전: 토큰 값이 없는 파일도 다른 파일의 MissionTokens 로 해석
     gtok = collections.defaultdict(collections.Counter)
-    for f in files:
-        try: d = json.load(open(f))
-        except Exception: continue
+    for d in contracts:
         for k, vals in (d.get('MissionTokens') or {}).items():
             if isinstance(vals, list):
                 for v in vals:
@@ -181,9 +197,7 @@ def main():
     gtok = {k: [v for v, _ in c.most_common()] for k, c in gtok.items()}
     # 지역 내부 코드(Stanton1, RegionA...) → 데이터 안의 ResolvedLocations 첫 이름으로 매핑
     locname = collections.defaultdict(collections.Counter)
-    for f in files:
-        try: d = json.load(open(f))
-        except Exception: continue
+    for d in contracts:
         for al in d.get('AvailabilityLocations') or []:
             nm = al.get('Name')
             rl = (al.get('ResolvedLocations') or [])
@@ -193,10 +207,8 @@ def main():
 
     groups = {}
     total = released = 0
-    for f in files:
+    for d in contracts:
         total += 1
-        try: d = json.load(open(f))
-        except Exception: continue
         if d.get('NotForRelease'): continue
         released += 1
         key = variant_key(d, gtok)
@@ -350,6 +362,8 @@ def main():
         if g['tmin'] is not None: m['tm'] = [round(g['tmin'], 1), round(g['tmax'], 1)]
         out.append(m)
 
+    if not out:
+        raise SystemExit('출시 미션을 하나도 찾지 못했습니다.')
     res = {
         'meta': {
             'source': 'StarCitizenWiki/scunpacked-data (GitHub, 게임 파일 추출 데이터)',

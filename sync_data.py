@@ -25,7 +25,7 @@
   python3 sync_data.py --rebuild    # 호환 옵션: 모든 동기화는 전체 재검증
   python3 sync_data.py --check      # 다운로드 없이 새 패치만 확인
 """
-import json, io, os, re, sys, time, urllib.request, tempfile, shutil
+import json, io, os, re, sys, time, urllib.error, urllib.request, tempfile, shutil
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 RAW = os.path.join(ROOT, 'data', 'raw')
@@ -34,36 +34,68 @@ FILELIST = os.path.join(RAW, 'ship_files.json')
 REPO = 'StarCitizenWiki/scunpacked-data'
 BRANCH = 'master'
 BASE = f'https://raw.githubusercontent.com/{REPO}/{BRANCH}'
-UA = {'User-Agent': 'curl/8'}
+UA = {'User-Agent': 'sc-support-data-update'}
+VERSION_RE = re.compile(r'^\d+\.\d+\.\d+-[A-Z]+\.\d+(?=\s|$)')
 
 BULK = ['items.json', 'labels.json', 'manufacturers.json']
 
 
 def fetch(url, headers=None, timeout=60):
-    req = urllib.request.Request(url, headers={**UA, **(headers or {})})
+    headers = dict(headers or {})
+    token = headers.pop('Authorization', None)
+    req = urllib.request.Request(url, headers={**UA, **headers})
+    if token:
+        req.add_unredirected_header('Authorization', token)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
 
 
 def api(url, tries=3):
-    """GitHub API — 시간당 60회 제한. 실패하면 None."""
+    """Read only the GitHub API with the runner token; never log request headers."""
+    headers = {'Accept': 'application/vnd.github+json'}
+    token = os.environ.get('GITHUB_TOKEN')
+    if token and url.startswith(f'https://api.github.com/repos/{REPO}/'):
+        headers['Authorization'] = f'Bearer {token}'
     for i in range(tries):
         try:
-            return json.loads(fetch(url, {'Accept': 'application/vnd.github+json'}))
-        except Exception:
-            if i == tries - 1:
+            return json.loads(fetch(url, headers))
+        except urllib.error.HTTPError as exc:
+            remaining = exc.headers.get('X-RateLimit-Remaining')
+            print(f'GitHub API attempt {i+1}/{tries}: HTTP {exc.code}; '
+                  f'rate limit remaining={remaining!r}; '
+                  f'request id={exc.headers.get("X-GitHub-Request-Id")!r}', file=sys.stderr)
+            if exc.code in (401, 403, 404, 429):
                 return None
+        except (OSError, ValueError) as exc:
+            detail = str(exc).replace(token, '[redacted]') if token else str(exc)
+            print(f'GitHub API attempt {i+1}/{tries}: {type(exc).__name__}: {detail[:300]!r}',
+                  file=sys.stderr)
+        if i + 1 < tries:
             time.sleep(2 * (i + 1))
+    return None
 
 
 def remote_sha():
-    """-> (sha, date, version). version은 커밋 메시지의 빌드 태그 (4.10.3-LIVE.13165946)."""
-    j = api(f'https://api.github.com/repos/{REPO}/commits?sha={BRANCH}&per_page=1')
-    if not j:
+    """Return (commit SHA, date, version), refusing an unverifiable response."""
+    payload = api(f'https://api.github.com/repos/{REPO}/commits?sha={BRANCH}&per_page=1')
+    if payload is None:
         return None, None, None
-    msg = (j[0]['commit'].get('message') or '').split('\n')[0]
-    m = re.match(r'^(\d+\.\d+\.\d+-[A-Z]+\.\d+)', msg)
-    return j[0]['sha'], j[0]['commit']['committer']['date'], (m.group(1) if m else None)
+    msg = None
+    try:
+        head = payload[0]
+        msg = head['commit']['message'].splitlines()[0]
+        sha = head['sha']
+        date = head['commit']['committer']['date']
+        if not re.fullmatch('[0-9a-f]{40}', sha) or not isinstance(date, str) or not date:
+            raise ValueError('incomplete commit metadata')
+        match = VERSION_RE.match(msg)
+    except (TypeError, AttributeError, KeyError, IndexError, ValueError) as exc:
+        print(f'GitHub commit response invalid ({type(exc).__name__}); subject={msg!r:.300}', file=sys.stderr)
+        return None, None, None
+    version = match.group(0) if match else None
+    if not version or '-LIVE.' not in version:
+        print(f'GitHub commit {sha[:8]} has no LIVE build tag; subject={msg!r:.300}', file=sys.stderr)
+    return sha, date, version
 
 
 def ship_file_list(rebuild=False):
@@ -186,6 +218,8 @@ def main():
     print(f'원본: {REPO} / {sha} / {version}')
     if not sha or not version or '-LIVE.' not in version:
         raise SystemExit('LIVE 원본 버전 확인 실패. 기존 스냅샷을 유지합니다.')
+    if (expected := os.environ.get('EXPECTED_SOURCE_SHA')) and sha != expected:
+        raise SystemExit(f'원본이 버전 확인 이후 바뀌었습니다 ({expected[:8]} → {sha[:8]}). 재실행하세요.')
     prev = json.load(io.open(META, encoding='utf-8')) if os.path.exists(META) else {}
     if '--check' in args:
         print('변경 없음' if prev.get('commit') == sha else '동기화 필요')
