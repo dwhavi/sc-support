@@ -85,38 +85,45 @@ async function init() {
   $('saveBtn').onclick = saveBuild; $('loadBtn').onclick = loadBuild; $('resetBtn').onclick = resetBuild;
   // 변화량 기준 다시 잡기 (기획안 1)
   const dr = $('deltaReset'); if (dr) dr.onclick = () => deltaSetBaseline('현재 화면');
-  // 상단 대메뉴 함선피팅/스타도감 (기획안 2) + 모바일 섹션 탭 (기획안 6-1)
+  // 상단 대메뉴 및 모바일 섹션 탭
   document.querySelectorAll('#mainNav button').forEach(b => b.onclick = () => switchView(b.dataset.view));
   document.querySelectorAll('#mtabbar button').forEach(b => b.onclick = () => setMtab(b.dataset.mtab));
   // 모바일 하단 탭바 (기획안 6): 피팅/도감 전환 + 저장/최적 바로가기
   document.querySelectorAll('#mbbar button').forEach(b => b.onclick = () => {
     const k = b.dataset.mb;
-    if (k === 'fitting' || k === 'codex' || k === 'mission' || k === 'mining') { switchView(k); return; }
+    if (VIEW_NAMES.has(k)) { switchView(k); return; }
     switchView('fitting');
     if (k === 'save') $('saveBtn').click();
     else if (k === 'opt') $('fitBtn').click();
   });
-  window.addEventListener('hashchange', () => switchView(location.hash === '#codex' ? 'codex' : location.hash === '#mission' ? 'mission' : location.hash === '#mining' ? 'mining' : 'fitting', true));
+  window.addEventListener('hashchange', openHashView);
   setMtab('summary');
   const hasFitLink = !!new URLSearchParams(location.search).get('fit');
-  switchView(hasFitLink ? 'fitting' : (location.hash === '#codex' ? 'codex' : location.hash === '#mission' ? 'mission' : location.hash === '#mining' ? 'mining' : 'fitting'), true);
+  if (hasFitLink && !location.hash.startsWith('#mission/')) switchView('fitting', true);
+  else openHashView();
 }
 
-// 대메뉴 전환: 같은 페이지 안에서 #fitting / #codex / #mission / #mining 해시 유지. ?fit= 링크는 함선피팅으로 연다.
-function switchView(view, fromHash) {
-  const v = view === 'codex' ? 'codex' : view === 'mission' ? 'mission' : view === 'mining' ? 'mining' : 'fitting';
-  $('fittingView').hidden = v !== 'fitting';
-  $('codexView').hidden = v !== 'codex';
-  $('missionView').hidden = v !== 'mission';
-  const mv = $('miningView'); if (mv) mv.hidden = v !== 'mining';
+const VIEW_NAMES = new Set(['fitting', 'codex', 'mission', 'mining', 'crafting']);
+function openHashView() {
+  const id = location.hash.match(/^#mission\/([0-9a-f]{20})$/)?.[1];
+  switchView(id ? 'mission' : location.hash.slice(1), true, id);
+}
+
+// 기존 탭 주소는 유지하면서 미션 하나를 여는 #mission/<id> 링크도 지원한다.
+function switchView(view, fromHash, missionId) {
+  const v = VIEW_NAMES.has(view) ? view : 'fitting';
+  for (const name of VIEW_NAMES) $(name + 'View').hidden = name !== v;
   const mt = $('mtabbar'); if (mt) mt.style.display = v === 'fitting' ? '' : 'none';
   const mst = $('mstats'); if (mst) mst.style.display = v === 'fitting' ? '' : 'none';
   document.querySelectorAll('#mainNav button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
   document.querySelectorAll('#mbbar button').forEach(b => b.classList.toggle('active', b.dataset.mb === v));
   if (!fromHash && (('#' + v) !== location.hash)) history.pushState(null, '', '#' + v);
-  if (v === 'codex' && window.codexShow) window.codexShow();
-  if (v === 'mission' && window.missionShow) window.missionShow();
-  if (v === 'mining' && window.miningShow) window.miningShow();
+  if (v !== 'crafting') window.craftingHide?.();
+  if (!missionId) window.msDismissRoute?.();
+  if (v === 'codex') window.codexShow?.();
+  if (v === 'mission') window.missionShow?.(missionId);
+  if (v === 'mining') window.miningShow?.();
+  if (v === 'crafting') window.craftingShow?.();
 }
 window.switchView = switchView;
 function setMtab(tab) {

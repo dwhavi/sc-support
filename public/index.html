@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SC Support — Star Citizen 함선 피팅·도감·채광</title>
+<title>SC Support | Star Citizen 함선피팅·도감·채광</title>
 <style>
 :root{--bg:#0b0f14;--panel:#131a23;--line:#233041;--txt:#d7e1ec;--dim:#8aa0b4;--acc:#4cc2ff;--warn:#ffb454;--bad:#ff6b6b;--ok:#51d88a;--down:#5aa9ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,system-ui,"Noto Sans KR",sans-serif;font-size:14px}
@@ -15,7 +15,7 @@ header h1{font-size:17px;margin:0}header small{color:var(--dim)}
 .detect-ctl select{width:auto;min-width:200px;margin-top:3px}
 .detect-ctl input{width:120px;margin-top:3px}
 .detect-note{font-size:11px;color:var(--dim);line-height:1.6;margin-top:6px}
-.main-nav{display:flex;gap:6px}
+.main-nav{display:flex;flex-wrap:wrap;gap:6px}
 .main-nav button{font-size:13px;padding:7px 14px;font-weight:700}
 .main-nav button.active{background:#12314a;color:var(--acc);border-color:var(--acc)}
 main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:12px;padding:12px;max-width:1760px;margin:0 auto}
@@ -168,13 +168,14 @@ main>*{min-width:0}.stat{min-width:0;overflow-wrap:anywhere}
   #fittingView [data-mtab]{display:none}
   #fittingView [data-mtab].mtab-on{display:block}
   #mbbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--bg);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:6px}
-  #mbbar button{flex:1;font-size:12px;padding:9px 4px;white-space:nowrap}
+  #mbbar button{flex:1;min-width:0;font-size:12px;padding:9px 2px;white-space:nowrap}
+  @media(max-width:400px){#mbbar{gap:3px}#mbbar button{font-size:11px}#mbbar button span{display:none}}
   #mbbar button.active{background:#12314a;color:var(--acc);border-color:var(--acc);font-weight:700}
   body{padding-bottom:58px}
   .modal{max-height:90vh}
 }
 
-/* 스타도감 (기획안 3·4) */
+/* 함선도감 (기획안 3·4) */
 #codexView{display:block;max-width:1760px}
 #codexView[hidden]{display:none}
 #missionView{display:block;max-width:1760px}
@@ -298,15 +299,34 @@ body.cx-modal-open{overflow:hidden}
   #cxGrid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
   .cx-modal-back{align-items:flex-end;padding:0}.cx-modal{border-radius:14px 14px 0 0;max-height:88vh}
 }
+#craftingView{display:block;max-width:1760px}
+#craftingView[hidden]{display:none}
+.cr-head h2{margin:0;color:var(--txt);font-size:18px}
+.cr-head p{margin:6px 0 12px}.cr-head label{display:block;font-weight:700;margin-bottom:5px}
+#crSearch{max-width:560px;font-size:16px;padding:9px 10px}#crMeta{margin-top:8px}
+#crGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,178px),1fr));gap:8px;padding:12px 0}
+#crGrid .cx-card{overflow-wrap:anywhere}#crMore{display:block;margin:0 auto 12px}#crMore[hidden]{display:none}
+.cr-dialog{margin:auto;width:min(640px,calc(100% - 24px));max-height:88dvh;color:var(--txt);padding:0}
+.cr-dialog::backdrop{background:rgba(3,7,12,.78)}body:has(.cr-dialog[open]){overflow:hidden}
+.cr-dialog-head{position:sticky;top:0;z-index:1;display:flex;align-items:flex-start;gap:8px;background:var(--panel);border-bottom:1px solid var(--line);padding:12px}
+.cr-dialog-head h3{margin:0;overflow-wrap:anywhere}.cr-dialog-head button{flex:none}
+#crDetail{padding:12px;overflow-wrap:anywhere}#crDetail h4{margin:16px 0 6px;font-size:14px;color:var(--acc)}
+.cr-req,.cr-mission{margin:0;padding:0;list-style:none}.cr-req .cr-req{padding-left:8px;border-left:1px solid var(--line);margin:4px 0 8px}
+.cr-req li{padding:3px 0}.cr-req small{color:var(--dim)}
+.cr-mission a{display:block;padding:9px;margin:5px 0;text-decoration:none;color:var(--txt);border:1px solid var(--line);border-radius:8px;background:#0e141c}
+.cr-mission a:hover,.cr-mission a:focus-visible{border-color:var(--acc)}.cr-mission a small{display:block;color:var(--dim);margin-top:3px}
+.cr-mission .ms-title-ko{display:block}.cr-source{margin-top:14px}.cr-source a{color:var(--acc)}
+@media(max-width:860px){.cr-dialog{margin:auto 0 0;width:100%;max-width:none;padding-bottom:env(safe-area-inset-bottom)}}
 </style>
 </head>
 <body>
 <header>
 <h1 id="brandTitle" class="brand" title="새로고침">🚀 SC Support</h1>
 <nav class="main-nav" id="mainNav">
-  <button data-view="fitting" class="active">함선도감</button>
-  <button data-view="codex">스타도감</button>
+  <button data-view="fitting" class="active">함선피팅</button>
+  <button data-view="codex">함선도감</button>
   <button data-view="mission">미션도감</button>
+  <button data-view="crafting">제작도감</button>
   <button data-view="mining">채광도감</button>
 </nav>
 <div class="auth-area"><a class="download-btn" href="https://github.com/dwhavi/Sc_PadSupport/releases/latest/download/Sc_PadSupport.exe" title="Sc_PadSupport 최신본 다운로드">⬇ Sc_PadSupport 다운로드</a><div id="authArea" style="display:contents"></div></div>
@@ -418,10 +438,26 @@ body.cx-modal-open{overflow:hidden}
     <div id="msBpPanel" class="ms-bpp" hidden></div>
     <div class="cx-sub" id="msMeta" style="margin-top:6px"></div>
   </div>
+  <div id="msRouteStatus" class="cx-empty" hidden>현재 데이터에서 링크된 미션을 찾을 수 없습니다.</div>
   <div id="msBody">
     <div id="msGrid"></div>
   </div>
 </main>
+<main id="craftingView" hidden>
+  <div class="cx-head cr-head">
+    <h2>제작도감</h2>
+    <p class="cx-sub">청사진을 선택하면 제작 재료와 그 청사진이 보상에 포함된 미션을 볼 수 있습니다.</p>
+    <label for="crSearch">청사진 검색</label>
+    <input id="crSearch" type="search" placeholder="예: Omnisky, 헬멧, 소총" autocomplete="off">
+    <div class="cx-sub" id="crMeta" role="status"></div>
+  </div>
+  <div id="crGrid"></div>
+  <button id="crMore" type="button" hidden>더 보기</button>
+</main>
+<dialog id="crDialog" class="cx-modal panel cr-dialog" aria-labelledby="crTitle">
+  <div class="cr-dialog-head"><h3 id="crTitle"></h3><button id="crClose" class="modal-x" type="button" aria-label="닫기" autofocus>✕</button></div>
+  <div id="crDetail"></div>
+</dialog>
 <main id="miningView" hidden>
   <div class="panel" style="margin:12px 12px 0">
     <h2>⛏️ 채광도감 — 방법·항성계·광물 선택</h2>
@@ -473,24 +509,26 @@ body.cx-modal-open{overflow:hidden}
   </div>
 </main>
 <div id="mbbar">
-  <button data-mb="fitting" class="active">⚙️ 피팅</button>
-  <button data-mb="codex">📖 도감</button>
-  <button data-mb="mission">📜 미션</button>
-  <button data-mb="mining">⛏️ 채광</button>
-  <button data-mb="save">💾 저장</button>
-  <button data-mb="opt">🎯 최적</button>
+  <button data-mb="fitting" class="active"><span aria-hidden="true">⚙️ </span>피팅</button>
+  <button data-mb="codex"><span aria-hidden="true">📖 </span>함선</button>
+  <button data-mb="mission"><span aria-hidden="true">📜 </span>미션</button>
+  <button data-mb="crafting" aria-label="제작도감"><span aria-hidden="true">📐 </span>제작</button>
+  <button data-mb="mining"><span aria-hidden="true">⛏️ </span>채광</button>
+  <button data-mb="save"><span aria-hidden="true">💾 </span>저장</button>
+  <button data-mb="opt"><span aria-hidden="true">🎯 </span>최적</button>
 </div>
 <footer id="fanNotice" style="padding:14px 12px 70px;font-size:14px;color:var(--txt);text-align:center">This is an unofficial Star Citizen fan site, not affiliated with the Cloud Imperium group of companies. All content on this site not authored by its host or users are property of their respective owners. · <a href="https://robertsspaceindustries.com/" target="_blank" rel="noopener" style="color:var(--acc)">Official Star Citizen site</a> · 함선 이미지: <a href="https://robertsspaceindustries.com/pledge/ships" target="_blank" rel="noopener" style="color:var(--acc)">RSI 공식 스토어</a> · 제조사 정보: <a href="https://fleetyards.net/" target="_blank" rel="noopener" style="color:var(--acc)">FleetYards</a><div style="margin-top:10px"><img src="made-by-the-community.png" alt="Made by the Community" width="64" height="64" style="opacity:.9"></div><div style="margin-top:8px;font-size:13px;opacity:.85">이 프로젝트는 비상업적 팬 창작물이며, Cloud Imperium Group과 제휴, 후원 또는 승인된 공식 서비스가 아닙니다. Star Citizen 및 관련 로고·자산의 모든 권리는 Cloud Imperium Rights LLC에 있습니다.</div></footer>
 <div id="modalRoot"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=1"></script>
 <script src="auth.js?v=1"></script>
-<script src="app.js?v=157"></script>
+<script src="app.js?v=158"></script>
 <script src="fit.js?v=11"></script>
 <script src="cloud.js?v=5"></script>
-<script src="codex.js?v=21"></script>
+<script src="codex.js?v=22"></script>
 <script src="mission_bp.js?v=1"></script>
-<script src="missions.js?v=4"></script>
+<script src="missions.js?v=5"></script>
+<script src="crafting_codex.js?v=1"></script>
 <script src="mining.js?v=5"></script>
 </body>
 </html>

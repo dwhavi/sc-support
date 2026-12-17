@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""미션도감 데이터 생성 — StarCitizenWiki/scunpacked-data 의 contracts/* 를 묶어 public/missions.json 생성.
+"""미션도감 데이터 생성 — StarCitizenWiki/scunpacked-data 의 contracts/* 를 묶어 public/missions.json 및 제작도감 청사진 데이터 생성.
 
 원본은 게임 파일 추출(데이터마이닝) 데이터. 검증되지 않은 값은 만들지 않고,
 소스에 없는 필드는 출력에서 생략한다(UI에서 '데이터 없음' 표시).
@@ -10,6 +10,8 @@
 """
 import json, glob, os, re, sys, collections, subprocess, hashlib
 
+from scripts.build_crafting_codex import crafting_codex
+
 def find_scunpacked():
     if len(sys.argv) > 1:
         p = sys.argv[1]
@@ -18,14 +20,13 @@ def find_scunpacked():
         return p
     for p in ('/downloads/scunpacked', 'scunpacked-data', '../scunpacked-data'):
         if os.path.isdir(os.path.join(p, 'contracts')): return p
-    # 없으면 contracts/starmap.json 만 sparse clone
+    # 없으면 계약·항성계·청사진 파일만 sparse clone
     tgt = 'scunpacked-data'
-    print('scunpacked-data clone 중 (contracts + starmap)...')
+    print('scunpacked-data clone 중 (contracts + starmap + blueprints)...')
     subprocess.run(['git', 'clone', '--filter=blob:none', '--no-checkout', '--depth', '1',
                     'https://github.com/StarCitizenWiki/scunpacked-data.git', tgt], check=True)
     subprocess.run(['git', '-C', tgt, 'sparse-checkout', 'init', '--cone'], check=True)
     subprocess.run(['git', '-C', tgt, 'sparse-checkout', 'set', 'contracts'], check=True)
-    subprocess.run(['git', '-C', tgt, 'sparse-checkout', 'set', 'contracts', 'starmap.json'], check=True)
     subprocess.run(['git', '-C', tgt, 'checkout', 'master'], check=True)
     return tgt
 
@@ -167,10 +168,10 @@ def main():
     try:
         ver = subprocess.run(['git', '-C', root, 'log', '-1', '--format=%s'],
                              capture_output=True, text=True, check=True).stdout.strip()
-    except Exception:
-        ver = 'unknown'
-    if expected := os.environ.get('EXPECTED_SOURCE_SHA'):
         actual = subprocess.check_output(['git', '-C', root, 'rev-parse', 'HEAD'], text=True).strip()
+    except (OSError, subprocess.CalledProcessError):
+        ver, actual = 'unknown', None
+    if expected := os.environ.get('EXPECTED_SOURCE_SHA'):
         if actual != expected or not os.path.isfile(os.path.join(root, 'starmap.json')):
             raise SystemExit('미션 원본 커밋 또는 starmap.json 검증 실패')
         from sync_data import VERSION_RE
@@ -218,7 +219,7 @@ def main():
             'rep': {}, 'replost': {},
             'reqmin': collections.Counter(), 'reqmax': collections.Counter(), 'reqfac': collections.Counter(),
             'pre_m': collections.Counter(), 'pre_t': collections.Counter(),
-            'bp': {}, 'loc': collections.Counter(),
+            'bp': {}, 'craft_rewards': {}, 'loc': collections.Counter(),
             'ill': 0, 'share': 0, 'once': 0, 'n': 0,
             'tmin': None, 'tmax': None, 'items': collections.Counter(),
             'sys': set(), 'desc': collections.Counter(),
@@ -268,6 +269,10 @@ def main():
         for bp in d.get('Blueprints') or []:
             ch = bp.get('Chance')
             for it in bp.get('PoolContents') or []:
+                if bid := it.get('BlueprintUUID'):
+                    chances = g['craft_rewards'].setdefault(bid, set())
+                    if isinstance(ch, (int, float)) and 0 <= ch <= 1:
+                        chances.add(ch)
                 nm = it.get('ItemName')
                 if not nm: continue
                 e = g['bp'].setdefault(nm, set())
@@ -290,6 +295,7 @@ def main():
             g['tmax'] = tt if g['tmax'] is None else max(g['tmax'], tt)
 
     out = []
+    craft_rewards = collections.defaultdict(list)
     for key, g in sorted(groups.items(), key=lambda kv: (-kv[1]['n'], kv[0])):
         if g['titles']:
             title = g['titles'].most_common(1)[0][0]
@@ -297,7 +303,11 @@ def main():
             dn = g['dbg'].most_common(1)[0][0] if g['dbg'] else key[2]
             title = None
             m_title_dbg = dn
-        m = {'t': title or '', 'c': CAT_KO.get(g['cat'], g['cat']), 'n': g['n']}
+        # 같은 미션 그룹 링크가 데이터 순서/번역 변경 후에도 동일하게 연결된다.
+        mid = hashlib.sha256(json.dumps(key, ensure_ascii=False).encode('utf-8')).hexdigest()[:20]
+        m = {'id': mid, 't': title or '', 'c': CAT_KO.get(g['cat'], g['cat']), 'n': g['n']}
+        for bid, chances in g['craft_rewards'].items():
+            craft_rewards[bid].append({'id': mid, 'ch': sorted(chances)})
         if not title:
             m['dbg'] = m_title_dbg
         tv = [v for v, _ in (g.get('tvars') or collections.Counter()).most_common()]
@@ -369,6 +379,7 @@ def main():
             'source': 'StarCitizenWiki/scunpacked-data (GitHub, 게임 파일 추출 데이터)',
             'sourceUrl': 'https://github.com/StarCitizenWiki/scunpacked-data',
             'gameVersion': ver,
+            'sourceCommit': actual,
             'contractsTotal': total,
             'contractsReleased': released,
             'missionGroups': len(out),
@@ -377,7 +388,13 @@ def main():
         },
         'items': out,
     }
+    with open(os.path.join(root, 'blueprints.json'), encoding='utf-8') as fp:
+        craft = crafting_codex(json.load(fp), craft_rewards, ver, actual)
     os.makedirs('public', exist_ok=True)
+    craft_path = 'public/crafting_blueprints.json'
+    with open(craft_path, 'w', encoding='utf-8') as fp:
+        json.dump(craft, fp, ensure_ascii=False, separators=(',', ':'))
+    print(f"제작 청사진 {len(craft['items'])}개 → {craft_path}")
     with open('public/missions.json', 'w', encoding='utf-8') as fp:
         json.dump(res, fp, ensure_ascii=False, separators=(',', ':'))
     print(f"총 {total} 계약 → 출시 {released} → 미션 그룹 {len(out)} → public/missions.json "

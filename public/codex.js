@@ -1,4 +1,4 @@
-// 스타도감 (기획안 3·4) — 함선/무기/부품 도감. db.json 값만 표시, 없으면 '없음', 추정 안 함.
+// 함선도감 (기획안 3·4) — 함선/무기/부품 도감. db.json 값만 표시, 없으면 '없음', 추정 안 함.
 // 1차는 텍스트·배지 카드 (repo에 함선 이미지/아이콘 없음).
 (function () {
   const $ = id => document.getElementById(id);
@@ -592,7 +592,7 @@
   function dbOk() { try { return typeof DB !== 'undefined' && !!DB; } catch (e) { return false; } }
   function shipStatusMap() { try { return typeof SHIP_STATUS !== 'undefined' ? SHIP_STATUS : null; } catch (e) { return null; } }
 
-  // ---- 미션도감 청사진 보상 → 스타도감 물품 팝업 연동 (미션 팝업 위에 한 번 더 표시) ----
+  // ---- 미션도감 청사진 보상 → 함선도감 물품 팝업 연동 (미션 팝업 위에 한 번 더 표시) ----
   const bpNorm = n => String(n || '').replace(/[\u00a0\u200b]/g, ' ').replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
   let BPIDX = null;
   async function bpLoad() {
@@ -629,7 +629,7 @@
     return true;
   };
 
-  // app.js의 상단 메뉴가 스타도감을 열 때 호출
+  // app.js의 상단 메뉴가 함선도감을 열 때 호출
   window.codexShow = function () {
     if (!dbOk()) return; // DB 로드 전이면 app.js init 완료 후 다시 호출됨
     if (!built) { built = true; build(); }

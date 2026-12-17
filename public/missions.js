@@ -19,7 +19,7 @@
   const SYS = [['Stanton', '스탠턴'], ['Pyro', '파이로'], ['Nyx', '닉스']];
   const sysKo = id => (SYS.find(s => s[0] === id) || [id, id])[1];
 
-  let DATA = null, KO = {}, TITLE_KO = {}, built = false;
+  let DATA = null, KO = {}, TITLE_KO = {}, buildTask = null, infoTask = null, routed = null;
   let BPX = null, bpSel = null;
   let sys = 'Stanton', cat = 'all', q = '', onlyBp = false, giver = 'all';
 
@@ -87,7 +87,7 @@
       const spans = [...P.querySelectorAll('[data-bpl]')];
       window.cxBpLinks(spans.map(s => s.dataset.bpl)).then(ok => spans.forEach(s => {
         if (!ok[s.dataset.bpl] || !s.isConnected) return;
-        s.innerHTML = '<a href="#" class="ms-bplink" title="스타도감 상세 팝업 열기">스타도감 🔍</a>';
+        s.innerHTML = '<a href="#" class="ms-bplink" title="함선도감 상세 팝업 열기">함선도감 🔍</a>';
         s.firstChild.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); window.cxBpOpen(s.dataset.bpl); };
       })).catch(() => {});
     }
@@ -199,8 +199,18 @@
     </div>`;
   }
 
-  function closeModal() { const o = $('msModal'); if (o) o.remove(); document.body.classList.remove('cx-modal-open'); }
+  function removeModal() {
+    const o = $('msModal');
+    if (o) o.remove();
+    if (!document.querySelector('.cx-modal-back')) document.body.classList.remove('cx-modal-open');
+  }
+  function closeModal() {
+    removeModal();
+    if (routed && location.hash === '#mission/' + routed) history.replaceState(history.state, '', '#mission');
+    routed = null;
+  }
   window.msCloseModal = closeModal; // 사이트 공통: 바깥 영역 클릭 닫기 훅
+  window.msDismissRoute = () => { if (routed) closeModal(); };
   function openModal(m) {
     closeModal();
     const rows = [];
@@ -221,7 +231,7 @@
     if (m.tm) row('소요 시간(데이터 기준)', m.tm[0] === m.tm[1] ? m.tm[0] + '분' : m.tm[0] + ' ~ ' + m.tm[1] + '분');
     const d = document.createElement('div');
     d.id = 'msModal'; d.className = 'cx-modal-back';
-    d.innerHTML = `<div class="cx-modal panel" role="dialog" aria-modal="true"><h3><span class="ms-modal-title">${titleOf(m)}</span><button class="modal-x cx-close" id="msClose" aria-label="닫기">✕</button></h3>
+    d.innerHTML = `<div class="cx-modal panel" role="dialog" aria-modal="true" aria-labelledby="msModalTitle"><h3><span class="ms-modal-title" id="msModalTitle">${titleOf(m)}</span><button class="modal-x cx-close" id="msClose" aria-label="닫기">✕</button></h3>
       <div class="cx-d-sub"><b>${esc(m.c)}</b> · ${esc((m.g || []).join(', ') || '발주처 데이터 없음')}</div>
       ${descBlock(m)}
       <table class="cx-d-table">${rows.join('')}</table>
@@ -233,7 +243,7 @@
       window.cxBpLinks(spans.map(s => s.dataset.bpn)).then(ok => {
         spans.forEach(s => {
           if (!ok[s.dataset.bpn] || !s.isConnected) return;
-          s.insertAdjacentHTML('beforeend', ' <a href="#" class="ms-bplink" title="스타도감 상세 팝업 열기">🔍</a>');
+          s.insertAdjacentHTML('beforeend', ' <a href="#" class="ms-bplink" title="함선도감 상세 팝업 열기">🔍</a>');
           s.lastElementChild.onclick = ev => { ev.preventDefault(); window.cxBpOpen(s.dataset.bpn); };
         });
       }).catch(() => {});
@@ -241,23 +251,29 @@
     $('msClose').onclick = closeModal; // 바깥 영역 클릭 닫기는 공통 핸들러(app.js)가 처리
   }
 
+  async function getJSON(url) {
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    return response.json();
+  }
+  // 제작도감과 미션도감이 같은 미션 본문/제목 스냅샷을 한 번만 불러온다.
+  window.missionInfo = () => {
+    if (!infoTask) infoTask = Promise.all([
+      getJSON('missions.json?v=3'), getJSON('missions_titles_ko.json?v=1').catch(() => ({}))
+    ]).then(([data, titles]) => ({ data, titles: titles.ko || {} })).catch(error => {
+      infoTask = null;
+      throw error;
+    });
+    return infoTask;
+  };
   async function build() {
-    try {
-      const r = await fetch('missions.json?v=2', { cache: 'no-store' });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      DATA = await r.json();
-    } catch (e) {
-      $('msGrid').innerHTML = '<div class="cx-empty">미션 데이터를 불러오지 못했습니다.</div>';
-      return;
-    }
+    const info = await window.missionInfo();
+    DATA = info.data;
+    TITLE_KO = info.titles;
     try {
       const rk = await fetch('missions_ko.json?v=1', { cache: 'no-store' });
       if (rk.ok) KO = (await rk.json()).ko || {};
     } catch (e) { KO = {}; }
-    try {
-      const rt = await fetch('missions_titles_ko.json?v=1', { cache: 'no-store' });
-      if (rt.ok) TITLE_KO = (await rt.json()).ko || {};
-    } catch (e) { TITLE_KO = {}; }
     renderSysTabs();
     renderTabs();
     $('msSearch').oninput = () => { q = $('msSearch').value.trim().toLowerCase(); render(); };
@@ -269,9 +285,30 @@
     render();
   }
 
-  window.missionShow = function () {
-    if (built) return;
-    built = true;
-    build();
+  window.missionShow = async function (id) {
+    $('msRouteStatus').hidden = true;
+    if (!buildTask) buildTask = build().catch(error => { buildTask = null; throw error; });
+    try { await buildTask; }
+    catch (e) {
+      $('msGrid').innerHTML = '<div class="cx-empty">미션 데이터를 불러오지 못했습니다.</div>';
+      return;
+    }
+    if (!id || location.hash !== '#mission/' + id) return;
+    const mission = DATA.items.find(m => m.id === id);
+    if (!mission) {
+      $('msRouteStatus').hidden = false;
+      return;
+    }
+    // 직접 링크의 미션이 있는 항성계를 뒤에 표시한다.
+    if (!inSys(mission)) {
+      const system = SYS.find(([name]) => mission.sys.includes(name));
+      if (system) {
+        sys = system[0]; cat = 'all'; giver = 'all';
+        renderSysTabs(); renderTabs(); render();
+      }
+    }
+    openModal(mission);
+    routed = id;
+    $('msClose').focus();
   };
 })();
