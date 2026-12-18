@@ -642,7 +642,7 @@
   // Color tracks numeric direction only, not whether a metric's value is desirable.
   const dir = Object.fromEntries(['dps', 'pilot', 'turret', 'combat', 'hp', 'regen', 'em', 'ir', 't10', 'spool', 'cooldown', 'hop', 'twoHops', 'fuel', 'recovery', 'damagedDelay', 'downedDelay', 'absorption', 'span', 'finite'].map(k => [k, 1]));
   const seconds = v => v == null ? '—' : (Math.round(v * 10) / 10) + '초';
-  const fuelUnit = v => v == null ? '—' : v.toFixed(8);
+  const fuelUnit = v => v == null ? '—' : (v * 1e6).toFixed(2);
   const combatLabels = { dogfight: '거리·탄속 보정 화력', endurance: '보급 고려 화력 지표', crew: '거리 보정 팀 화력' };
   function deltaCell(k, a, b, fmtFn) {
     fmtFn = fmtFn || nf;
@@ -665,7 +665,7 @@
       stealth: [['비행 EM 추정', 'em', m => m.em, nf], ['비행 IR 추정', 'ir', m => m.ir, nf],
         ['파일럿 지속 DPS', 'pilot', m => m.pilot, nf], ['실드 HP', 'hp', m => m.hp, nf]],
       travel: [['10 Gm 항행', 't10', m => m.t10, seconds], ['스풀', 'spool', m => m.spool, seconds], ['쿨다운', 'cooldown', m => m.cooldown, seconds],
-        ['10 Gm 1회 + 스풀', 'hop', m => m.hop, seconds], ['10 Gm × 2 + 중간 쿨다운', 'twoHops', m => m.twoHops, seconds], ['연료 (SCU/Gm)', 'fuel', m => m.fuel, fuelUnit], ['실드 HP', 'hp', m => m.hp, nf]],
+        ['10 Gm 1회 + 스풀', 'hop', m => m.hop, seconds], ['10 Gm × 2 + 중간 쿨다운', 'twoHops', m => m.twoHops, seconds], ['연료 (µSCU/Gm)', 'fuel', m => m.fuel, fuelUnit], ['실드 HP', 'hp', m => m.hp, nf]],
       tank: [['실드 HP', 'hp', m => m.hp, nf], ['평균 물리 피해 흡수', 'absorption', m => m.absorption, v => v == null ? '—' : nf(100 * v) + '%'],
         ['실드 재생 HP/s', 'regen', m => m.regen, nf], ['피격 후 재생 지연', 'damagedDelay', m => m.damagedDelay, seconds],
         ['완파 후 재생 지연', 'downedDelay', m => m.downedDelay, seconds], ['8초 휴식 회복량', 'recovery', m => m.recovery, nf]],
