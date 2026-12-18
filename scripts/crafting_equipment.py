@@ -99,6 +99,7 @@ def equipment_basics(output, item):
         stat('slots', laser.get('ModuleSlots'))
     elif kind == 'MiningModifier':
         module = item.get('MiningModule') or {}
+        text('mode', module.get('Type'))
         stat('charges', module.get('Charges'), 1)
         stat('duration', module.get('Lifetime'), 1)
     elif kind == 'SalvageModifier':

@@ -306,19 +306,24 @@ body.cx-modal-open{overflow:hidden}
 #crCategories{margin:0 0 10px}
 #crGroups{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 #crGroups button{white-space:nowrap}
-:is(#crChips,#crAmmo)[hidden]{display:none}
-:is(#crChips,#crAmmo) .chip{min-height:34px}
-:is(#crChips,#crAmmo) .n{margin-left:3px;font-size:11px;font-variant-numeric:tabular-nums}
+:is(#crChips,#crAmmo,#crShipFacets)[hidden]{display:none}
+:is(#crChips,#crAmmo,#crShipFacets) .chip{min-height:34px}
+:is(#crChips,#crAmmo,#crShipFacets) .n{margin-left:3px;font-size:11px;font-variant-numeric:tabular-nums}
 #crAmmo{align-items:center}
+#crShipFacets{margin-top:8px}
+.cr-detail-row{display:grid;grid-template-columns:66px minmax(0,1fr);gap:5px 8px;align-items:baseline;margin-top:5px}
+
 .cr-filter-label{font-size:12px;color:var(--dim);font-weight:700;margin-right:2px}
 .cr-type{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cr-mark{border:1px solid var(--line);background:#132334;color:var(--acc);border-radius:5px;padding:1px 5px;white-space:nowrap;font-weight:700}
 .cr-ammo-ballistic{background:#2a2619;color:#f4cf80}.cr-ammo-energy{background:#162c3d;color:#8bd7ff}
-.cr-ammo-both{background:#2b233b;color:#dfc4ff}.cr-ammo-unknown-ammo{color:var(--dim)}
+.cr-ammo-distortion{background:#2c2239;color:#e4b7fd}.cr-ammo-both{background:#2b233b;color:#dfc4ff}.cr-ammo-unknown-ammo{color:var(--dim)}
 .cr-equip-stats{display:flex;flex-wrap:wrap;gap:2px 9px}.cr-equip-stats>span{white-space:nowrap}
 .cr-equip-stats b{color:var(--txt);font-variant-numeric:tabular-nums}
+#crCategories .chip.on:hover{background:#17405f}
 #crCategories button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-@media(max-width:620px){#crGroups{grid-template-columns:repeat(3,minmax(0,1fr))}#crGroups button{padding:10px 3px;font-size:13px}#crGroups .n{margin-left:1px;font-size:11px}:is(#crChips,#crAmmo) .chip{min-height:40px}}
+@media(max-width:620px){#crGroups{grid-template-columns:repeat(3,minmax(0,1fr))}#crGroups button{padding:10px 3px;font-size:13px}#crGroups .n{margin-left:1px;font-size:11px}:is(#crChips,#crAmmo,#crShipFacets) .chip{min-height:40px}}
+@media(max-width:480px){.cr-detail-row{grid-template-columns:56px minmax(0,1fr);align-items:start}.cr-detail-row .cr-filter-label{padding-top:10px}#crShipFacets .cx-tabs{gap:4px}#crShipFacets .chip{min-height:38px;padding-inline:8px}}
 #crSearch{max-width:560px;font-size:16px;padding:9px 10px}#crMeta{margin-top:8px}
 #crGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,178px),1fr));gap:8px;padding:12px 0}
 #crGrid .cx-card{overflow-wrap:anywhere}#crMore{display:block;margin:0 auto 12px}#crMore[hidden]{display:none}
@@ -467,6 +472,7 @@ body.cx-modal-open{overflow:hidden}
       <div class="ms-sys" id="crGroups" role="group" aria-label="제작 대분류 (전체 청사진 기준)"></div>
       <div class="cx-tabs" id="crAmmo" role="group" aria-label="탄종 필터 (전체 개인 화기 기준)" hidden></div>
       <div class="cx-tabs" id="crChips" role="group" aria-label="제작 중분류 (전체 청사진 기준)" hidden></div>
+      <div id="crShipFacets" aria-label="함선 장비 상세 필터 (선택한 중분류 기준)" hidden></div>
     </div>
     <label for="crSearch">청사진 검색</label>
     <input id="crSearch" type="search" placeholder="예: Omnisky, 헬멧, 소총" autocomplete="off">
@@ -549,8 +555,8 @@ body.cx-modal-open{overflow:hidden}
 <script src="codex.js?v=22"></script>
 <script src="mission_bp.js?v=1"></script>
 <script src="missions.js?v=5"></script>
-<script src="crafting_categories.js?v=2"></script>
-<script src="crafting_codex.js?v=3"></script>
+<script src="crafting_categories.js?v=3"></script>
+<script src="crafting_codex.js?v=4"></script>
 <script src="mining.js?v=5"></script>
 </body>
 </html>

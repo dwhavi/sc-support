@@ -13,16 +13,14 @@
     TractorBeam: '트랙터 빔', DockingCollar: '도킹 칼라', Container: '컨테이너', Cargo: '화물', Misc: '기타',
   };
   const koSystems = { Stanton: '스탠턴', Pyro: '파이로', Nyx: '닉스' };
-  const typeOf = b => koTypes[b.t] || b.t || MISSING;
+  const typeOf = b => (b.t === 'DockingCollar' && b.s === 'Fuel' ? '급유 노즐' : koTypes[b.t]) || b.t || MISSING;
   const fmt = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 12 });
   const statFmt = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
   let data, byId, searchIndex, results, limit = PAGE_SIZE, loadTask, wired = false;
   let missionData, missionError, currentId;
-  let categoryCounts, ammoCounts, group = 'all', chip = 'all', ammo = 'all';
+  let categoryCounts, ammoCounts, group = 'all', chip = 'all', ammo = 'all', shipSelected = {};
   const titleOf = b => b.n || b.k || MISSING;
 
-  const roles = new Map([['Civilian', '민수'], ['Military', '군용'], ['Competition', '레이싱'],
-    ['Stealth', '스텔스'], ['Industrial', '산업']]);
   const statLabels = [
     ['damage', '발당 피해', ''], ['rpm', '연사', ' rpm'], ['capacity', '탄창', '발'],
     ['burst', '순간 DPS', ''], ['power', '출력', '핍'], ['cooling', '냉각량', ''],
@@ -34,25 +32,30 @@
   function equipmentDetails(b) {
     const e = b.eq;
     if (!e) return '';
-    const grade = e.grade === 'Bespoke' ? '전용' : e.grade ? `${e.grade}등급` : '';
-    const description = [e.maker, e.role && (roles.get(e.role) || e.role), grade, e.type].filter(Boolean);
+    const { shipRoles, shipGrades, miningModes } = window.CraftingCategories;
+    const grade = shipGrades.get(e.grade) || (e.grade ? `${e.grade}등급` : '');
+    const description = [e.maker, shipRoles.get(e.role) || e.role, grade, miningModes.get(e.mode) || e.type].filter(Boolean);
     const stats = statLabels.filter(([key]) => Number.isFinite(e[key])).map(([key, label, unit]) =>
       `<span><span>${label}</span> <b>${statFmt.format(e[key])}${unit}</b></span>`).join('');
     return `${description.length ? `<span class="cx-sub cr-equip-text">${description.map(esc).join(' · ')}</span>` : ''}
       ${stats ? `<span class="cx-sub cr-equip-stats">${stats}</span>` : ''}`;
   }
-  function equipmentBadge(b) {
-    const { ammoOf, ammoLabel } = window.CraftingCategories;
+  function equipmentBadges(b, ship) {
+    const { ammoOf, ammoLabel, gunForms, gunAmmo } = window.CraftingCategories;
     const tag = ammoOf(b);
     if (tag) return `<span class="cr-mark cr-ammo-${tag}">${esc(ammoLabel.get(tag))}</span>`;
-    return Number.isFinite(b.eq?.size) ? `<span class="cr-mark">S${fmt.format(b.eq.size)}</span>` : '';
+    if (!ship) return '';
+    const size = ship.size !== null ? `<span class="cr-mark">S${fmt.format(ship.size)}</span>` : '';
+    const form = ship.form ? `<span class="cr-mark">${esc(gunForms.get(ship.form))}</span>` : '';
+    const shot = ship.shot ? `<span class="cr-mark cr-ammo-${ship.shot}">${esc(gunAmmo.get(ship.shot))}</span>` : '';
+    return size + form + shot;
   }
 
   function categoryButton(id, label, count, selected, style) {
     return `<button type="button" class="${style}${selected ? ' on' : ''}" data-cr-filter="${id}" aria-pressed="${selected}">${esc(label)} <span class="n">${count.toLocaleString('ko-KR')}</span></button>`;
   }
-  function markSelected(id, value) {
-    $(id).querySelectorAll('[data-cr-filter]').forEach(button => {
+  function markSelected(box, value) {
+    box.querySelectorAll('[data-cr-filter]').forEach(button => {
       const on = button.dataset.crFilter === value;
       button.classList.toggle('on', on);
       button.setAttribute('aria-pressed', String(on));
@@ -74,6 +77,25 @@
       window.CraftingCategories.ammoOptions.filter(([id]) => ammoCounts.has(id)).map(([id, label]) =>
         categoryButton(id, label, ammoCounts.get(id), ammo === id, 'chip')).join('');
   }
+  function renderShipFacets() {
+    const element = $('crShipFacets');
+    element.hidden = group !== 'ship';
+    if (element.hidden) {
+      element.replaceChildren();
+      return;
+    }
+    const { shipFacets, shipFacetOptions } = window.CraftingCategories;
+    const fields = searchIndex.filter(r => r.ship && (chip === 'all' || r.chip === chip)).map(r => r.ship);
+    element.innerHTML = shipFacets.filter(f => f.forChip(chip)).map(f => {
+      const options = shipFacetOptions(f, fields);
+      if (!options.length) return '';
+      const buttons = [['all', '전체', fields.length], ...options].map(([id, label, count]) =>
+        categoryButton(id, label, count, (shipSelected[f.key] ?? 'all') === id, 'chip')).join('');
+      return `<div class="cr-detail-row"><span class="cr-filter-label" id="crLabel-${f.key}">${f.label}</span>
+        <div class="cx-tabs" role="group" aria-labelledby="crLabel-${f.key}" data-cr-facet="${f.key}">${buttons}</div></div>`;
+    }).join('');
+  }
+
   function buildFilters() {
     categoryCounts = new Map();
     ammoCounts = new Map();
@@ -86,6 +108,7 @@
         categoryButton(id, label, categoryCounts.get(id), group === id, 'ms-sys-btn')).join('');
     renderChips();
     renderAmmo();
+    renderShipFacets();
     $('crCategories').hidden = false;
   }
 
@@ -93,9 +116,10 @@
     const tokens = $('crSearch').value.trim().split(/\s+/).filter(Boolean);
     const sizes = group === 'ship' ? tokens.filter(token => /^s\d+$/i.test(token)) : [];
     const query = tokens.filter(token => !sizes.includes(token)).join(' ');
+    const { shipMatches } = window.CraftingCategories;
     const scoped = group === 'all' ? searchIndex : searchIndex.filter(r => r.group === group &&
       (chip === 'all' || r.chip === chip) && (ammo === 'all' || r.ammo === ammo) &&
-      sizes.every(size => r.item.eq?.size === Number(size.slice(1))));
+      (group !== 'ship' || (shipMatches(r.ship, shipSelected) && sizes.every(size => r.ship.size === Number(size.slice(1))))));
     results = query ? window.MissionBp.search(scoped, query) : scoped;
     limit = PAGE_SIZE;
     $('crGrid').replaceChildren();
@@ -105,9 +129,9 @@
     const grid = $('crGrid');
     if (!results.length) grid.innerHTML = '<div class="cx-empty">조건에 맞는 청사진이 없습니다.</div>';
     const shown = Math.min(limit, results.length);
-    grid.insertAdjacentHTML('beforeend', results.slice(grid.childElementCount, shown).map(({ item: b, duplicate }) =>
+    grid.insertAdjacentHTML('beforeend', results.slice(grid.childElementCount, shown).map(({ item: b, duplicate, ship }) =>
       `<button type="button" class="cx-card" data-cr-id="${esc(b.id)}" aria-haspopup="dialog">
-        <span class="cx-cat cr-type">${esc(typeOf(b))} ${equipmentBadge(b)}</span><span class="cx-name">${esc(titleOf(b))}</span>
+        <span class="cx-cat cr-type">${esc(typeOf(b))} ${equipmentBadges(b, ship)}</span><span class="cx-name">${esc(titleOf(b))}</span>
         ${equipmentDetails(b)}
         ${duplicate || !b.n ? `<span class="cx-sub">${esc(duplicate ? b.k : '아이템 이름 데이터 없음')}</span>` : ''}
         <span class="cx-sub">${b.m?.length ? `보상 미션 ${b.m.length}개` : b.d ? '기본 해금' : '보상 미션 데이터 없음'}</span>
@@ -181,12 +205,12 @@
 
   async function load() {
     $('crMeta').textContent = '청사진 데이터 불러오는 중…';
-    const response = await fetch('crafting_blueprints.json?v=2', { cache: 'no-store' });
+    const response = await fetch('crafting_blueprints.json?v=3', { cache: 'no-store' });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     data = await response.json();
     byId = new Map(data.items.map(b => [b.id, b]));
     const norm = window.MissionBp.norm;
-    const { classify, labelFor, ammoOf, ammoLabel } = window.CraftingCategories;
+    const { classify, labelFor, ammoOf, ammoLabel, shipFields, gunForms, gunAmmo, shipRoles, shipGrades, miningModes } = window.CraftingCategories;
     const counts = new Map();
     data.items.forEach(b => { const key = norm(titleOf(b)); counts.set(key, (counts.get(key) || 0) + 1); });
     searchIndex = data.items.map(b => {
@@ -194,8 +218,11 @@
       const [group, chip] = classify(b);
       const ammo = ammoOf(b);
       const ammoText = ammo === 'both' ? '실탄 에너지' : ammoLabel.get(ammo) || '';
-      const size = Number.isFinite(b.eq?.size) ? `S${b.eq.size}` : '';
-      return { item: b, name, key, group, chip, ammo, hay: norm(`${name} ${b.k || ''} ${typeOf(b)} ${labelFor(chip)} ${ammoText} ${size} ${b.eq?.maker || ''} ${window.MissionBp.koTags(name)}`),
+      const ship = group === 'ship' ? shipFields(b) : null;
+      const shipText = !ship ? '' : [ship.size !== null ? `S${ship.size}` : '', b.eq?.type,
+        gunForms.get(ship.form), gunAmmo.get(ship.shot), shipRoles.get(ship.role), shipGrades.get(ship.grade),
+        miningModes.get(ship.mode)].filter(Boolean).join(' ');
+      return { item: b, name, key, group, chip, ammo, ship, hay: norm(`${name} ${b.k || ''} ${typeOf(b)} ${labelFor(chip)} ${ammoText} ${shipText} ${b.eq?.maker || ''} ${window.MissionBp.koTags(name)}`),
         duplicate: counts.get(key) > 1, missions: b.m || [] };
     });
     buildFilters();
@@ -211,23 +238,36 @@
         group = button.dataset.crFilter;
         chip = 'all';
         ammo = 'all';
-        markSelected('crGroups', group);
+        shipSelected = {};
+        markSelected($('crGroups'), group);
         renderChips();
         renderAmmo();
+        renderShipFacets();
         match();
       });
       $('crChips').addEventListener('click', e => {
         const button = e.target.closest('[data-cr-filter]');
         if (!button) return;
+        if (chip === button.dataset.crFilter) return;
         chip = button.dataset.crFilter;
-        markSelected('crChips', chip);
+        shipSelected = {};
+        markSelected($('crChips'), chip);
+        renderShipFacets();
         match();
       });
       $('crAmmo').addEventListener('click', e => {
         const button = e.target.closest('[data-cr-filter]');
         if (!button) return;
         ammo = button.dataset.crFilter;
-        markSelected('crAmmo', ammo);
+        markSelected($('crAmmo'), ammo);
+        match();
+      });
+      $('crShipFacets').addEventListener('click', e => {
+        const button = e.target.closest('[data-cr-filter]');
+        const row = button?.closest('[data-cr-facet]');
+        if (!row) return;
+        shipSelected[row.dataset.crFacet] = button.dataset.crFilter;
+        markSelected(row, button.dataset.crFilter);
         match();
       });
       $('crGrid').addEventListener('click', e => {

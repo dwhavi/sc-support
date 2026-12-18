@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from scripts.build_crafting_codex import crafting_codex, requirement
-from scripts.crafting_equipment import equipment_index
+from scripts.crafting_equipment import equipment_basics, equipment_index
 
 ROOT = Path(__file__).resolve().parents[1] / 'public'
 
@@ -72,6 +72,13 @@ class CraftingCodexTests(unittest.TestCase):
         out = {b['id']: b.get('eq') for b in crafting_codex(bps, {}, 'LIVE', 'snapshot', items)['items']}
         self.assertEqual(out, {'crossbow': {'ammo': 'ballistic', 'capacity': 5, 'damage': 30},
                                'multi': {'ammo': 'both'}, 'unknown': None})
+
+    def test_mining_mode_comes_from_the_same_item_not_its_name_or_description(self):
+        output = {'Type': 'MiningModifier', 'Class': 'mining_modules_passive_foo'}
+        item = {'DescriptionData': {'Item Type': 'Mining Module (Passive)'},
+                'MiningModule': {'Type': 'Active', 'Charges': 3}}
+        self.assertEqual(equipment_basics(output, item)['mode'], 'Active')
+        self.assertNotIn('mode', equipment_basics(output, {}))
 
     def test_published_links_resolve_to_single_missions_in_same_snapshot(self):
         codex = json.loads((ROOT / 'crafting_blueprints.json').read_text())

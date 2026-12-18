@@ -39,3 +39,50 @@ test('personal ammo filters keep dual-mode and attachments distinct', () => {
   for (const b of weapons.filter(b => b.k.startsWith('none_rifle_multi_01'))) assert.equal(ammoOf(b), 'both');
   for (const b of weapons.filter(b => b.k.startsWith('utfl_crossbow_ballistic_01'))) assert.equal(ammoOf(b), 'ballistic');
 });
+
+test('ship categories distinguish by source type and refueling subtype', () => {
+  for (const [type, subtype, chip] of [
+    ['WeaponMining', 'Gun', 'mining-laser'], ['MiningModifier', 'Gun', 'mining-module'],
+    ['SalvageModifier', null, 'salvage-module'], ['SalvageHead', null, 'salvage-head'],
+    ['TractorBeam', null, 'tractor'], ['DockingCollar', 'Fuel', 'refueling'],
+    ['DockingCollar', null, 'docking'],
+  ]) {
+    assert.deepEqual(classify({ t: type, s: subtype }), ['ship', chip]);
+  }
+});
+
+test('ship weapon form and ammo come from distinct known Item Type tokens', () => {
+  const { shipFields } = require('../public/crafting_categories.js');
+  const select = type => shipFields({ t: 'WeaponGun', k: 'do_not_guess_Gatling', eq: { type } });
+  assert.equal(select('Laser Repeater').form, 'Repeater');
+  assert.equal(select('Laser Repeater').shot, 'energy');
+  assert.equal(select('Mass Driver Cannon').form, 'Cannon');
+  assert.equal(select('Mass Driver Cannon').shot, 'ballistic');
+  assert.equal(select('Plasma Scattergun').form, 'Scattergun');
+  assert.equal(select('Distortion Cannon').shot, 'distortion');
+  assert.equal(select('Mystery Cannon').shot, null);
+  assert.equal(select('Mystery').form, null);
+  assert.equal(select(null).form, null);
+  const guns = items.filter(item => classify(item)[1] === 'gun').map(shipFields);
+  for (const form of ['Cannon', 'Repeater', 'Scattergun', 'Gatling']) assert.ok(guns.some(g => g.form === form));
+});
+
+test('ship sizes sort numerically, keep S0, and combine with other facets exactly', () => {
+  const { shipFields, shipFacets, shipFacetOptions, shipMatches } = require('../public/crafting_categories.js');
+  const pp = [0, 1, 10, 2, null, -1, 1.5].map(size => shipFields({t: 'PowerPlant', eq: { size, role: 'Military', grade: 'A' }}));
+  const size = shipFacets.find(facet => facet.key === 'size');
+  assert.deepEqual(shipFacetOptions(size, pp), [['0', 'S0', 1], ['1', 'S1', 1], ['2', 'S2', 1], ['10', 'S10', 1], ['null', '미확인', 3]]);
+  assert.ok(shipMatches(pp[0], { size: '0', role: 'Military', grade: 'A' }));
+  assert.ok(!shipMatches(pp[0], { size: '0', role: 'Industrial' }));
+  assert.ok(!shipMatches(pp[2], { size: '1' }));
+  assert.ok(shipMatches(pp[4], { size: 'null', role: 'all' }));
+  const fieldsFor = chip => shipFacets.filter(f => f.forChip(chip)).map(f => f.key);
+  assert.deepEqual(fieldsFor('gun'), ['size', 'form', 'shot']);
+  for (const chip of ['shield', 'power', 'cooler', 'radar', 'quantum']) assert.deepEqual(fieldsFor(chip), ['size', 'role', 'grade']);
+  assert.deepEqual(fieldsFor('mining-module'), ['size', 'mode']);
+  assert.deepEqual(fieldsFor('all'), ['size']);
+  assert.deepEqual(fieldsFor('tractor'), ['size']);
+  const mode = shipFacets.find(facet => facet.key === 'mode');
+  const mining = ['Active', 'Passive', 'Passive'].map(mode => shipFields({t: 'MiningModifier', eq: {mode}}));
+  assert.deepEqual(shipFacetOptions(mode, mining), [['Active', '액티브', 1], ['Passive', '패시브', 2]]);
+});
