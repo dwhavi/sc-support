@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SC Support | Star Citizen 함선피팅·도감·채광</title>
-<link rel="stylesheet" href="fitting-overview.css?v=3">
+<link rel="stylesheet" href="fitting-overview.css?v=4">
 <style>
 :root{--bg:#0b0f14;--panel:#131a23;--line:#233041;--txt:#d7e1ec;--dim:#8aa0b4;--acc:#4cc2ff;--warn:#ffb454;--bad:#ff6b6b;--ok:#51d88a;--down:#5aa9ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,system-ui,"Noto Sans KR",sans-serif;font-size:14px}
@@ -48,55 +48,6 @@ button{background:#12314a;color:var(--acc);border:1px solid #1e4a6e;border-radiu
 button:hover{background:#17405f}
 button.on{background:#0e3d24;color:var(--ok);border-color:#1e6e42}
 button.on:hover{background:#134d2e}
-/* PWR instrument panel: warm controls, readable telemetry, responsive pip columns. */
-#pwrPanel{--pwr-ink:#ffe9cf;--pwr-amber:#ffaf55;--pwr-muted:#9faab7;background:linear-gradient(150deg,#1a1c23 0%,#151820 52%);border-color:#34313a;font-variant-numeric:tabular-nums;padding:14px 16px}
-#pwrPanel h2{color:#f0f3f7;margin:0;font-size:14px;letter-spacing:.02em}
-.pwr-head,.pwr-foot{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#pwrTotalBar{text-align:right;display:flex;align-items:baseline;justify-content:flex-end;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--pwr-muted)}
-#pwrTotalBar[hidden]{display:none}
-#pwrTotalBar strong{font-size:15px;color:var(--pwr-ink)}
-#pwrTotalBar .bad{color:#ff9393}
-#pwrTotalBar strong small{font-size:11px;color:var(--pwr-muted);font-weight:500}
-.pwr-sig-source,.pwr-empty{font-size:11px;color:var(--pwr-muted);margin:10px 0 4px}
-#pwrSignature{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid #32323a;padding-bottom:9px;gap:8px}
-.pwr-sig{display:flex;align-items:center;gap:8px;min-width:0;padding-right:6px}
-.pwr-sig:not(:last-child){border-right:1px solid #32323a}
-.pwr-sig span{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;min-width:0}
-.pwr-sig strong{font-size:20px;color:var(--pwr-ink);line-height:1.1}
-.pwr-sig small{color:var(--pwr-muted);font-size:10px;font-weight:700;letter-spacing:.05em;white-space:nowrap}
-#pwrPanel svg{color:var(--pwr-amber);width:18px;height:18px;flex:none}
-.pwr-readouts{display:grid;grid-template-columns:2fr 1fr;gap:12px;padding:9px 0;border-bottom:1px solid #32323a}
-.pwr-readout{display:flex;align-items:center;gap:6px;color:var(--pwr-muted);font-size:11px;white-space:nowrap}
-.pwr-readout strong{color:#f0f3f7;font-size:12px;text-align:right;min-width:34px}
-#pwrAim strong{margin-left:auto}
-.pwr-meter{height:5px;border-radius:8px;flex:1;background:#33323b;overflow:hidden}
-.pwr-meter i{height:100%;display:block;background:var(--pwr-amber);border-radius:inherit}
-#pwrBlocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:6px;margin:8px 0 7px;align-items:end}
-.pwr-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;min-width:0;position:relative}
-.pwr-numbers{color:var(--pwr-muted);font-size:11px;white-space:nowrap}
-.pwr-numbers b{color:var(--pwr-ink);font-size:14px;margin-right:1px}
-.pips{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;width:100%;max-width:58px;border-radius:3px;touch-action:manipulation}
-.pip{display:block;block-size:var(--pip-cell,12px);box-sizing:border-box;border-bottom:2px solid transparent;cursor:pointer;background:#3a3a45;background-clip:padding-box;border-radius:3px}
-.pip.filled{background-color:#f6a34e}
-.pip:hover{background-color:#ffcb8b}
-.pwr-ico{border:1px solid transparent;background:transparent;border-radius:6px;display:flex;align-items:center;justify-content:center;gap:2px;min-width:40px;min-height:36px;padding:4px;touch-action:manipulation;color:var(--pwr-muted)}
-.pwr-ico small{font-size:9px;color:inherit}
-.pwr-ico:hover{background:#352833;border-color:#594037}
-.pwr-col.off .pwr-ico svg,.pwr-col.off .pwr-numbers b{color:var(--pwr-muted)}
-.pwr-col.off .pip{background-color:#303039}
-#pwrPanel :focus-visible{outline:2px solid var(--pwr-amber);outline-offset:2px}
-.pwr-delta{position:absolute;right:0;bottom:1px;pointer-events:none;transform:translateY(45%);white-space:nowrap;font-size:9px}
-.pwr-delta:empty{display:none}
-.pwr-foot{padding-top:7px;border-top:1px solid #32323a}
-.pwr-mode{color:var(--pwr-muted);font-size:11px}
-.pwr-reset{display:flex;align-items:center;gap:5px;padding:4px 8px;min-height:30px;background:#28252c;border-color:#534132;color:var(--pwr-ink);font-size:11px}
-.pwr-reset:hover{background:#3b302d}
-#pwrReset svg{width:13px;height:13px}
-.pwr-help{font-size:11px;color:var(--pwr-muted);margin-top:6px}
-.pwr-help summary{width:fit-content;cursor:pointer}
-.pwr-help p{margin:4px 0 0;line-height:1.5}
-@media(max-width:560px){#pwrPanel{padding:10px 12px}#pwrSignature{gap:6px}.pwr-sig{gap:5px}.pwr-sig strong{font-size:17px}.pwr-sig span{flex-direction:column;row-gap:2px}.pwr-readouts{gap:6px;grid-template-columns:minmax(0,1fr)}#pwrBlocks{grid-template-columns:repeat(auto-fit,minmax(39px,1fr));gap:9px 3px}.pwr-ico{min-width:0;width:100%;max-width:44px}.pips{max-width:48px}}
-@media(max-width:360px){#pwrBlocks{grid-template-columns:repeat(auto-fit,minmax(36px,1fr))}}
 #status{font-size:12px;color:var(--dim);margin-top:6px}
 .auth-area{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}.header-data-date{color:var(--dim);font-size:12px;line-height:1.35;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}.header-data-date time{color:var(--txt);white-space:nowrap}@media(max-width:580px){.auth-area{width:100%;margin-left:0;justify-content:space-between}.header-data-date{flex:1 1 170px;font-size:11px;white-space:normal}}
 .auth-btn{font-size:12px;padding:5px 10px}
@@ -498,7 +449,6 @@ body.cx-modal-open{overflow:hidden}
 </div>
 <div id="mtabbar">
   <button data-mtab="summary" class="active">요약</button>
-  <button data-mtab="power">전력</button>
   <button data-mtab="weapons">무장</button>
   <button data-mtab="systems">시스템</button>
   <button data-mtab="shop">구매</button>
@@ -552,7 +502,23 @@ body.cx-modal-open{overflow:hidden}
     <p class="ov-note ov-empty" id="overviewEmpty">함선을 선택하면 화력, 실드, 전력과 항행 성능을 한눈에 볼 수 있어요.</p>
     <div id="overviewData" hidden>
       <div class="ov-main" id="stats"></div>
-      <section class="ov-module ov-shield" aria-labelledby="overviewShield"><h3 id="overviewShield">실드 피해 유형별 비교</h3><div id="shieldTank"></div></section>
+      <div class="ov-instruments">
+        <section id="pwrPanel" aria-labelledby="pwrTitle">
+          <div class="pwr-head"><h3 id="pwrTitle">PWR <small>비행 모드</small></h3><div id="pwrTotalBar"></div></div>
+          <div class="pwr-sig-source">시그니처 · 순정</div>
+          <div id="pwrSignature"></div>
+          <div class="pwr-readouts">
+            <div class="pwr-readout" id="pwrCooling"></div>
+            <div class="pwr-readout" id="pwrAim" title="켜진 레이더 중 데이터에 기록된 최대 조준 보조 거리"></div>
+          </div>
+          <div id="pwrBlocks" aria-label="계통별 전력 배분" role="group"></div>
+          <div class="pwr-foot">
+            <details class="pwr-help"><summary>조작 방법</summary><p>칸을 누르면 그 핍까지 배분합니다. 같은 칸을 다시 누르거나 우클릭하면 1핍을 뺍니다. 아이콘은 계통의 전원을 켜고 끕니다. 키보드의 화살표로도 핍을 조절할 수 있어요.</p><p>시그니처는 순정 함선 값이며 CS는 가장 큰 축입니다. 냉각 출력은 장착 쿨러의 최대 출력 대비 현재 출력이며, 과열 판정값이 아닙니다.</p><div id="pwrCoolingDetail"></div></details>
+            <button type="button" class="pwr-reset" id="pwrReset" title="장착 부품은 유지하고 전력 배분만 초기화" aria-label="전력 배분 초기화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6"/></svg><span>초기화</span></button>
+          </div>
+        </section>
+        <section class="ov-shield" aria-labelledby="overviewShield"><h3 id="overviewShield">실드 피해 유형별 비교</h3><div id="shieldTank"></div></section>
+      </div>
       <div class="ov-secondary">
         <section class="ov-module" aria-labelledby="overviewTravel"><h3 id="overviewTravel">양자항행</h3><div id="travelPanel"></div></section>
         <section class="ov-module" aria-labelledby="overviewMobility"><h3 id="overviewMobility">기동 <small>스톡</small></h3><div id="mobilityPanel"></div></section>
@@ -564,21 +530,6 @@ body.cx-modal-open{overflow:hidden}
         <details><summary>미사일 · 항행 세부 수치</summary><div class="ov-detail-body ov-detail-lines" id="flightDetails"></div></details>
         <details><summary>게임 덤프 순정값 대조</summary><div id="stockCheck" class="ov-detail-body"></div></details>
       </div>
-    </div>
-  </section>
-  <section class="panel" data-mtab="power" id="pwrPanel" aria-labelledby="pwrTitle">
-    <div class="pwr-head"><h2 tabindex="-1" id="pwrTitle">전력 관리 <span class="pwr-mode">PWR</span></h2><div id="pwrTotalBar" hidden></div></div>
-    <p id="pwrEmpty" class="pwr-empty">함선을 선택하면 전력 배분이 표시돼요.</p>
-    <div id="pwrContent" hidden>
-      <div class="pwr-sig-source">시그니처 · 순정 기준</div>
-      <div id="pwrSignature"></div>
-      <div class="pwr-readouts">
-        <div class="pwr-readout" id="pwrCooling"></div>
-        <div class="pwr-readout" id="pwrAim" title="켜진 레이더 중 데이터에 기록된 최대 조준 보조 거리"></div>
-      </div>
-      <div id="pwrBlocks" aria-label="계통별 전력 배분" role="group"></div>
-      <div class="pwr-foot"><span class="pwr-mode">비행 모드 기준</span><button type="button" class="pwr-reset" id="pwrReset" title="장착 부품은 유지하고 전력 배분만 초기화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6"/></svg>배분 초기화</button></div>
-      <details class="pwr-help"><summary>조작 방법</summary><p>칸을 누르면 그 핍까지 배분합니다. 같은 칸을 다시 누르거나 우클릭하면 1핍을 뺍니다. 아이콘은 계통의 전원을 켜고 끕니다. 키보드의 화살표로도 핍을 조절할 수 있어요.</p><p>시그니처는 순정 함선 값이며 CS는 가장 큰 축입니다. 냉각 출력은 장착 쿨러의 최대 출력 대비 현재 출력입니다.</p></details>
     </div>
   </section>
   <div class="panel" data-mtab="weapons">
@@ -707,7 +658,7 @@ body.cx-modal-open{overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=1"></script>
 <script src="auth.js?v=1"></script>
-<script src="app.js?v=164"></script>
+<script src="app.js?v=165"></script>
 <script src="fit.js?v=11"></script>
 <script src="cloud.js?v=5"></script>
 <script src="codex.js?v=23"></script>

@@ -1234,14 +1234,12 @@ function pwrReadouts(f, ship) {
 }
 
 function renderPwrBlocks(f, ship) {
-  $('pwrEmpty').hidden = !!ship;
-  $('pwrContent').hidden = !ship;
-  $('pwrTotalBar').hidden = !ship;
-  if (!ship) return;
   const { axis, cs, coolingPct, aim } = pwrReadouts(f, ship);
   const sig = (id, value, label, suffix = '') => `<div class="pwr-sig" title="${label}: ${fmt(value)}${suffix ? ' · ' + suffix + '축' : ''}">${pwrIcon(id)}<span><small>${id.toUpperCase()}${suffix ? ' · ' + suffix : ''}</small><strong aria-label="${label} ${fmt(value)}${suffix ? ' ' + suffix + '축' : ''}">${pwrNumber(value)}</strong></span></div>`;
   $('pwrSignature').innerHTML = sig('ir', ship.irTotal, '순정 적외선') + sig('em', ship.emTotal, '순정 전자기') + sig('cs', cs, '순정 단면적 최대', axis);
-  $('pwrTotalBar').innerHTML = `<span>사용 / 가용</span><strong${f.short > 0 ? ' class="bad"' : ''}>${fmt(f.power)} / ${fmt(f.avail)}<small> 핍</small></strong>${f.short > 0 ? `<small class="bad">${fmt(f.short)}핍 부족</small>` : ''}`;
+  const balance = f.short > 0 ? `<span class="bad">${fmt(f.short)}핍 부족</span>` : f.avail > 0 ? `<span>${fmt(f.avail - f.power)}핍 여유</span>` : '가용 전력 없음';
+  $('pwrTotalBar').innerHTML = `<div title="사용 / 가용 핍"><strong>${fmt(f.power)} / ${fmt(f.avail)}</strong> 핍</div><div class="pwr-balance">${balance}${ovDelta('power', '소모')}${ovDelta('avail', '가용')}</div>`;
+  $('pwrCoolingDetail').innerHTML = ovLines(ovLine('냉각 자원 출력', fmt(f.cooling), 'cooling'));
   $('pwrCooling').innerHTML = `${pwrIcon('coolers')}<span>냉각 출력</span><span class="pwr-meter" aria-hidden="true"><i style="width:${coolingPct ?? 0}%"></i></span><strong>${coolingPct == null ? '—' : coolingPct + '%'}</strong>`;
   $('pwrCooling').title = coolingPct == null ? '비교할 장착 쿨러의 최대 냉각 출력 데이터가 없습니다.' : '현재 냉각 출력 ÷ 장착 쿨러에 모두 최대 핍을 배분했을 때의 냉각 출력';
   $('pwrAim').innerHTML = `${pwrIcon('assist')}<span>조준 보조</span><strong>${aim}</strong>`;
@@ -1362,15 +1360,16 @@ function renderShieldTank(f) {
     details.innerHTML = el.innerHTML;
     return;
   }
-  const row = (label, cells) => `<tr><th scope="row">${label}</th>${values.map(v => `<td>${v.available ? cells(v) : '—'}</td>`).join('')}</tr>`;
-  el.innerHTML = `<table class="ov-shield-table" aria-labelledby="overviewShield"><thead><tr><td></td>${types.map(t => `<th scope="col">${OVERVIEW_DAMAGE[t]}</th>`).join('')}</tr></thead><tbody>
-    ${row('흡수율', v => `<strong>${fmt(v.avg*100)}%</strong>${ovDelta('sha_' + v.type)}<span class="ov-track" aria-hidden="true"><i style="width:${ovPct(v.avg, 1)}%"></i></span>${v.range ? `<small>범위 ${v.range}</small>` : ''}`)}
-    ${row('실효 HP', v => `<strong>${fmt(v.hp)}</strong>${ovDelta('shp_' + v.type)}`)}
-    </tbody></table>` + ovNote('실효 HP는 실드가 깨질 때까지 받는 원시 피해량입니다. 관통 피해는 선체에 들어갑니다.');
+  el.innerHTML = `<ul class="ov-shield-types">${values.map(v => `<li>
+    <h4>${OVERVIEW_DAMAGE[v.type]}</h4>
+    <dl>
+      <div><dt>흡수율</dt><dd>${v.available ? `<strong>${fmt(v.avg*100)}%</strong>${ovDelta('sha_' + v.type)}<span class="ov-track" aria-hidden="true"><i style="width:${ovPct(v.avg, 1)}%"></i></span>${v.range ? `<small>범위 ${v.range}</small>` : ''}` : '—'}</dd></div>
+      <div><dt>실효 HP</dt><dd>${v.available ? `<strong>${fmt(v.hp)}</strong>${ovDelta('shp_' + v.type)}` : '—'}</dd></div>
+    </dl></li>`).join('')}</ul>`;
   details.innerHTML = `<div class="ov-detail-lines">${values.filter(v => v.available).map(v => `<section><h4>${OVERVIEW_DAMAGE[v.type]}</h4>${ovLines(
     ovLine('선체 관통', `${fmt((1 - v.avg)*100)}%`),
     ovLine('지속 흡수 상한', ovUnit(v.sustain, 'DPS'), 'shs_' + v.type))}</section>`).join('')}</div>`
-    + ovNote(`실효 HP = 실드 HP ÷ 흡수율. 피격 후 ${fmt(f.damagedDelay)}초, 다운 후 ${fmt(f.downedDelay)}초 동안은 재생이 멈춥니다.`);
+    + ovNote(`실효 HP는 실드가 깨질 때까지 받는 원시 피해량(실드 HP ÷ 흡수율)입니다. 관통 피해는 선체에 들어갑니다. 피격 후 ${fmt(f.damagedDelay)}초, 다운 후 ${fmt(f.downedDelay)}초 동안은 재생이 멈춥니다.`);
 }
 
 function renderTravel(f, ship) {
@@ -1477,10 +1476,6 @@ function renderOverviewMain(f) {
   const dpsTitle = f.hasSustain ? '지속' : '총 DPS';
   const typeLine = Object.entries(f.typeDps).filter(([, n]) => n > 0)
     .map(([t, n]) => `${OVERVIEW_DAMAGE[t] || ovEsc(t)} ${fmt(n)}`).join(' · ');
-  const powerLimit = Math.max(f.avail, f.power);
-  const used = ovPct(f.power, powerLimit), cap = ovPct(f.avail, powerLimit);
-  const usage = f.avail > 0 ? `${Math.round(f.power / f.avail * 100)}% 사용` : '가용 전력 없음';
-  const balance = f.short > 0 ? `<span class="bad">${fmt(f.short)}핍 부족</span>` : (f.avail > 0 ? `<span>${fmt(f.avail - f.power)}핍 여유</span>` : '');
   const chartRow = (label, value, cls = '', delta) => `<div class="ov-chart-row"><span>${label}</span><span class="ov-track" aria-hidden="true"><i class="${cls}" style="width:${ovPct(value, maxDps)}%"></i></span><b>${fmt(value)}${ovDelta(delta)}</b></div>`;
   $('stats').innerHTML = `
     <section class="ov-module">
@@ -1498,21 +1493,7 @@ function renderOverviewMain(f) {
       <div class="ov-big"><strong>${fmt(f.hp)}</strong><small>HP</small>${ovDelta('hp')}</div>
       ${ovLines(ovLine('초당 재생', ovUnit(f.regen, 'HP/s'), 'regen'))}
       ${f.hp ? ovNote(`재생 지연: 피격 ${fmt(f.damagedDelay)}초 · 다운 ${fmt(f.downedDelay)}초`) : ovNote('작동 중인 실드 없음')}
-    </section>
-    <section class="ov-module">
-      <h3>전력 <small>비행 모드</small></h3>
-      <div class="ov-big"><strong>${fmt(f.power)} <span class="ov-cap">/ ${fmt(f.avail)}</span></strong><small>핍</small>${ovDelta('power', '소모')}${ovDelta('avail', '가용')}</div>
-      <span class="ov-track ov-power-meter" aria-hidden="true"><i style="width:${Math.min(used, cap)}%"></i>${f.short > 0 ? `<i class="ov-over" style="left:${cap}%;width:${used - cap}%"></i><i class="ov-tick" style="left:${cap}%"></i>` : ''}</span>
-      <div class="ov-power-line"><span>${usage}</span>${balance}</div>
-      ${ovLines(ovLine('냉각 자원 출력', fmt(f.cooling), 'cooling'))}
-      ${ovNote('냉각 출력은 과열 판정값이 아닙니다.')}
-      <button class="ov-power-link" id="overviewPowerLink" type="button" aria-controls="pwrPanel">전력 배분표 보기 <span aria-hidden="true">↗</span></button>
     </section>`;
-  $('overviewPowerLink').onclick = () => {
-    setMtab('power');
-    $('pwrPanel').scrollIntoView({ block: 'start' });
-    $('pwrTitle').focus({ preventScroll: true });
-  };
   $('mstats').innerHTML = `
     <div class="ms"><div class="k">${f.hasSustain ? '지속 DPS' : '총 DPS'}</div><div class="v">${fmt(f.dps)}${ovDelta('dps')}</div></div>
     <div class="ms"><div class="k">실드 HP</div><div class="v">${fmt(f.hp)}${ovDelta('hp')}</div></div>
@@ -1531,8 +1512,8 @@ function updateStats() {
   $('overviewData').hidden = !ship;
   $('overviewEmpty').hidden = !!ship;
   $('deltaBar').hidden = !ship;
-  renderPwrBlocks(f, ship);
   if (!ship) return;
+  renderPwrBlocks(f, ship);
   renderOverviewMain(f);
   renderTravel(f, ship);
   renderShieldTank(f);
