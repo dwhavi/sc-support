@@ -336,6 +336,89 @@ function compTableCell(column, component) {
   return typeof value === 'number'
     ? value.toLocaleString('en-US', { maximumFractionDigits: column.digits ?? 1 }) : compTableEscape(value);
 }
+function compTableHeaders(cols) {
+  return cols.map(col => `<th scope="col"><button class="comp-sort-btn" type="button" data-sort="${col.key}">${col.label}${col.unit ? `<span class="comp-unit">${col.unit}</span>` : ''}<span class="comp-sort-arrow" aria-hidden="true"></span></button></th>`).join('');
+}
+function compTableSyncHeaders(headers, cols, compSort) {
+  headers.forEach((button, i) => {
+    const rank = compSort.findIndex(entry => entry.key === button.dataset.sort);
+    const dir = compSort[rank]?.dir;
+    const th = button.closest('th');
+    if (rank === 0) th.setAttribute('aria-sort', dir === 1 ? 'ascending' : 'descending');
+    else th.removeAttribute('aria-sort');
+    button.classList.toggle('is-sorted', rank >= 0);
+    button.querySelector('.comp-sort-arrow').textContent = rank < 0 ? '↕' : `${dir === 1 ? '▲' : '▼'}${compSort.length > 1 ? rank + 1 : ''}`;
+    const col = cols[i];
+    button.setAttribute('aria-label', `${col.label}${col.unit ? ` (${col.unit})` : ''}${rank < 0 ? '' : `, 정렬 ${rank + 1}순위 ${dir === 1 ? '오름차순' : '내림차순'}`}`);
+  });
+}
+function compTableCompactSort(cols) {
+  if (cols.length <= 3) return '';
+  return `<div class="comp-compact-sort">
+    <label>정렬 <select class="comp-sort-field">${cols.map(col => `<option value="${col.key}">${col.label}</option>`).join('')}</select></label>
+    <button type="button" class="comp-sort-dir"></button>
+  </div>`;
+}
+function compTableScroll(label, contents) {
+  return `<div class="comp-table-frame">
+    <div class="comp-table-wrap" role="region" aria-label="${label}" tabindex="0">${contents}</div>
+    <input class="comp-scroll-slider" type="range" min="0" max="0" value="0" aria-label="목록 스크롤 위치">
+    <button class="comp-scroll-step comp-scroll-up" type="button" aria-label="목록 위로" aria-disabled="true"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 8l4-4 4 4"/></svg></button>
+    <button class="comp-scroll-step comp-scroll-down" type="button" aria-label="목록 아래로" aria-disabled="true"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg></button>
+  </div>`;
+}
+function compTableConnect(region, cols, onSort) {
+  const viewport = region.querySelector('.comp-table-wrap');
+  const headers = [...viewport.querySelectorAll('[data-sort]')];
+  const field = region.querySelector('.comp-sort-field');
+  const dir = region.querySelector('.comp-sort-dir');
+  const frame = viewport.parentElement;
+  const slider = frame.querySelector('.comp-scroll-slider');
+  const up = frame.querySelector('.comp-scroll-up'), down = frame.querySelector('.comp-scroll-down');
+  const updateScroll = () => {
+    const remaining = viewport.scrollHeight - viewport.clientHeight;
+    frame.classList.toggle('can-scroll', remaining > 1);
+    slider.max = remaining;
+    slider.value = Math.round(viewport.scrollTop);
+    slider.setAttribute('aria-valuetext', `${Math.round(viewport.scrollTop / Math.max(1, remaining) * 100)}%`);
+    slider.style.setProperty('--scroll-thumb', `${Math.max(22, (viewport.clientHeight - 48) * viewport.clientHeight / Math.max(1, viewport.scrollHeight))}px`);
+    up.setAttribute('aria-disabled', String(viewport.scrollTop <= 1));
+    down.setAttribute('aria-disabled', String(viewport.scrollTop >= remaining - 1));
+  };
+  const step = sign => viewport.scrollBy({ top: sign * Math.max(48, Math.floor(viewport.clientHeight * .7)) });
+  up.onclick = () => { if (up.getAttribute('aria-disabled') === 'false') step(-1); };
+  down.onclick = () => { if (down.getAttribute('aria-disabled') === 'false') step(1); };
+  viewport.addEventListener('scroll', updateScroll, { passive: true });
+  slider.oninput = () => { viewport.scrollTop = Number(slider.value); };
+  region.addEventListener('toggle', updateScroll, true);
+  // Observe only while this comparison is active; filters and modal closes remove old tables.
+  const observer = new ResizeObserver(() => {
+    if (viewport.isConnected) updateScroll(); else observer.disconnect();
+  });
+  observer.observe(viewport);
+  observer.observe(viewport.querySelector('table'));
+  headers.forEach((button, i) => button.onclick = e => onSort(cols[i], e.ctrlKey || e.metaKey));
+  if (field) {
+    const selectCol = () => cols.find(col => col.key === field.value);
+    field.onchange = () => onSort(selectCol(), false);
+    dir.onclick = () => onSort(selectCol(), false);
+  }
+  return sort => {
+    compTableSyncHeaders(headers, cols, sort);
+    if (field) {
+      field.value = sort[0].key;
+      dir.textContent = sort[0].dir === 1 ? '▲ 오름차순' : '▼ 내림차순';
+      dir.setAttribute('aria-label', `현재 ${dir.textContent.slice(2)}, 정렬 방향 바꾸기`);
+    }
+    viewport.scrollTop = 0;
+    updateScroll();
+  };
+}
+function compTableMore(cols, component, cell = compTableCell) {
+  if (cols.length <= 3) return '';
+  return `<details class="comp-extra-details"><summary>수치 더 보기</summary><dl>${cols.slice(3).map(col =>
+    `<div class="comp-extra-stat"><dt>${col.label}${col.unit ? ` (${col.unit})` : ''}</dt><dd>${cell(col, component)}</dd></div>`).join('')}</dl></details>`;
+}
 function compTableMeta(c) {
   const size = c.size == null ? '' : `<span class="comp-table-size">S${compTableEscape(c.size)}</span>`;
   const grade = compValueMissing(c.grade) ? '' : `<span class="comp-table-grade" aria-label="등급 ${compTableEscape(c.grade)}">${compTableEscape(c.grade)}</span>`;
@@ -358,10 +441,11 @@ function openCompModal(slotId, kind, opts = {}) {
     <div class="modal-h"><b id="mCompTitle">${compTableEscape(title)}</b><span class="sub">S${maxSize}${compTableEscape(detail)}${defName ? ' · 기본: ' + compTableEscape(defName) : ''}</span><button class="modal-x" id="mx" type="button" aria-label="닫기">✕</button></div>
     <div class="modal-search"><input id="mCompQ" type="search" aria-label="부품 검색" placeholder="부품 검색 (이름·제조사·계열…)"></div>
     <div class="chips" id="mCompChips"></div>
-    <div class="comp-table-wrap" role="region" aria-label="부품 성능 비교" tabindex="0">
-      <table class="comp-table" aria-labelledby="mCompTitle"><thead><tr>${cols.map(col => `<th scope="col"><button class="comp-sort-btn" type="button" data-sort="${col.key}">${col.label}${col.unit ? `<span class="comp-unit">${col.unit}</span>` : ''}<span class="comp-sort-arrow" aria-hidden="true"></span></button></th>`).join('')}</tr></thead><tbody id="mCompList"></tbody></table>
+    <div class="comp-table-region comp-picker-table">
+      ${compTableCompactSort(cols)}
+      ${compTableScroll('부품 성능 비교', `<table class="comp-table" aria-labelledby="mCompTitle"><thead><tr>${compTableHeaders(cols)}</tr></thead><tbody id="mCompList"></tbody></table>`)}
     </div>
-    <div class="comp-table-footer"><div><div id="mCompCount" role="status"></div><small class="comp-table-hint"><span>↔ 밀어서 더 보기 · </span>열 제목을 눌러 정렬</small><small class="comp-secondary-hint">Ctrl/⌘ + 클릭으로 정렬 기준 추가</small></div>
+    <div class="comp-table-footer"><div><div id="mCompCount" role="status"></div><small class="comp-table-hint">열 제목을 눌러 정렬</small><small class="comp-secondary-hint">Ctrl/⌘ + 클릭으로 정렬 기준 추가</small></div>
     <div class="comp-table-actions">${cur ? '<button id="mCompRemove" type="button">장착 해제</button>' : '<span>미장착</span>'}<button id="mCompCancel" type="button">닫기</button></div></div>
     </div></div>`;
   const overlay = $('mov');
@@ -392,8 +476,11 @@ function openCompModal(slotId, kind, opts = {}) {
     $('mCompChips').innerHTML=html;
     document.querySelectorAll('#mCompChips .chip').forEach(b=>b.onclick=()=>{ const g=b.dataset.g; if(g==='cls')compFCls=b.dataset.c; else if(g==='sz')compFSz=b.dataset.c; else compFGr=b.dataset.c; drawChips(); redraw(); });
   };
-  const search = $('mCompQ'), body = $('mCompList'), viewport = body.closest('.comp-table-wrap');
-  const headers = [...viewport.querySelectorAll('[data-sort]')];
+  const search = $('mCompQ'), body = $('mCompList');
+  const syncTable = compTableConnect(body.closest('.comp-table-region'), cols, (col, append) => {
+    compSort = compTableNextSort(compSort, col, append);
+    redraw();
+  });
   const choose = value => {
     build[slotId] = value;
     if (opts.card) Object.keys(build).filter(k => k.startsWith(slotId + ':')).forEach(k => delete build[k]);
@@ -410,30 +497,16 @@ function openCompModal(slotId, kind, opts = {}) {
       && [c.name, c.class, c.mfr, c.cls, CLS_META[c.cls]?.[1], c.family, ...(c.dmgtype || [])].join(' ').toLowerCase().includes(q));
     const rows = compTableSort(matches, cols, compSort);
     $('mCompCount').textContent = `${rows.length} / ${list.length}종 표시 중`;
-    headers.forEach((button, i) => {
-      const rank = compSort.findIndex(entry => entry.key === button.dataset.sort);
-      const dir = compSort[rank]?.dir;
-      const th = button.closest('th');
-      if (rank === 0) th.setAttribute('aria-sort', dir === 1 ? 'ascending' : 'descending');
-      else th.removeAttribute('aria-sort');
-      button.classList.toggle('is-sorted', rank >= 0);
-      button.querySelector('.comp-sort-arrow').textContent = rank < 0 ? '↕' : `${dir === 1 ? '▲' : '▼'}${compSort.length > 1 ? rank + 1 : ''}`;
-      const col = cols[i];
-      button.setAttribute('aria-label', `${col.label}${col.unit ? ` (${col.unit})` : ''}${rank < 0 ? '' : `, 정렬 ${rank + 1}순위 ${dir === 1 ? '오름차순' : '내림차순'}`}`);
-    });
     body.innerHTML = rows.length ? rows.map(c => {
       const selected = c.class === cur;
       return `<tr data-cls="${compTableEscape(c.class)}"${selected ? ' class="is-equipped"' : ''}>
-        <th scope="row"><button class="comp-table-pick" type="button"><span class="comp-table-name">${compTableEscape(c.name)}${selected ? '<span class="comp-equipped">장착 중</span>' : ''}</span>${compTableMeta(c)}</button></th>
+        <th scope="row"><button class="comp-table-pick" type="button"><span class="comp-table-name">${compTableEscape(c.name)}${selected ? '<span class="comp-equipped">장착 중</span>' : ''}</span>${compTableMeta(c)}</button>${compTableMore(cols, c)}</th>
         ${cols.slice(1).map(col => `<td>${compTableCell(col, c)}</td>`).join('')}</tr>`;
     }).join('') : `<tr><td class="comp-table-empty" colspan="${cols.length}">검색 결과 없음</td></tr>`;
-    viewport.scrollTop = 0;
+    syncTable(compSort);
   };
-  headers.forEach((button, i) => button.onclick = e => {
-    compSort = compTableNextSort(compSort, cols[i], e.ctrlKey || e.metaKey);
-    redraw();
-  });
   body.onclick = e => {
+    if (e.target.closest('details')) return;
     const row = e.target.closest('tr[data-cls]');
     if (row) choose(row.dataset.cls);
   };
@@ -441,8 +514,9 @@ function openCompModal(slotId, kind, opts = {}) {
   overlay.addEventListener('keydown', e => {
     if (e.key === 'Escape') { closePicker(); return; }
     if (e.key !== 'Tab') return;
-    const stops = [...overlay.querySelectorAll('button, input, [tabindex="0"]')];
-    const first = stops[0], last = stops.at(-1);
+    const stops = [...overlay.querySelectorAll('button, input, select, summary, [tabindex="0"]')];
+    const visible = stops.filter(el => el.getClientRects().length);
+    const first = visible[0], last = visible.at(-1);
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
