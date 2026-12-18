@@ -48,3 +48,36 @@ test('formats real zeros, data gaps, fractional source pips, tiny fuel use and g
     compTableCell(COMP_PIPS, {pw:1.2}), compTableCell(COMP_STATS.qd.find(c => c.key === 'fuelReq'), {fuelReq:0.000025091}),
     compTableCell(COMP_NAME, {name:'<PLACEHOLDER>'})];`), ['0', '—', '2', '0.00002509', '&lt;PLACEHOLDER&gt;']);
 });
+
+const shipSlots = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/ship_slots.json'), 'utf8'));
+context.titanSystems = shipSlots.slots.filter(slot => slot.slug === 'aegs-avenger-titan').map(slot => slot.port);
+context.mpuvSystems = shipSlots.slots.filter(slot => slot.slug === 'argo-mpuv').map(slot => slot.port);
+
+test('systems are grouped in picker order with stable distinct slots, without empty groups', () => {
+  const result = run(`DB = db; build = {}; const html = renderSystemGroups(titanSystems);
+    const allSlots = titanSystems.filter(h => SYSTEM_GROUPS.some(g => g.kind === slotKind(h)));
+    return {
+      groups: Array.from(html.matchAll(/data-system="([^"]+)"/g), match => match[1]),
+      coolers: allSlots.filter(h => slotKind(h) === 'cooler').map(h => h._disp),
+      buttons: Array.from(html.matchAll(/data-cslot="([^"]+)"/g), match => match[1]).sort(),
+      expected: allSlots.map(h => h.id).sort(),
+      qdOmitted: !renderSystemGroups(mpuvSystems).includes('data-system="qd"'),
+      empty: !renderSystemGroups([]).includes('sys-group'),
+    };`);
+  assert.deepEqual(result.groups, ['cooler', 'shield', 'power', 'radar', 'qd']);
+  assert.deepEqual(result.coolers, ['쿨러 1', '쿨러 2']);
+  assert.deepEqual(result.buttons, result.expected);
+  assert.equal(new Set(result.buttons).size, result.expected.length);
+  assert.equal(result.qdOmitted, true);
+  assert.equal(result.empty, true);
+});
+
+test('system cards preserve explicit removals and the fixed/unsupported state', () => {
+  const result = run(`DB = db; const cooler = titanSystems.find(h => slotKind(h) === 'cooler');
+    build = { [cooler.id]: null };
+    const empty = renderSystemGroups([cooler]);
+    const unsupported = renderSystemGroups([{ ...cooler, maxSize: 99, component: { name: '<Example>' } }]);
+    return [empty.includes('미장착'), empty.includes('data-cslot='),
+      unsupported.includes('&lt;Example&gt;'), !unsupported.includes('data-cslot=')];`);
+  assert.deepEqual(result, [true, true, true, true]);
+});

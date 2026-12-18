@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SC Support | Star Citizen 함선피팅·도감·채광</title>
-<link rel="stylesheet" href="fitting-overview.css?v=12">
+<link rel="stylesheet" href="fitting-overview.css?v=13">
 <style>
 :root{--bg:#0b0f14;--panel:#131a23;--line:#233041;--txt:#d7e1ec;--dim:#8aa0b4;--acc:#4cc2ff;--warn:#ffb454;--bad:#ff6b6b;--ok:#51d88a;--down:#5aa9ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,system-ui,"Noto Sans KR",sans-serif;font-size:14px}
@@ -543,10 +543,11 @@ body.cx-modal-open{overflow:hidden}
     <h2>무장 슬롯</h2>
     <div id="weaponSlots"><p style="color:var(--dim)">함선을 선택하세요.</p></div>
   </div>
-  <div class="panel" data-mtab="systems">
-    <h2>시스템 컴포넌트</h2>
-    <div id="sysSlots"></div>
-  </div>
+  <section class="panel" id="systemsPanel" data-mtab="systems" aria-labelledby="systemsTitle">
+    <h2 id="systemsTitle">시스템 컴포넌트</h2>
+    <div id="sysSlots"><p class="sys-empty">함선을 선택하세요.</p></div>
+    <p class="sys-validation" id="sysValidation" hidden>실드 HP·재생 및 파일럿/터렛 분류 일부는 덤프 집계와 차이가 남아 있습니다. <a href="validation.html" target="_blank" rel="noopener">함선별 검증 차이 보고서</a>. 인게임 실측 검증은 하지 않았습니다.</p>
+  </section>
   <div class="panel" data-mtab="shop">
     <h2>🛒 구매 목록 — 스톡에서 바꾼 부품을 파는 곳</h2>
     <div id="shopPanel"><div class="fit-dim">함선을 선택하세요.</div></div>
@@ -665,7 +666,7 @@ body.cx-modal-open{overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=1"></script>
 <script src="auth.js?v=1"></script>
-<script src="app.js?v=173"></script>
+<script src="app.js?v=174"></script>
 <script src="fit.js?v=12"></script>
 <script src="cloud.js?v=6"></script>
 <script src="codex.js?v=23"></script>
