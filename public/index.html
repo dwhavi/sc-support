@@ -66,7 +66,7 @@ button.on:hover{background:#134d2e}
 .pwr-col.off .pwr-ico{filter:grayscale(1)}
 .pwr-w{font-size:10px;color:var(--dim);white-space:nowrap}
 #status{font-size:12px;color:var(--dim);margin-top:6px}
-.auth-area{margin-left:auto;display:flex;gap:8px;align-items:center}
+.auth-area{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}.header-data-date{color:var(--dim);font-size:12px;line-height:1.35;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}.header-data-date time{color:var(--txt);white-space:nowrap}@media(max-width:580px){.auth-area{width:100%;margin-left:0;justify-content:space-between}.header-data-date{flex:1 1 170px;font-size:11px;white-space:normal}}
 .auth-btn{font-size:12px;padding:5px 10px}
 .download-btn{font-size:12px;padding:5px 10px;background:#0e2a1e;color:var(--ok);border:1px solid #1e6e3e;border-radius:6px;text-decoration:none;font-weight:700;white-space:nowrap}.download-btn:hover{background:#123524}
 .auth-btn:disabled{opacity:.5;cursor:default}
@@ -349,7 +349,7 @@ body.cx-modal-open{overflow:hidden}
   <button data-view="crafting">제작도감</button>
   <button data-view="mining">채광도감</button>
 </nav>
-<div class="auth-area"><a class="download-btn" href="https://github.com/dwhavi/Sc_PadSupport/releases/latest/download/Sc_PadSupport.exe" title="Sc_PadSupport 최신본 다운로드">⬇ Sc_PadSupport 다운로드</a><div id="authArea" style="display:contents"></div></div>
+<div class="auth-area"><div class="header-data-date" title="현재 불러온 피팅 DB의 생성 시각">피팅 DB 생성: <time id="fittingDataTimestamp">확인 불가</time></div><a class="download-btn" href="https://github.com/dwhavi/Sc_PadSupport/releases/latest/download/Sc_PadSupport.exe" title="Sc_PadSupport 최신본 다운로드">⬇ Sc_PadSupport 다운로드</a><div id="authArea" style="display:contents"></div></div>
 </header>
 <div id="msticky">
 <div id="mstats">
@@ -406,7 +406,7 @@ body.cx-modal-open{overflow:hidden}
     <div class="ov-head">
       <h2 id="overviewTitle">피팅 요약</h2>
       <div class="ov-head-meta">
-        <div class="ov-data-date" title="현재 불러온 피팅 데이터의 생성 시각">데이터 기준: <time id="fittingDataTimestamp">확인 불가</time></div>
+        
         <div class="ov-baseline" id="deltaBar" hidden><span>비교 기준 <b id="deltaBaseName">—</b></span><button id="deltaReset" type="button" title="현재 수치를 새 비교 기준으로 저장">기준 다시 잡기</button></div>
       </div>
     </div>
