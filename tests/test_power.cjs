@@ -111,3 +111,22 @@ const tiburon=stats(ship('AEGS_Tiburon'));
 near(tiburon.dpsBurst,14004.8);assert.ok(tiburon.guns.every(w=>w.class!=='HRST_LaserBeam_Tiburon'));
 assert.equal(slots.filter(s=>s.class==='AEGS_Tiburon'&&s.port.category==='special_weapon').length,1);
 assert.ok(vm.runInContext("optionsFor('weapon',10).every(w=>w.class!=='HRST_LaserBeam_Tiburon')",ctx));
+
+// The compact readouts distinguish missing, zero, off and partial output.
+ctx.__hull = marauder;
+const readout = () => vm.runInContext('pwrReadouts(fitStats(), __hull)',ctx);
+const withCoolers = stats(marauder);
+assert.ok(withCoolers.perCooler.length >= 2);
+near(withCoolers.coolingMax, withCoolers.cooling);
+assert.equal(readout().coolingPct, 100);
+assert.equal(readout().axis, 'X');
+const bothOff = Object.fromEntries(withCoolers.perCooler.map(c => [c.slotId, true]));
+stats(marauder,{coolerOff:bothOff,segOff:{radar:4}});
+assert.equal(readout().coolingPct, 0);
+assert.equal(readout().aim, '꺼짐');
+stats(marauder,{coolerOff:{[withCoolers.perCooler[0].slotId]:true}});
+assert.ok(readout().coolingPct > 0 && readout().coolingPct < 100);
+assert.equal(vm.runInContext('pwrReadouts({ cooling: 0, coolingMax: 0, radars: [] }, {}).coolingPct', ctx),null);
+assert.equal(vm.runInContext('pwrReadouts({ cooling: 0, coolingMax: 0, radars: [] }, { cs: { X: null, Y: 0, Z: null } }).cs', ctx),0);
+assert.equal(vm.runInContext('pwrNumber(null)', ctx),'—');
+assert.equal(vm.runInContext('pwrNumber(0)', ctx),'0');
