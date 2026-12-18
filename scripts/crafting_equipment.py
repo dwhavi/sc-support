@@ -73,6 +73,9 @@ def equipment_basics(output, item):
         return out
 
     stat('size', item.get('Size'))
+    # ResourceNetwork Power Rate is the component's pip draw in the pinned
+    # game snapshot. Generation (e.g. Power Plants) is deliberately separate.
+    stat('powerPips', rn_power(item).get('pw'))
     text('grade', desc.get('Grade'))
     text('role', desc.get('Class'))
     text('type', desc.get('Item Type'))
