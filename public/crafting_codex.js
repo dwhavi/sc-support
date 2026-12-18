@@ -17,11 +17,43 @@
   const fmt = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 12 });
   let data, byId, searchIndex, results, limit = PAGE_SIZE, loadTask, wired = false;
   let missionData, missionError, currentId;
+  let categoryCounts, group = 'all', chip = 'all';
   const titleOf = b => b.n || b.k || MISSING;
+
+  function categoryButton(id, label, count, selected, style) {
+    return `<button type="button" class="${style}${selected ? ' on' : ''}" data-cr-filter="${id}" aria-pressed="${selected}">${esc(label)} <span class="n">${count.toLocaleString('ko-KR')}</span></button>`;
+  }
+  function markSelected(id, value) {
+    $(id).querySelectorAll('[data-cr-filter]').forEach(button => {
+      const on = button.dataset.crFilter === value;
+      button.classList.toggle('on', on);
+      button.setAttribute('aria-pressed', String(on));
+    });
+  }
+  function renderChips() {
+    const active = window.CraftingCategories.groups.find(g => g.id === group);
+    const box = $('crChips');
+    box.hidden = !active;
+    box.innerHTML = !active ? '' : categoryButton('all', '전체', categoryCounts.get(group), chip === 'all', 'chip') +
+      active.chips.filter(([id]) => categoryCounts.has(id)).map(([id, label]) =>
+        categoryButton(id, label, categoryCounts.get(id), chip === id, 'chip')).join('');
+  }
+  function buildFilters() {
+    categoryCounts = new Map();
+    for (const row of searchIndex) {
+      for (const key of [row.group, row.chip]) categoryCounts.set(key, (categoryCounts.get(key) || 0) + 1);
+    }
+    $('crGroups').innerHTML = categoryButton('all', '전체', searchIndex.length, group === 'all', 'ms-sys-btn') +
+      window.CraftingCategories.groups.filter(({ id }) => categoryCounts.has(id)).map(({ id, label }) =>
+        categoryButton(id, label, categoryCounts.get(id), group === id, 'ms-sys-btn')).join('');
+    renderChips();
+    $('crCategories').hidden = false;
+  }
 
   function match() {
     const query = $('crSearch').value;
-    results = query.trim() ? window.MissionBp.search(searchIndex, query) : searchIndex;
+    const scoped = group === 'all' ? searchIndex : searchIndex.filter(r => r.group === group && (chip === 'all' || r.chip === chip));
+    results = query.trim() ? window.MissionBp.search(scoped, query) : scoped;
     limit = PAGE_SIZE;
     $('crGrid').replaceChildren();
     renderMore();
@@ -110,19 +142,38 @@
     data = await response.json();
     byId = new Map(data.items.map(b => [b.id, b]));
     const norm = window.MissionBp.norm;
+    const { classify, labelFor } = window.CraftingCategories;
     const counts = new Map();
     data.items.forEach(b => { const key = norm(titleOf(b)); counts.set(key, (counts.get(key) || 0) + 1); });
     searchIndex = data.items.map(b => {
       const name = titleOf(b), key = norm(name);
-      return { item: b, name, key, hay: norm(`${name} ${b.k || ''} ${typeOf(b)} ${window.MissionBp.koTags(name)}`),
+      const [group, chip] = classify(b);
+      return { item: b, name, key, group, chip, hay: norm(`${name} ${b.k || ''} ${typeOf(b)} ${labelFor(chip)} ${window.MissionBp.koTags(name)}`),
         duplicate: counts.get(key) > 1, missions: b.m || [] };
     });
+    buildFilters();
     match();
   }
   window.craftingShow = () => {
     if (!wired) {
       wired = true;
       $('crSearch').addEventListener('input', () => { if (searchIndex) match(); });
+      $('crGroups').addEventListener('click', e => {
+        const button = e.target.closest('[data-cr-filter]');
+        if (!button) return;
+        group = button.dataset.crFilter;
+        chip = 'all';
+        markSelected('crGroups', group);
+        renderChips();
+        match();
+      });
+      $('crChips').addEventListener('click', e => {
+        const button = e.target.closest('[data-cr-filter]');
+        if (!button) return;
+        chip = button.dataset.crFilter;
+        markSelected('crChips', chip);
+        match();
+      });
       $('crGrid').addEventListener('click', e => {
         const button = e.target.closest('[data-cr-id]');
         if (button) open(byId.get(button.dataset.crId));

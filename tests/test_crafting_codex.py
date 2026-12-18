@@ -30,6 +30,20 @@ class CraftingCodexTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             crafting_codex(source, {'invalid': []}, 'LIVE', 'snapshot')
 
+    def test_type_and_subtype_are_kept_without_inventing_missing_values(self):
+        source = [
+            {'Kind': 'creation', 'UUID': 'heavy', 'Output': {'Type': 'Char_Armor_Helmet', 'Subtype': 'Heavy'}},
+            {'Kind': 'creation', 'UUID': 'undefined', 'Output': {'Type': 'Shield', 'Subtype': 'UNDEFINED'}},
+            {'Kind': 'creation', 'UUID': 'missing'},
+        ]
+        items = {b['id']: b for b in crafting_codex(source, {'missing': []}, 'LIVE', 'snapshot')['items']}
+        self.assertEqual(items['heavy']['s'], 'Heavy')
+        self.assertEqual(items['heavy']['t'], 'Char_Armor_Helmet')
+        self.assertEqual(items['undefined']['t'], 'Shield')
+        self.assertNotIn('s', items['undefined'])
+        self.assertIsNone(items['missing']['t'])
+        self.assertNotIn('s', items['missing'])
+
     def test_published_links_resolve_to_single_missions_in_same_snapshot(self):
         codex = json.loads((ROOT / 'crafting_blueprints.json').read_text())
         missions = json.loads((ROOT / 'missions.json').read_text())

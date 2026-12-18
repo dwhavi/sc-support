@@ -36,6 +36,8 @@ def crafting_codex(blueprints, rewards, version, sha):
             continue
         item = {'id': bid, 'n': output.get('Name'), 'k': output.get('Class') or blueprint.get('Key'),
                 't': output.get('Type')}
+        if output.get('Subtype') not in (None, '', 'UNDEFINED'):
+            item['s'] = output['Subtype']
         if (blueprint.get('Availability') or {}).get('Default') is True:
             item['d'] = True
         tiers = []
