@@ -73,12 +73,41 @@ class CraftingCodexTests(unittest.TestCase):
         self.assertEqual(out, {'crossbow': {'ammo': 'ballistic', 'capacity': 5, 'damage': 30},
                                'multi': {'ammo': 'both'}, 'unknown': None})
 
+    def test_power_consumption_is_projected_as_pips_but_generation_is_not(self):
+        draw = {'Type': 'Cooler', 'UUID': 'draw', 'Size': 2, 'ResourceNetwork': {
+            'States': [{'Deltas': [{'Resource': 'Power', 'Type': 'Consumption', 'Rate': 1.2}]}]}}
+        generator = {'Type': 'PowerPlant', 'UUID': 'generator', 'Size': 2, 'ResourceNetwork': {
+            'States': [{'Deltas': [{'Resource': 'Power', 'Type': 'Generation', 'Rate': 20}]}]}}
+        items = equipment_index([
+            {'type': 'Cooler', 'stdItem': draw},
+            {'type': 'PowerPlant', 'stdItem': generator},
+        ])
+        blueprints = [
+            {'Kind': 'creation', 'UUID': uid, 'Output': {'UUID': uid, 'Type': typ, 'Name': uid}}
+            for uid, typ in [('draw', 'Cooler'), ('generator', 'PowerPlant')]
+        ]
+        out = {b['id']: b.get('eq') for b in
+               crafting_codex(blueprints, {}, 'LIVE', 'snapshot', items)['items']}
+        self.assertEqual(out['draw']['powerPips'], 1.2)
+        self.assertNotIn('powerPips', out['generator'])
+
+    def test_power_consumption_missing_from_snapshot_stays_unreported(self):
+        output = {'Type': 'Shield'}
+        self.assertNotIn('powerPips', equipment_basics(output, {'Size': 1}))
+
     def test_mining_mode_comes_from_the_same_item_not_its_name_or_description(self):
         output = {'Type': 'MiningModifier', 'Class': 'mining_modules_passive_foo'}
         item = {'DescriptionData': {'Item Type': 'Mining Module (Passive)'},
                 'MiningModule': {'Type': 'Active', 'Charges': 3}}
         self.assertEqual(equipment_basics(output, item)['mode'], 'Active')
         self.assertNotIn('mode', equipment_basics(output, {}))
+
+    def test_published_ship_equipment_has_power_pip_metadata(self):
+        data = json.loads((ROOT / 'crafting_blueprints.json').read_text())
+        powered = [b for b in data['items'] if b.get('eq', {}).get('powerPips') is not None]
+        self.assertTrue(powered)
+        self.assertTrue(any(b.get('t') == 'Cooler' for b in powered))
+        self.assertTrue(all(isinstance(b['eq']['powerPips'], (int, float)) for b in powered))
 
     def test_published_links_resolve_to_single_missions_in_same_snapshot(self):
         codex = json.loads((ROOT / 'crafting_blueprints.json').read_text())
