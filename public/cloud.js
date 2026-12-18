@@ -34,7 +34,7 @@
     return {
       ship: curShip,
       build: build,
-      pwr: { segOff: pwr.segOff, grpOff: pwr.grpOff, coolerSegs: pwr.coolerSegs, coolerOff: pwr.coolerOff, poolSel: pwr.poolSel },
+      pwr: savedPwr(),
       savedAt: new Date().toISOString(),
     };
   }
@@ -359,11 +359,7 @@
     }
     build = p.build || {};
     renderSlots();
-    if (p.pwr) {
-      Object.assign(pwr, p.pwr);
-      pwr.segOff = pwr.segOff || {}; pwr.grpOff = pwr.grpOff || {};
-      pwr.coolerSegs = pwr.coolerSegs || {}; pwr.coolerOff = pwr.coolerOff || {};
-    }
+    pwr = restorePwr(p.pwr);
     renderSlots();
     updateStats();
     if (window.deltaSetBaseline) window.deltaSetBaseline('서버 피팅: ' + (fit.name || fit.ship_slug)); // 변화량 비교 기준 = 불러온 피팅

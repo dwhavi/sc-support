@@ -12,7 +12,7 @@ for (const c of db.radars) {
 }
 const ctx = vm.createContext({console, window:{}, document:{getElementById:()=>null, readyState:'loading',addEventListener:()=>{}}, localStorage:{getItem:()=>null},
   DB:db, FY:[], curShip:'test', build:{}, pwr:{}, compShort:()=>'', updateStats:()=>{},
-  fitStats:()=>({dps:100,hp:100,regen:10,short:0}),
+  defaultPwr:()=>({}), fitStats:({uncapped})=>{ assert.equal(uncapped,true); return {dps:100,hp:100,regen:10,short:0}; },
   findComp:(kind,cls)=>db.radars.find(c=>c.class===cls)});
 vm.runInContext(fs.readFileSync(path.join(root,'public/fit.js'),'utf8'),ctx);
 const fit = ctx.window.SCFIT;
