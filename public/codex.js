@@ -1,5 +1,4 @@
-// 스타도감 (기획안 3·4) — 함선/무기/부품 도감. db.json 값만 표시, 없으면 '없음', 추정 안 함.
-// 1차는 텍스트·배지 카드 (repo에 함선 이미지/아이콘 없음).
+// 스타도감: 함선·개인 화기 카드, 함선 장비 비교표와 상세 정보.
 (function () {
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -183,22 +182,20 @@
   // 사이즈를 라디오 버튼으로 보여주는 카테고리 (무기·부품·미사일·랙)
   const SIZE_RADIO_CATS = ['weapons', 'missiles', 'racks', ...COMP_CATS];
   const SIZE_RADIO_LBL = { weapons: '무기', missiles: '미사일', racks: '미사일 랙' };
-  // 부품 카테고리는 등급순 정렬을 기본으로 (A→D, 숫자 등급은 오름차순, 등급 없음은 뒤로)
-  const sortsFor = cid => COMP_CATS.includes(cid) ? Object.assign({ grade: '등급순' }, SORTS) : SORTS;
-  const gradeRank = g => g === '' ? 99 : ({ A: 0, B: 1, C: 2, D: 3 }[g] !== undefined ? { A: 0, B: 1, C: 2, D: 3 }[g] : (isNaN(+g) ? 50 : 10 + (+g)));
+
   const SUB_KO = { Missile: '미사일', Torpedo: '어뢰', GroundVehicleMissile: '지상차량용', Rocket: '로켓' };
   const TRACK_KO = { Infrared: '적외선(IR)', CrossSection: '단면적(CS)', Electromagnetic: '전자기(EM)' };
   const mmeta = cls => (MMETA && MMETA.missiles && MMETA.missiles[cls]) || null;
 
   let SHOPS = null, shopsTried = false;
   let cat = 'ships', q = '', fSize = '', fGrade = '', fMfr = '', sort = 'name';
-  let fCat = '', fType = '', fCls = '', group = 'auto';
+  let fCat = '', fType = '', fCls = '', group = 'auto', equipmentSort = COMP_NAME_SORT;
   let SMETA = null, MMETA = null;
   // 함선 이미지는 RSI 공식 스토어 공개 URL(ship_meta.json의 img)을 원본 그대로 연결. 매칭 없는 함선은 자리표시자.
   const SHOW_SHIP_IMAGES = true;
   // 이미지 URL이 깨지면 깨진 아이콘 대신 자리표시자로 교체
   window.cxImgFail = function (img, cls) { const s = document.createElement('div'); s.className = cls; s.textContent = '이미지 준비 중'; const cred = img.nextElementSibling; if (cred && cred.classList.contains('cx-m-cred')) cred.remove(); img.replaceWith(s); };
-  let built = false, selKey = null;
+  let built = false, selKey = null, detailOpener = null;
 
   const isPlaceholder = it => !it || !it.name || /PLACEHOLDER/i.test(it.name);
 
@@ -229,68 +226,25 @@
       });
     } else if (cid === 'weapons') {
       for (const w of DB.weapons || []) push('weapon', w, {
-        sub: `${w.family || ''}${(w.dmgtype || []).length ? ' [' + w.dmgtype.join('+') + ']' : ''}${w.rpm ? ' · ' + w.rpm + 'rpm' : ''}${(w.vn || []).length ? ' · 변형 ' + w.vn.length + '종 통합' : ''}`,
-        bars: [
-          { k: 'DPS', v: w.dps || 0 },
-          { k: '알파', v: w.alpha || 0 },
-          { k: '사거리', v: w.range || 0, txt: w.range != null ? fmt0(w.range) + 'm' : null },
-          { k: '탄속', v: w.speed || 0, txt: w.speed != null ? fmt0(w.speed) + 'm/s' : null },
-        ],
-        perf: w.dps || 0,
+        sub: `${w.family || ''}${(w.dmgtype || []).length ? ' [' + w.dmgtype.join('+') + ']' : ''}${(w.vn || []).length ? ' · 변형 ' + w.vn.length + '종 통합' : ''}`,
         wtype: weaponType(w),
       });
-    } else if (cid === 'shields') {
-      for (const s of DB.shields || []) push('shield', s, {
-        sub: CLS_KO[s.cls || ''] || s.cls, ccls: s.cls || '',
-        bars: [
-          { k: 'HP', v: s.hp || 0 },
-          { k: '재생/s', v: s.regen || 0 },
-        ],
-        perf: s.hp || 0,
-      });
-    } else if (cid === 'powerplants') {
-      for (const p of DB.powerplants || []) push('power', p, {
-        sub: CLS_KO[p.cls || ''] || p.cls, ccls: p.cls || '',
-        bars: [{ k: '출력(핍)', v: p.pwGen != null ? p.pwGen : (p.output || 0) }],
-        perf: p.pwGen != null ? p.pwGen : (p.output || 0),
-      });
-    } else if (cid === 'coolers') {
-      for (const c of DB.coolers || []) push('cooler', c, {
-        sub: CLS_KO[c.cls || ''] || c.cls, ccls: c.cls || '',
-        bars: [{ k: '냉각량', v: c.rate || 0 }],
-        perf: c.rate || 0,
-      });
-    } else if (cid === 'qds') {
-      for (const d of DB.qds || []) push('qd', d, {
-        ccls: d.cls || '',
-        sub: `${CLS_KO[d.cls || ''] || d.cls} · 스풀 ${d.spool != null ? d.spool + 's' : '—'} · 쿨다운 ${d.cooldown != null ? d.cooldown + 's' : '—'}`,
-        bars: [{ k: '속도', v: d.driveSpeed || d.speed || 0, txt: d.driveSpeed ? (d.driveSpeed / C_LIGHT * 100).toFixed(1) + '%c' : null }],
-        perf: d.driveSpeed || d.speed || 0,
-      });
+    } else if (COMP_CATS.includes(cid)) {
+      const kind = { shields: 'shield', powerplants: 'power', coolers: 'cooler', qds: 'qd', radars: 'radar' }[cid];
+      for (const c of DB[cid] || []) push(kind, c, { sub: CLS_KO[c.cls] || c.cls, ccls: c.cls || '' });
     } else if (cid === 'missiles') {
-      for (const m of DB.missiles || []) { const mm = mmeta(m.class); push('missile', m, {
-        sub: (mm ? (SUB_KO[mm.sub] || mm.sub) + ' · ' + (TRACK_KO[mm.track] || mm.track || '') + (mm.cluster ? ' · 클러스터' : '') : '미사일'),
-        mtype: mm ? (SUB_KO[mm.sub] || '기타') : '미확인', mtrack: mm ? (TRACK_KO[mm.track] || '미확인') : '미확인',
-        bars: [{ k: '피해', v: m.damage || 0 }],
-        perf: m.damage || 0,
-      }); }
-    } else if (cid === 'racks') {
-      for (const r of DB.racks || []) push('rack', r, {
-        sub: `S${r.msize != null ? r.msize : '?'} 미사일 ${r.missiles != null ? r.missiles + '발' : ''}`,
-        bars: [{ k: '장전 수', v: r.missiles || 0 }],
-        perf: r.missiles || 0,
-      });
-    } else if (cid === 'radars') {
-      for (const r of DB.radars || []) {
-        const sen = (r.detection && r.detection.Sensitivity) || {};
-        const senTxt = ['IR', 'CS', 'EM', 'RS'].filter(k => sen[k] != null).map(k => `${k} ${sen[k]}`).join(' · ');
-        push('radar', r, {
-          ccls: r.cls || '',
-          sub: (CLS_KO[r.cls || ''] || r.cls) + ' · ' + (senTxt || '탐지장비'),
-          bars: [{ k: '최대 감도', v: Math.max(0, ...['IR', 'CS', 'EM', 'RS'].map(k => sen[k] || 0)) }],
-          perf: Math.max(0, ...['IR', 'CS', 'EM', 'RS'].map(k => sen[k] || 0)),
+      for (const m of DB.missiles || []) {
+        const mm = mmeta(m.class);
+        const mtype = SUB_KO[mm?.sub] || mm?.sub || '', mtrack = TRACK_KO[mm?.track] || mm?.track || '';
+        push('missile', m, {
+          sub: mm ? [mtype, mtrack, mm.cluster ? '클러스터' : ''].filter(Boolean).join(' · ') : '미사일',
+          mtype, mtrack,
         });
       }
+    } else if (cid === 'racks') {
+      for (const r of DB.racks || []) push('rack', r, {
+        sub: r.msize != null ? `S${r.msize} 미사일 ${r.missiles != null ? r.missiles + '발' : ''}`.trim() : '',
+      });
     }
     return out;
   }
@@ -305,8 +259,8 @@
     return m;
   }
 
-  function filtered() {
-    let arr = itemsOf(cat);
+  function filtered(list) {
+    let arr = list;
     if (q) arr = arr.filter(it => (it.name + ' ' + it.mfr + ' ' + (it.raw.family || '') + ' ' + (it.raw.vn || []).join(' ')).toLowerCase().includes(q));
     if (fSize !== '' && fSize !== 'large') arr = arr.filter(it => String(it.size) === fSize);
     if (fGrade !== '') arr = arr.filter(it => it.grade === fGrade);
@@ -317,12 +271,12 @@
     }
     if (cat === 'weapons' && fType !== '') arr = arr.filter(it => it.wtype === fType);
     if (COMP_CATS.includes(cat) && fCls !== '') arr = arr.filter(it => it.ccls === (fCls === '_none' ? '' : fCls));
-    if (cat === 'missiles' && fType !== '') arr = arr.filter(it => it.mtype === fType || it.mtrack === fType);
+    if (cat === 'missiles' && fType !== '') arr = arr.filter(it => (it.mtype || '미확인') === fType || (it.mtrack || '미확인') === fType);
+    if (cat !== 'ships') return arr;
     const by = {
       name: (a, b) => a.name.localeCompare(b.name),
       size: (a, b) => ((a.size ?? 99) - (b.size ?? 99)) || a.name.localeCompare(b.name),
       perf: (a, b) => (b.perf - a.perf) || a.name.localeCompare(b.name),
-      grade: (a, b) => (gradeRank(a.grade) - gradeRank(b.grade)) || ((a.size ?? 99) - (b.size ?? 99)) || a.name.localeCompare(b.name),
     }[sort] || ((a, b) => a.name.localeCompare(b.name));
     return arr.sort(by);
   }
@@ -330,10 +284,10 @@
   const opts = (arr, cur, allLabel) => `<option value="">${allLabel}</option>` + arr.slice().sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'ko', { numeric: true })).map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('');
   function buildHead() {
     $('cxTabs').innerHTML = CATS.map(c => `<button class="chip${c.id === cat ? ' on' : ''}" data-cat="${c.id}">${c.label}</button>`).join('');
-    $('cxTabs').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { cat = b.dataset.cat; selKey = null; fSize = cat === 'weapons' ? '3' : ''; fGrade = ''; fMfr = ''; fCat = ''; fType = ''; fCls = ''; group = COMP_CATS.includes(cat) ? 'cls' : 'auto'; sort = COMP_CATS.includes(cat) ? 'grade' : 'name'; buildHead(); renderGrid(); closeModal(); });
+    $('cxTabs').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { cat = b.dataset.cat; selKey = null; fSize = cat === 'weapons' ? '3' : ''; fGrade = ''; fMfr = ''; fCat = ''; fType = ''; fCls = ''; group = cat === 'ships' ? 'auto' : 'none'; sort = 'name'; equipmentSort = COMP_NAME_SORT; buildHead(); renderGrid(); closeModal(); });
     if (cat === 'personal') { $('cxFilters').innerHTML = `<div id="pfTabsHost" style="flex:1 1 100%"></div><input id="cxQ" placeholder="검색 (이름·제조사)" value="${esc(q)}"><select id="pfSort"><option value="name">이름순</option><option value="dpm">분당 피해순</option><option value="mag">탄창당 피해순</option><option value="d">발당 피해순</option></select>`; $('pfSort').value = pfSort; $('pfSort').onchange = e => { pfSort = e.target.value; renderPersonal(); }; $('cxQ').addEventListener('input', e => { q = e.target.value.toLowerCase().trim(); renderGrid(); }); if (!PERS) fetch('personal.json?v=5').then(r => r.json()).then(d => { PERS = d; if (cat === 'personal') renderGrid(); }).catch(() => { $('cxGrid').innerHTML = '<div class="cx-empty">목록을 불러오지 못했습니다.</div>'; }); else renderPersonal(); return; }
     const arr = itemsOf(cat);
-    const sizes = [...new Set(arr.map(it => String(it.size)))].sort((a, b) => Number(a) - Number(b));
+    const sizes = [...new Set(arr.filter(it => it.size != null).map(it => String(it.size)))].sort((a, b) => Number(a) - Number(b));
     const grades = [...new Set(arr.map(it => it.grade).filter(g => g && g.length <= 2))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
     const mfrs = [...new Set(arr.map(it => it.mfr).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
     let h = `<input id="cxQ" placeholder="검색 (이름·제조사)" value="${esc(q)}">`;
@@ -345,19 +299,19 @@
     }
     // 무기·부품·미사일·랙은 사이즈를 라디오 버튼으로 (아래 cx-size-row)
     if (cat === 'weapons') h += `<select id="cxType">${opts(WTYPES.map(t => [t, t === '실탄' ? '실탄(Ballistic)' : t === '에너지' ? '에너지(Energy)' : t]), fType, '무기 종류 전체')}</select>`
-      + `<select id="cxGroup"><option value="auto"${group !== 'none' ? ' selected' : ''}>묶기: 종류별 (기본)</option><option value="none"${group === 'none' ? ' selected' : ''}>묶지 않음</option></select>`;
+      + `<select id="cxGroup"><option value="none"${group === 'none' ? ' selected' : ''}>묶지 않음</option><option value="auto"${group === 'auto' ? ' selected' : ''}>묶기: 종류별</option></select>`;
     if (COMP_CATS.includes(cat)) {
       const have = new Set(arr.map(it => it.ccls));
       h += `<select id="cxCls">${opts(CLS_ORDER.filter(c => have.has(c)).map(c => [c === '' ? '_none' : c, CLS_KO[c]]), fCls, '용도 전체(민수·군용·경쟁·스텔스)')}</select>`
-        + `<select id="cxGroup"><option value="cls"${group !== 'none' ? ' selected' : ''}>묶기: 용도별 (기본)</option><option value="none"${group === 'none' ? ' selected' : ''}>묶지 않음</option></select>`;
+        + `<select id="cxGroup"><option value="none"${group === 'none' ? ' selected' : ''}>묶지 않음</option><option value="cls"${group === 'cls' ? ' selected' : ''}>묶기: 용도별</option></select>`;
     }
     if (cat === 'missiles') {
-      const ts = [...new Set(arr.map(it => it.mtype))].filter(Boolean), ks = [...new Set(arr.map(it => it.mtrack))].filter(t => t && t !== '—');
-      h += `<select id="cxType">${opts([...ts, ...ks].map(t => [t, t]), fType, '종류·추적방식 전체')}</select>`;
+      const types = [...new Set(arr.flatMap(it => [it.mtype || '미확인', it.mtrack || '미확인']))];
+      h += `<select id="cxType">${opts(types.map(t => [t, t]), fType, '종류·추적방식 전체')}</select>`;
     }
     if (grades.length && cat !== 'ships') h += `<select id="cxGrade"><option value="">등급 전체</option>${grades.map(g => `<option value="${esc(g)}"${g === fGrade ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select>`;
     if (mfrs.length) h += `<select id="cxMfr"><option value="">제조사 전체</option>${mfrs.map(m => `<option value="${esc(m)}"${m === fMfr ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>`;
-    h += `<select id="cxSort">${Object.entries(sortsFor(cat)).map(([k, v]) => `<option value="${k}"${k === sort ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
+    if (cat === 'ships') h += `<select id="cxSort">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}"${k === sort ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
     if (SIZE_RADIO_CATS.includes(cat)) {
       const szLbl = SIZE_RADIO_LBL[cat] || '부품';
       h += `<div class="cx-size-row" role="radiogroup" aria-label="${szLbl} 사이즈"><span class="grp-lbl">사이즈</span>`
@@ -397,23 +351,95 @@
     if (COMP_CATS.includes(cat) && group === 'cls') return CLS_KO[it.ccls];
     return null;
   }
-  function renderGrid() {
-    if (cat === 'personal') { renderPersonal(); return; }
-    const arr = filtered();
-    const maxes = barMaxFor(cat);
-    const g = $('cxGrid');
-    if (!arr.length) { g.innerHTML = '<div class="cx-empty">조건에 맞는 항목이 없습니다.</div>'; return; }
+  function groupedRows(arr) {
     const groups = new Map();
-    arr.forEach(it => { const k = groupKeyOf(it); (groups.get(k) || groups.set(k, []).get(k)).push(it); });
-    const order = cat === 'ships' ? (group === 'mfr' ? null : SHIP_CATS) : cat === 'weapons' ? WTYPES : null;
-    let keys = [...groups.keys()];
-    if (order) keys.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-    else if (cat !== 'ships' && COMP_CATS.includes(cat)) keys.sort((a, b) => Object.values(CLS_KO).indexOf(a) - Object.values(CLS_KO).indexOf(b));
-    else keys.sort((a, b) => String(a).localeCompare(String(b)));
-    g.innerHTML = keys.map(k => (k == null ? '' : `<div class="cx-group-h">${esc(k)} <span>${groups.get(k).length}</span></div>`) + groups.get(k).map(it => cardHTML(it, maxes)).join('')).join('');
+    for (const it of arr) {
+      const key = groupKeyOf(it);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(it);
+    }
+    const order = cat === 'ships' && group !== 'mfr' ? SHIP_CATS
+      : cat === 'weapons' ? WTYPES : COMP_CATS.includes(cat) ? Object.values(CLS_KO) : null;
+    return [...groups].sort(([a], [b]) => order ? order.indexOf(a) - order.indexOf(b) : String(a).localeCompare(String(b)));
+  }
+
+  const textCol = (key, label, read = it => it[key]) => ({ key, label, read, dir: 1 });
+  const EQUIPMENT_STATS = {
+    ...COMP_STATS,
+    radar: [...COMP_STATS.radar, compNumber('senseRS', 'RS 감도', '', c => c.detection?.Sensitivity?.RS, 3)],
+    rack: COMP_STATS.missile,
+    missile: [compNumber('damage', '총 피해', ''),
+      compNumber('speed', '속도', 'm/s', c => mmeta(c.class)?.speed),
+      compNumber('range', '사거리', 'm', c => mmeta(c.class)?.range),
+      compNumber('lockT', '조준 시간', '초', c => mmeta(c.class)?.lockT)],
+  };
+  function equipmentColumns(list) {
+    const kind = list[0]?.kind;
+    const stats = (EQUIPMENT_STATS[kind] || []).map(col => ({ ...col, read: it => col.read(it.raw) }));
+    const type = kind === 'weapon' ? [textCol('wtype', '종류')]
+      : kind === 'missile' ? [textCol('mtype', '종류'), textCol('mtrack', '추적 방식')]
+      : COMP_CATS.includes(cat) ? [textCol('ccls', '용도', it => it.ccls ? (CLS_KO[it.ccls] || it.ccls) : '')] : [];
+    return [COMP_NAME, ...[...stats, { ...textCol('size', '사이즈'), digits: 0 }, textCol('grade', '등급'),
+      ...type, textCol('mfr', '제조사')].filter(col => list.some(it => !compValueMissing(col.read(it))))];
+  }
+  function equipmentCell(col, it) {
+    if (col.key === 'size' && it.size != null) return `S${compTableCell(col, it)}`;
+    return compTableCell(col, it);
+  }
+  function renderEquipment(g, list, matches) {
+    const cols = equipmentColumns(list);
+    const byKey = new Map(matches.map(it => [it.key, it]));
+    const groups = groupedRows(matches);
+    const label = CATS.find(c => c.id === cat).label.split(' ').slice(1).join(' ');
+    g.innerHTML = `<div class="cx-table-panel comp-table-region">
+      <div class="cx-table-tools"><b role="status">${matches.length} / ${list.length}종 표시 중</b>
+        <small class="comp-table-hint">열 제목을 눌러 ${group === 'none' ? '' : '그룹 안에서 '}정렬</small>
+        <small class="comp-secondary-hint">Ctrl/⌘ + 클릭으로 정렬 기준 추가</small></div>
+      ${compTableCompactSort(cols)}
+      ${compTableScroll(`${esc(label)} 비교표`, `<table class="comp-table cx-equipment-table" aria-label="${esc(label)} 성능 비교">
+        <thead><tr>${compTableHeaders(cols)}</tr></thead></table>`)}
+    </div>`;
+    const table = g.querySelector('table');
+    const syncTable = compTableConnect(g.querySelector('.comp-table-region'), cols, (col, append) => {
+      equipmentSort = compTableNextSort(equipmentSort, col, append);
+      redrawRows();
+    });
+    const redrawRows = () => {
+      table.querySelectorAll('tbody').forEach(body => body.remove());
+      table.insertAdjacentHTML('beforeend', groups.length ? groups.map(([key, items]) => `<tbody>
+        ${key == null ? '' : `<tr class="cx-equipment-group"><th scope="rowgroup" colspan="${cols.length}"><span>${esc(key)} · ${items.length}종</span></th></tr>`}
+        ${compTableSort(items, cols, equipmentSort).map(it => `<tr data-key="${esc(it.key)}">
+          <th scope="row"><button class="comp-table-pick" type="button" aria-haspopup="dialog">
+            <span class="comp-table-name">${esc(it.name)}${isGV(it) ? GV_BADGE : ''}</span>
+            ${it.sub ? `<span class="cx-equipment-meta">${esc(it.sub)}</span>` : ''}
+          </button>${compTableMore(cols, it, equipmentCell)}</th>${cols.slice(1).map(col => `<td>${equipmentCell(col, it)}</td>`).join('')}</tr>`).join('')}
+      </tbody>`).join('') : `<tbody><tr><td class="comp-table-empty" colspan="${cols.length}">조건에 맞는 항목이 없습니다.</td></tr></tbody>`);
+      syncTable(equipmentSort);
+    };
+    table.onclick = e => {
+      if (e.target.closest('details')) return;
+      const row = e.target.closest('tr[data-key]');
+      const it = row && byKey.get(row.dataset.key);
+      if (!it) return;
+      selKey = it.key;
+      renderDetail(it, row.querySelector('button'));
+    };
+    redrawRows();
+  }
+
+  function renderGrid() {
+    const g = $('cxGrid');
+    g.classList.toggle('cx-grid-equipment', SIZE_RADIO_CATS.includes(cat));
+    if (cat === 'personal') { renderPersonal(); return; }
+    const list = itemsOf(cat);
+    const arr = filtered(list);
+    if (cat !== 'ships') { renderEquipment(g, list, arr); return; }
+    const maxes = barMaxFor(cat);
+    if (!arr.length) { g.innerHTML = '<div class="cx-empty">조건에 맞는 항목이 없습니다.</div>'; return; }
+    g.innerHTML = groupedRows(arr).map(([k, items]) => (k == null ? '' : `<div class="cx-group-h">${esc(k)} <span>${items.length}</span></div>`) + items.map(it => cardHTML(it, maxes)).join('')).join('');
     g.querySelectorAll('.cx-card').forEach(c => c.onclick = () => {
       selKey = c.dataset.key;
-      renderDetail(itemsOf(cat).find(it => it.key === selKey) || null);
+      renderDetail(list.find(it => it.key === selKey) || null);
     });
   }
 
@@ -547,13 +573,18 @@
       </ul></div>`;
   }
 
-  function closeModal() { const m = $('cxModal'); if (m) m.remove(); selKey = null; document.body.classList.remove('cx-modal-open'); }
+  function closeModal() {
+    const m = $('cxModal'); if (m) m.remove();
+    selKey = null; document.body.classList.remove('cx-modal-open');
+    detailOpener?.focus({ preventScroll: true }); detailOpener = null;
+  }
   window.cxCloseModal = closeModal; // 사이트 공통: 바깥 영역 클릭 닫기 훅
   // 지상차량 전용 무기(함선 장착 불가, 탱크 등 지상 차량 전용)
   const GV_ONLY = new Set(['BEHR_Nova_BallisticGatling_S5', 'HRST_Nova_BallisticCannon_S5']);
   const isGV = it => it.kind === 'weapon' && GV_ONLY.has(it.raw.class);
   const GV_BADGE = ' <span class="badge" style="color:var(--warn)">🛞 지상차량전용</span>';
-  function renderDetail(it) {
+  function renderDetail(it, opener = null) {
+    detailOpener = opener;
     const old = $('cxModal'); if (old) old.remove();
     if (!it) { document.body.classList.remove('cx-modal-open'); return; }
     const ssm = shipStatusMap(); const badge = it.kind === 'ship' && ssm && ssm.ships && ssm.ships[it.raw.class] && ssm.ships[it.raw.class].st === 'special'
@@ -565,10 +596,17 @@
       : `<div class="cx-d-sub">${esc(it.sub || '')}${it.mfr ? ` · <b style="color:${mfrColor(it.mfr)}">${esc(it.mfr)}</b>` : ''}</div>`;
     const m = document.createElement('div');
     m.id = 'cxModal'; m.className = 'cx-modal-back';
-    m.innerHTML = `<div class="cx-modal panel" role="dialog" aria-modal="true"><h3>${esc(it.name)}${badge}${gvB}<button class="modal-x cx-close" id="cxClose" aria-label="닫기">✕</button></h3>${img}${head}${extra}<table class="cx-d-table">${detailRows(it)}</table>`
+    m.innerHTML = `<div class="cx-modal panel" role="dialog" aria-modal="true" aria-labelledby="cxModalTitle"><h3><span id="cxModalTitle">${esc(it.name)}${badge}${gvB}</span><button class="modal-x cx-close" id="cxClose" aria-label="닫기">✕</button></h3>${img}${head}${extra}<table class="cx-d-table">${detailRows(it)}</table>`
       + (it.kind === 'ship' ? `<button class="cx-fit-btn" id="cxFit">🛠️ 이 함선으로 피팅하기</button>` : shopHTML(it.raw.class)) + '</div>';
     document.body.appendChild(m); document.body.classList.add('cx-modal-open');
     $('cxClose').onclick = closeModal;
+    if (opener) {
+      $('cxClose').focus();
+      m.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { e.stopPropagation(); closeModal(); }
+        if (e.key === 'Tab') e.preventDefault(); // 장비 상세의 유일한 조작은 닫기 버튼.
+      });
+    }
     const fb = $('cxFit');
     if (fb) fb.onclick = () => {
       closeModal();
