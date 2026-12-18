@@ -203,10 +203,13 @@ main>*{min-width:0}.stat{min-width:0;overflow-wrap:anywhere}
 .fit-line>span:last-child{text-align:right;white-space:nowrap}
 .fit-stop{padding:6px 0 2px}.fit-stop-h{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:4px 0;border-bottom:1px solid #2e4258}
 .fit-sub{color:var(--warn);white-space:nowrap}.fit-miss .fit-stop-h{color:var(--warn)}
+.fit-stop-place{min-width:0;overflow-wrap:anywhere}.fit-stop-place .fit-dim{display:block;line-height:1.35}
 .fit-total{padding:8px 0 4px;font-weight:700;text-align:right}
 .fit-head{background:#0e3d24;border:1px solid #1e6e42;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px;line-height:1.5}
 .fit-note{margin-top:8px;font-size:11px;color:var(--dim);line-height:1.5}
+.fit-head.is-blocked{color:var(--warn);background:#342a18;border-color:#71562d}.fit-foot button:disabled{opacity:.45;cursor:not-allowed}
 .fit-foot{display:flex;gap:8px;margin-top:14px;position:sticky;bottom:0;background:var(--panel);padding:10px 0 0}
+@media(max-width:420px){.fit-body{word-break:keep-all;overflow-wrap:anywhere}.fit-foot button{flex:1 1 0;min-height:44px;padding:8px 4px;font-size:12px;line-height:1.35;word-break:keep-all}.fit-cmp th,.fit-cmp td{padding:6px 4px}}
 .spec-mini.price{color:var(--warn);border-color:#6e5a1e}
 .fit-lock{margin-top:10px;padding:10px 12px;border:1px solid #2b4560;border-radius:10px;background:rgba(80,150,220,.07)}.fit-lock-h{font-weight:700;margin-bottom:2px}.chip.lk.on{background:#d9a441;color:#1a1200;border-color:#d9a441;font-weight:700}
 .pin-box{margin-top:8px}.pin-box summary{cursor:pointer;padding:8px 10px;border-radius:8px;background:rgba(217,164,65,.12);border:1px solid #6b5420}.pin-list{max-height:240px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}.pin-row{display:flex;gap:8px;align-items:center;text-align:left;padding:6px 8px;border-radius:8px;border:1px solid #2b4560;background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}.pin-row.on{background:#d9a441;color:#1a1200;border-color:#d9a441}.pin-row.on .fit-dim{color:#3b2c00}
@@ -667,7 +670,7 @@ body.cx-modal-open{overflow:hidden}
 <script src="config.js?v=1"></script>
 <script src="auth.js?v=1"></script>
 <script src="app.js?v=175"></script>
-<script src="fit.js?v=12"></script>
+<script src="fit.js?v=13"></script>
 <script src="cloud.js?v=6"></script>
 <script src="codex.js?v=23"></script>
 <script src="mission_bp.js?v=1"></script>

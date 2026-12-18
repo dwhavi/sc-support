@@ -42,6 +42,13 @@
   const WORD_KO = { turret: '터렛', side: '측면', front: '앞', back: '뒤', left: '좌', right: '우', top: '상단', bottom: '하단', rear: '후방', nose: '기수', wing: '날개', center: '중앙', centre: '중앙', gun: '주포', remote: '원격', manned: '유인', chin: '턱', belly: '하부', tail: '후미' };
   const pretty = n => String(n || '').split(/\s+/).map(w => WORD_KO[w.toLowerCase()] || w).join(' ');
   const okName = c => c && !/PLACEHOLDER/i.test(c.name || '');
+  // Sale records do not verify hardpoints. Until a source confirms a broader
+  // mount rule, keep special weapon classes on their original slot only.
+  const weaponStockOnly = cls => /Bespoke|^Bengal_|(?:^|_)Nova_/i.test(cls || '');
+  function eligibleComponent(s, c) {
+    return !!c && (c.class === s.stock || (s.kind !== 'radar' || !c.radarStockOnly)
+      && (s.kind !== 'weapon' || (!c.specialWeapon && !weaponStockOnly(c.class))));
+  }
   function enumSlots() {
     const out = [];
     const mk = (id, kind, size, label, src, stock) => {
@@ -70,43 +77,70 @@
   const curOf = (s, asg) => (s.id in asg) ? asg[s.id] : s.stock;
 
   const RANGE_T = { short: 1000, mid: 1800, long: 2600, any: 0 };
-  const RANGE_KO = { short: '근거리 (~1km)', mid: '중거리 (~1.8km)', long: '원거리 (2.6km~)', any: '상관없음' };
+  const RANGE_KO = { short: '근거리 1 km', mid: '중거리 1.8 km', long: '원거리 2.6 km', any: '상관없음' };
+  const PROFILES = {
+    combat: { dogfight: ['도그파이트', '선택 거리, 탄속과 한 조준점에서의 탄속 차이를 봐요. 유인 터렛은 제외해요.'], endurance: ['장기 PvE', '재충전 가능한 무기 우선. 실탄은 보급이 필요한 점을 감점해요.'], crew: ['터렛 포함', '실제 팀원이 전부 운용한다고 가정해 터렛을 함께 봐요.'] },
+    stealth: { approach: ['조용한 접근', '무장과 퀀텀을 유지하고 비스풀 비행의 EM·IR 추정치를 줄여요.'], fight: ['교전 대비', '실드·파일럿 화력을 함께 챙기면서 신호를 낮춰요.'] },
+    travel: { single: ['1회 점프', '10 Gm 항행 + 스풀. 무장은 그대로 두고, 필수 전력에 필요한 경우만 실드·레이더를 검토해요.'], hops: ['연속 점프', '10 Gm 두 구간과 중간 쿨다운. 무장은 그대로 두고, 필수 전력에 필요한 경우만 실드·레이더를 검토해요.'], fuel: ['연료 절약', '같은 거리의 연료 소비를 우선해요. 탱크 용량 없는 항속거리 계산은 하지 않아요.'] },
+    tank: { buffer: ['첫 교전 버티기', '작동 중 실드 HP와 물리 피해 흡수를 봐요.'], recovery: ['반복 교전', '피격이 멈춘 뒤 8초간 실제로 재생할 실드를 비교해요.'] },
+    balanced: { minimal: ['최소 교체', '작은 성능 차이에는 비용을 들이지 않고 기존 부품을 우선해요.'], core: ['필수 계통 우선', '먼저 필수 계통이 켜지는 적은 수의 교체를 찾아요.'] }
+  };
+  const profileOf = k => Object.hasOwn(PROFILES[k], opt.profiles?.[k]) ? opt.profiles[k] : Object.keys(PROFILES[k])[0];
+  const selectedPreset = () => Object.hasOwn(PRESETS, opt.preset) ? opt.preset : 'combat';
+  const nonWeapons = { travel: new Set(['weapon']), tank: new Set(['weapon', 'qd', 'radar']) };
+  const travelSupport = s => s.kind === 'shield' || s.kind === 'radar';
   // ---------- 평가 ----------
   const freshPwr = () => defaultPwr();
   function evalAsg(slots, asg, baseBuild) {
     const sb = build, sp = pwr;
     build = Object.assign({}, baseBuild, asg); pwr = freshPwr();
     let f;
-    try { f = fitStats({ uncapped: true }); } finally { build = sb; pwr = sp; }
+    try { f = fitStats(); } finally { build = sb; pwr = sp; }
+    const pilot = f.pilotDps || 0, turret = f.turretDps || 0;
+    const qd = f.qd || null;
+    const ship = (DB.ships || []).find(x => x.slug === curShip || x.class === curShip) || {};
+    const weapons = { pilot: [], turret: [] };
+    const powerGroups = { shield: 'shield', weapon: 'weapon', radar: 'radar', power: 'power', cooler: 'coolers' };
+    const powerFraction = g => (g?.maxUnits > 0 ? g.units / g.maxUnits : 0);
+    const coolerBySlot = new Map((f.perCooler || []).map((c, i) => [c.slotId, { ...c, i }]));
+    const essential = ['lifeSupport', 'engine'].filter(k => f.perGroup?.[k]?.maxUnits > 0 && !f.perGroup[k].units);
     let em = 0, ir = 0;
     for (const s of slots) {
       const c = findComp(s.kind, curOf(s, asg));
       if (!c) continue;
-      em += c.em || 0; ir += c.ir || 0;
+      const cc = coolerBySlot.get(s.id);
+      if (cc?.maxUnits > 0 && cc.units < Math.max(1, Math.round(cc.maxUnits * (c.pwMinFrac || 1 / cc.maxUnits)))) essential.push('cooler:' + (cc.i + 1));
+      if (s.kind !== 'qd') {
+        // Component ratings adjusted by allocated group fraction, not a measured
+        // ship emission. QD emissions are excluded for unspooled flight.
+        const fraction = s.kind === 'power' ? 1 : powerFraction(cc || f.perGroup?.[powerGroups[s.kind]]);
+        em += (c.em || 0) * fraction; ir += (c.ir || 0) * fraction;
+      }
+      if (s.kind === 'weapon' && (f.perGroup?.weapon?.units || 0) > 0) weapons[s.src === 'turret' ? 'turret' : 'pilot'].push(c);
     }
-    const pilot = f.pilotDps || 0, tur = f.turretDps || 0;
-    let dpsEff = (pilot + tur) > 0 ? pilot + 0.5 * tur : f.dps;
-    // 교전 거리 취향: 사거리가 목표보다 짧은 무기는 DPS 를 깎아서 본다 (스캐터건 편중 방지)
-    const tgt = RANGE_T[opt.range || 'mid'];
-    if (tgt && f.guns && f.guns.length) {
-      let a = 0, b = 0;
-      for (const g of f.guns) { const w = g.dps || 0; b += w; a += w * Math.min(1, Math.pow((g.range || tgt) / tgt, 1.5)); }
-      if (b > 0) dpsEff *= a / b;
-    }
-    const qd = f.qd || null;
-    const t10 = qd ? (qd.t10gm != null ? qd.t10gm : (qd.driveSpeed || qd.speed ? 1e10 / (qd.driveSpeed || qd.speed) : null)) : null;
+    const combat = combatMetrics(weapons, pilot, turret, RANGE_T[opt.range] ?? RANGE_T.mid);
+    const hp = f.hp || 0, regen = f.regen || 0;
+    const absorb = f.shieldAbs?.Physical;
+    const absorption = absorb?.n && hp > 0 ? absorb.sum / absorb.n : null;
+    const damagedDelay = hp > 0 ? f.damagedDelay || 0 : null;
+    const downedDelay = hp > 0 ? f.downedDelay || 0 : null;
+    const t10 = qd?.t10gm ?? null;
+    const spool = qd?.spool ?? null, cooldown = qd?.cooldown ?? null;
+    const hop = Number.isFinite(t10) && Number.isFinite(spool) ? spool + t10 : null;
     return {
-      dps: f.dps || 0, dpsEff, alpha: f.alpha || 0, hp: f.hp || 0, regen: f.regen || 0,
-      D: (f.hp || 0) + 10 * (f.regen || 0), em, ir, short: f.short || 0,
-      qdspeed: f.qdspeed || 0, t10, spool: qd && qd.spool != null ? qd.spool : null,
-      fuel: qd && qd.fuelReq != null ? qd.fuelReq : null, power: f.power || 0, avail: f.avail || 0
+      dps: f.dps || 0, pilot, turret, combat, dpsEff: combat.dogfight, alpha: f.alpha || 0,
+      hp, regen, damagedDelay, downedDelay, absorption, recovery: Math.min(hp, regen * Math.max(0, 8 - (damagedDelay || 0))),
+      em, ir, cs: ship.cs || null, qdspeed: f.qdspeed || 0, t10, spool, cooldown, hop,
+      twoHops: hop != null && Number.isFinite(cooldown) ? 2 * hop + cooldown : null,
+      fuel: qd?.fuelReq ?? null, power: f.power || 0, avail: f.avail || 0,
+      powerMissing: !!f.pwrMissing, essential, demandGap: Math.max(0, (f.maxDemand || 0) - (f.avail || 0))
     };
   }
-  function costOf(slots, asg) {
+  function costOf(slots, asg, baseAsg) {
     let sum = 0, unknown = 0;
     for (const s of slots) {
       const cur = curOf(s, asg);
-      if (!cur || cur === s.stock) continue;
+      if (!cur || cur === s.stock || (baseAsg && cur === curOf(s, baseAsg))) continue;
       const p = minPrice(cur);
       if (p == null) unknown++; else sum += p;
     }
@@ -114,17 +148,52 @@
   }
 
   // ---------- 프리셋 ----------
-  const R = (a, b) => Math.log(Math.max(a, 1e-9) / Math.max(b, 1e-9));
+  function combatMetrics(weapons, pilot, turret, distance) {
+    const group = list => {
+      let mass = 0, range = 0, track = 0, renewable = 0, finite = 0;
+      const speeds = [];
+      for (const c of list) {
+        const w = Math.max(0, c.sustain ?? c.dps ?? 0);
+        const knownRange = Number.isFinite(c.range) && c.range > 0;
+        // Out-of-range damage is not credited like in-range damage. Data
+        // missing is not the same as within range or a confirmed ammo supply.
+        const reach = !distance ? 1 : knownRange ? (c.range >= distance ? 1 : .2 * c.range / distance) : .35;
+        const speed = Number.isFinite(c.speed) && c.speed > 0 ? c.speed : null;
+        const use = c.dmgtype?.includes('Physical') ? .32 : (c.capAmmo > 0 && c.capRegen > 0 ? 1 : .65);
+        mass += w; range += w * reach;
+        track += w * reach * (speed ? Math.min(1, speed / 1480) : .65);
+        renewable += w * reach * use;
+        if (c.dmgtype?.includes('Physical')) finite++;
+        if (speed) speeds.push(speed);
+      }
+      const span = speeds.length >= 2 ? Math.max(...speeds) - Math.min(...speeds) : 0;
+      return { span: speeds.length ? span : null, range: mass ? range / mass : 0,
+        track: mass ? track / mass / (1 + span / 320) : 0, renewable: mass ? renewable / mass : 0, finite };
+    };
+    const p = group(weapons.pilot), t = group(weapons.turret);
+    return { dogfight: pilot * p.track, endurance: pilot * p.renewable, crew: pilot * p.range + turret * t.range,
+      span: p.span, finite: p.finite, turretFinite: t.finite };
+  }
+  const gain = (x, y, scale = 1) => Math.log((Math.max(0, x || 0) + scale) / (Math.max(0, y || 0) + scale));
+  const lower = (x, y, floor) => x == null ? (y == null ? 0 : -2) : (y == null ? .25 : -gain(x, y, floor));
   const PRESETS = {
-    combat: { ico: '⚔️', t: '전투', d: '최상위 탐지 레이더 우선, 지속 DPS·실드', f: (m, b) => 1.0 * R(m.dpsEff, b.dpsEff) + 0.5 * R(m.D, b.D) - 0.15 * m.short },
-    stealth: { ico: '🥷', t: '스텔스', d: 'EM·IR 신호 최소, 전투력은 유지', f: (m, b) => -1.2 * R(m.em, b.em) - 0.6 * R(m.ir, b.ir) + 0.25 * R(m.dpsEff, b.dpsEff) + 0.1 * R(m.D, b.D) - 0.15 * m.short },
-    travel: { ico: '🚀', t: '이동', d: '퀀텀 속도·스풀 우선, 방어는 보통', f: (m, b) => 1.5 * R(m.qdspeed, b.qdspeed) - 0.4 * R(m.spool == null ? 1 : m.spool, b.spool == null ? 1 : b.spool) - 0.3 * R(m.fuel == null ? 1 : m.fuel, b.fuel == null ? 1 : b.fuel) + 0.2 * R(m.D, b.D) + 0.15 * R(m.dpsEff, b.dpsEff) - 0.1 * R(m.em, b.em) - 0.15 * m.short },
-    tank: { ico: '🛡️', t: '방어', d: '실드 HP·재생 최대', f: (m, b) => 1.2 * R(m.D, b.D) + 0.3 * R(m.dpsEff, b.dpsEff) - 0.05 * R(m.em, b.em) - 0.15 * m.short },
-    balanced: { ico: '⚖️', t: '균형', d: 'DPS·방어·이동·신호 고루', f: (m, b) => 0.5 * R(m.dpsEff, b.dpsEff) + 0.5 * R(m.D, b.D) + 0.25 * R(m.qdspeed, b.qdspeed) - 0.25 * R(m.em, b.em) - 0.15 * m.short }
+    combat: { ico: '⚔️', t: '전투', d: '거리·탄속·탄약', f: (m, b, profile) => 1.45 * gain(m.combat[profile], b.combat[profile], 200) + .21 * gain(m.hp, b.hp, 2000) },
+    stealth: { ico: '🥷', t: '스텔스', d: '접근·교전 신호', f: (m, b, profile) => lower(m.em, b.em, 1000) + .78 * lower(m.ir, b.ir, 1000)
+      + (profile === 'fight' ? .63 * gain(m.pilot, b.pilot, 200) + .38 * gain(m.hp, b.hp, 2000) : .12 * gain(m.hp, b.hp, 2000)) },
+    travel: { ico: '🚀', t: '이동', d: '단거리·연속·연료', f: (m, b, profile) => profile === 'fuel'
+      ? 3 * lower(m.fuel, b.fuel, .000002) + .12 * lower(m.hop, b.hop, 5)
+      : 4 * lower(m[profile === 'hops' ? 'twoHops' : 'hop'], b[profile === 'hops' ? 'twoHops' : 'hop'], 5)
+        + .08 * lower(m.fuel, b.fuel, .000002) },
+    tank: { ico: '🛡️', t: '방어', d: '순간 버퍼·회복 지연', f: (m, b, profile) => profile === 'buffer'
+      ? 1.45 * gain(m.hp, b.hp, 1000) + .25 * gain(m.absorption, b.absorption, .1)
+      : 1.05 * gain(m.recovery, b.recovery, 500) + .23 * gain(m.hp, b.hp, 1000) + .1 * lower(m.downedDelay, b.downedDelay, 2) },
+    balanced: { ico: '⚖️', t: '균형', d: '최소 교체·필수 계통', f: (m, b, profile) => (profile === 'core' ? .3 : .62)
+      * (gain(m.pilot, b.pilot, 200) + .7 * gain(m.hp, b.hp, 2000) + .34 * gain(m.recovery, b.recovery, 1000)
+        + .26 * lower(m.hop, b.hop, 5) + .38 * lower(m.em, b.em, 1000)) }
   };
-
-  // 동률 처리: 성능이 사실상 같으면 EM 이 낮은 쪽 (모든 프리셋 공통). 남는 전력은 점수에 없으므로 전력이 충분할 땐 낮은 EM 이 이김.
-  const TIE_EM = 0.004;
+  // Near-equivalent fits prefer lower EM. Excess generation earns no score.
+  const TIE_EM = .004;
+  const swapPenalty = { combat: .005, stealth: .013, travel: .003, tank: .012, balanced: .063 };
   // ---------- 최적화 ----------
   function groupsOf(slots) {
     const g = {};
@@ -134,7 +203,10 @@
   const locked = k => (opt.lock || []).includes(k);
   const pinsOf = () => ((opt.pins = opt.pins || {})[curShip] = (opt.pins[curShip] || []));
   const pinned = s => pinsOf().includes(s.id);
-  const allowed = (s, cls) => cls === s.stock || !opt.onlyBuy || minPrice(cls) != null;
+  const allowed = (s, cls, baseAsg) => cls === curOf(s, baseAsg) ||
+    (eligibleComponent(s, s.opts.find(c => c.class === cls)) && (cls === s.stock || !opt.onlyBuy || minPrice(cls) != null));
+  const fixed = (s, preset) => locked(s.kind) || pinned(s) || nonWeapons[preset]?.has(s.kind)
+    || (preset === 'stealth' && profileOf(preset) === 'approach' && ['weapon', 'qd'].includes(s.kind));
 
   // Combat radar is a hard detection-tier constraint, not a weighted score.
   // Pareto dominance avoids inventing exchange rates between signature types.
@@ -169,7 +241,7 @@
     return slots.filter(s => s.kind === 'radar').map(s => {
       const rank = topRadars(s, baseAsg);
       const fixed = locked('radar') || pinned(s);
-      return { s, ...rank, fixed, candidates: fixed ? [] : rank.top.filter(c => allowed(s, c.class)) };
+      return { s, ...rank, fixed, candidates: fixed ? [] : rank.top.filter(c => allowed(s, c.class, baseAsg)) };
     });
   }
   function radarNoteHTML(slots, asg, baseAsg) {
@@ -187,40 +259,61 @@
     }).join('');
   }
 
-  function optimize(slots, preset, baseBuild, base0, baseAsg, extra) {
+  function optimize(slots, preset, baseBuild, base0, baseAsg, extra, support = false) {
     const radarRules = preset === 'combat' ? combatRadarRules(slots, baseAsg) : [];
     const ruleFor = s => radarRules.find(r => r.s.id === s.id);
+    const searchFixed = s => fixed(s, preset) || (preset === 'travel' && !support && travelSupport(s));
     const eligible = (s, cls) => {
       const r = ruleFor(s);
-      if (!r) return allowed(s, cls);
+      if (searchFixed(s)) return cls === curOf(s, baseAsg);
+      if (!r) return allowed(s, cls, baseAsg);
       if (r.fixed || !r.candidates.length) return cls === curOf(s, baseAsg);
       return r.candidates.some(c => c.class === cls);
     };
     const normalize = asg => {
       const n = Object.assign({}, asg);
+      for (const s of slots) if (!ruleFor(s) && !eligible(s, curOf(s, n))) n[s.id] = curOf(s, baseAsg);
       for (const r of radarRules) {
         if (r.fixed || !r.candidates.length) n[r.s.id] = curOf(r.s, baseAsg);
         else if (!eligible(r.s, curOf(r.s, n))) {
-          const best = r.candidates.slice().sort((a, b) => (a.em ?? Infinity) - (b.em ?? Infinity) || (minPrice(a.class) ?? 0) - (minPrice(b.class) ?? 0))[0];
+          const price = c => c.class === r.s.stock || c.class === curOf(r.s, baseAsg) ? 0 : (minPrice(c.class) ?? Infinity);
+          const best = r.candidates.slice().sort((a, b) => (opt.budget ? price(a) - price(b) : 0) || (a.em ?? Infinity) - (b.em ?? Infinity) || price(a) - price(b))[0];
           n[r.s.id] = best.class;
         }
       }
       return n;
     };
     const seed = normalize(baseAsg);
-    const free = slots.filter(s => !pinned(s));
+    const profile = profileOf(preset);
+    const free = slots.filter(s => !searchFixed(s));
     const groups = preset === 'combat' ? groupsOf(free.filter(s => s.kind !== 'radar')).concat(free.filter(s => s.kind === 'radar').map(s => [s])) : groupsOf(free);
-    const feasible = asg => { if (!opt.budget) return true; return costOf(slots, asg).sum <= opt.budget; };
+    const feasible = asg => {
+      if (!opt.budget) return true;
+      const c = costOf(slots, asg, baseAsg);
+      return !c.unknown && c.sum <= opt.budget;
+    };
     const memo = new Map();
     const score = asg => {
       const k = slots.map(s => curOf(s, asg)).join('|');
       let v = memo.get(k);
-      if (v === undefined) { const mm = evalAsg(slots, asg, baseBuild); v = PRESETS[preset].f(mm, base0) - TIE_EM * R(mm.em, base0.em); memo.set(k, v); }
+      if (v === undefined) {
+        const mm = evalAsg(slots, asg, baseBuild);
+        // Explore incomplete seeds, but a valid operating fit always outranks them.
+        // Use essential shortfalls only until all essential systems start.
+        const count = slots.filter(s => curOf(s, asg) !== curOf(s, baseAsg)).length;
+        const c = (preset === 'balanced' || preset === 'travel') ? costOf(slots, asg, baseAsg) : null;
+        const cost = c ? (preset === 'balanced' ? .055 : .003) * Math.log1p((c.sum + 180000 * c.unknown) / 50000) : 0;
+        const penalty = preset === 'balanced' && profile === 'core' ? .092 : swapPenalty[preset];
+        const repairs = support ? slots.filter(s => travelSupport(s) && curOf(s, asg) !== curOf(s, baseAsg)).length : 0;
+        v = PRESETS[preset].f(mm, base0, profile) - TIE_EM * gain(mm.em, base0.em, 1000) - penalty * count - cost - .13 * repairs
+          - (mm.powerMissing ? 10000 + mm.essential.length * 20 + mm.demandGap : 0);
+        memo.set(k, v);
+      }
       return v;
     };
     const withGroup = (asg, g, cls) => { const n = Object.assign({}, asg); for (const s of g) n[s.id] = (cls === '__stock' ? s.stock : cls); return n; };
     const candsOf = g => {
-      if (locked(g[0].kind)) return [];
+      if (searchFixed(g[0])) return [];
       const set = new Set();
       if (g.every(s => eligible(s, s.stock))) set.add('__stock');
       for (const c of g[0].opts) if (g.every(s => eligible(s, c.class))) set.add(c.class);
@@ -240,7 +333,7 @@
         }
         // 슬롯 단위 정제 (같은 그룹 안에서 개별 선택)
         if (!improved) for (const s of slots) {
-          if (locked(s.kind) || pinned(s)) continue;
+          if (searchFixed(s)) continue;
           let bestA = null, bestS = curS;
           for (const c of s.opts) {
             if (!eligible(s, c.class)) continue;
@@ -274,13 +367,14 @@
       let a = Object.assign({}, seed);
       for (const g of groups) {
         const ok = g[0].opts.filter(c => g.every(s => eligible(s, c.class)));
-        if (!ok.length || locked(g[0].kind)) continue;
+        if (!ok.length || searchFixed(g[0])) continue;
         const best = ok.reduce((x, y) => fn(g[0].kind, y) > fn(g[0].kind, x) ? y : x);
         a = withGroup(a, g, best.class);
       }
       return a;
     };
     const starts = [seed, startBy((k, c) => key[k](c))];
+    if (support) starts.push(startBy((k, c) => k === 'power' ? 10 * key[k](c) : ['shield', 'cooler', 'radar'].includes(k) ? -(c.pw ?? 1000) : 0));
     if (preset === 'stealth' || preset === 'balanced') starts.push(startBy((k, c) => -(c.em == null ? 1e9 : c.em)));
     for (const e of (extra || [])) starts.push(normalize(e));
     let best = null;
@@ -288,11 +382,14 @@
       const r = descend(feasible(st) ? st : seed);
       if (!best || r.score > best.score) best = r;
     }
+    if (preset === 'travel' && !support && evalAsg(slots, best.asg, baseBuild).powerMissing) {
+      return optimize(slots, preset, baseBuild, base0, baseAsg, [...(extra || []), best.asg], true);
+    }
     return best.asg;
   }
 
   // ---------- 구매 계획 (스테이션별 묶음) ----------
-  function buildPlan(items) {
+  function buildPlan(items, budget = 0) {
     // items: [{cls,name,qty,kind}] -> stops 그리디 커버
     const left = items.filter(i => offers(i.cls).length);
     const missing = items.filter(i => !offers(i.cls).length);
@@ -315,13 +412,24 @@
     }
     const total = stops.reduce((a, s) => a + s.sub, 0);
     const minTotal = left.reduce((a, it) => a + offers(it.cls)[0][1] * it.qty, 0);
+    if (budget > 0 && !missing.length && total > budget && minTotal <= budget) {
+      const cheapest = new Map();
+      for (const it of left) {
+        const [t, price] = offers(it.cls)[0];
+        if (!cheapest.has(t)) cheapest.set(t, { t, lines: [], sub: 0 });
+        const stop = cheapest.get(t);
+        stop.lines.push({ ...it, price, min: price });
+        stop.sub += price * it.qty;
+      }
+      return { stops: [...cheapest.values()], missing, total: minTotal, minTotal, budgetRoute: true };
+    }
     return { stops, missing, total, minTotal };
   }
-  function itemsFromAsg(slots, asg) {
+  function itemsFromAsg(slots, asg, baseAsg) {
     const by = {};
     for (const s of slots) {
       const cur = curOf(s, asg);
-      if (!cur || cur === s.stock) continue;
+      if (!cur || cur === s.stock || (baseAsg && cur === curOf(s, baseAsg))) continue;
       const c = findComp(s.kind, cur);
       if (!c) continue;
       const e = by[cur] = by[cur] || { cls: cur, name: c.name, qty: 0, kind: s.kind, size: c.size };
@@ -332,7 +440,7 @@
   const lineSort = (a, b) => (((a.size || 0) - (b.size || 0)) || String(a.name || '').localeCompare(b.name || '', 'ko'));
   function planHTML(plan, opts) {
     opts = opts || {};
-    const stopName = t => { const T = SHOPS.terms[t]; const src = T.src === 'C' ? 'UIF' : T.src === 'U' ? 'UEX' : ''; return `<b>${esc(T.n)}</b><span class="fit-dim"> · ${esc(SYS_KO[T.sys] || T.sys)} · ${esc(T.loc)}${src ? ` · ${src} 제보` : ''}</span>`; };
+    const stopName = t => { const T = SHOPS.terms[t]; const src = T.src === 'C' ? 'UIF' : T.src === 'U' ? 'UEX' : ''; return `<div class="fit-stop-place"><b>${esc(T.n)}</b><span class="fit-dim">${esc(SYS_KO[T.sys] || T.sys)} · ${esc(T.loc)}${src ? ` · ${src} 제보` : ''}</span></div>`; };
     let h = '';
     plan.stops.forEach((st, i) => {
       h += `<div class="fit-stop"><div class="fit-stop-h">${i + 1}. ${stopName(st.t)}<span class="fit-sub">${nf(st.sub)} aUEC</span></div>`
@@ -343,6 +451,7 @@
       h += `<div class="fit-stop fit-miss"><div class="fit-stop-h">⚠️ 구매처 미확인 (선택 지역 ${opt.sys.map(sysLabel).join('/')} 기준)</div>`
         + plan.missing.slice().sort(lineSort).map(m => { const p = anyPrice(m.cls); const ns = SHOPS.notSold && SHOPS.notSold.includes(m.cls); return `<div class="fit-line"><span>${esc(m.name)}${m.qty > 1 ? ' ×' + m.qty : ''}</span><span class="fit-dim">${p != null ? '다른 지역에는 있음 (지역 칩 확인)' : (ns ? 'UEX·UIF 모두 등록된 판매처 없음 · 판매 여부 미확인' : '데이터 없음 · 인게임 확인 필요')}</span></div>`; }).join('') + '</div>';
     }
+    if (plan.budgetRoute) h += '<div class="fit-note">예산 안에 맞추기 위해 같은 정거장보다 품목별 최저가를 우선했어요.</div>';
     if (plan.stops.length) h += `<div class="fit-total">합계 ${nf(plan.total)} aUEC <span class="fit-dim">(스테이션 묶음 기준${plan.minTotal < plan.total ? ' · 품목별 최저가 합 ' + nf(plan.minTotal) : ''})</span></div>`;
     return h;
   }
@@ -403,8 +512,28 @@
 
   // ---------- 추천 모달 ----------
   let RES = null; // {slots, baseAsg, baseBuild, base0, results:{preset:{asg,m,cost,plan,changes}}, sel}
-  const fitContextKey = () => JSON.stringify({ ship: curShip, build, sys: opt.sys, budget: opt.budget, range: opt.range, onlyBuy: opt.onlyBuy, lock: opt.lock, pins: pinsOf() });
-  const combatResultStale = () => !!RES && RES.contextKey !== fitContextKey();
+  const fitContextKey = () => JSON.stringify({ ship: curShip, build, sys: opt.sys, budget: opt.budget, range: opt.range, onlyBuy: opt.onlyBuy, lock: opt.lock, pins: pinsOf(), profiles: Object.keys(PROFILES).map(profileOf) });
+  const resultStale = () => !RES || RES.contextKey !== fitContextKey();
+  function auditFit(slots, asg, baseAsg, m, plan, preset) {
+    const issues = [];
+    if (slots.some(s => curOf(s, asg) !== curOf(s, baseAsg)
+      && (fixed(s, preset) || !allowed(s, curOf(s, asg), baseAsg)))) issues.push('장착·잠금·구매 조건과 충돌합니다.');
+    if (slots.some(s => {
+      const cls = curOf(s, asg);
+      return cls && cls !== s.stock && (s.kind === 'weapon' && weaponStockOnly(cls)
+        || s.kind === 'radar' && findComp('radar', cls)?.radarStockOnly);
+    })) issues.push('전용 부품의 이 슬롯 장착을 확인할 수 없습니다.');
+    if (m.powerMissing) {
+      const labels = { engine: '엔진', lifeSupport: '생명유지장치' };
+      const names = m.essential.map(k => labels[k] || '쿨러 ' + k.split(':')[1]);
+      issues.push('적용 후 필수 계통 전력 부족' + (names.length ? ': ' + names.join(', ') : '') + '.');
+    }
+    if (preset === 'combat' && combatRadarRules(slots, baseAsg).some(r =>
+      r.unknown || !r.top.some(c => c.class === curOf(r.s, asg)))) issues.push('최상위 탐지 레이더 조건을 확인하거나 충족할 수 없습니다.');
+    if ((opt.onlyBuy || opt.budget > 0) && plan.missing.length) issues.push('신규 부품의 구매처 또는 가격을 확인할 수 없습니다.');
+    if (opt.budget > 0 && plan.total > opt.budget) issues.push('구매 경로 합계가 예산을 초과합니다.');
+    return issues;
+  }
   function updateFitBtn() {
     const b = $q('fitBtn'); if (!b) return;
     b.disabled = !curShip;
@@ -431,27 +560,38 @@
   }
   function drawFitForm() {
     const body = $q('fitBody');
-    const cards = Object.entries(PRESETS).map(([k, p]) => `<button class="fit-card${opt.preset === k ? ' on' : ''}" data-p="${k}"><span class="ic">${p.ico}</span><b>${p.t}</b><span class="fit-dim">${p.d}</span></button>`).join('');
+    const selected = selectedPreset();
+    const profile = profileOf(selected);
+    const modes = Object.entries(PROFILES[selected]).map(([k, p]) => `<button type="button" aria-pressed="${profile === k}" class="chip${profile === k ? ' on' : ''}" data-profile="${k}">${p[0]}</button>`).join('');
+    const cards = Object.entries(PRESETS).map(([k, p]) => `<button class="fit-card${selected === k ? ' on' : ''}" data-p="${k}"><span class="ic">${p.ico}</span><b>${p.t}</b><span class="fit-dim">${p.d}</span></button>`).join('');
     const bud = [0, 50000, 200000, 500000, 1000000].map(v => `<button class="chip${opt.budget === v ? ' on' : ''}" data-b="${v}">${v ? nf(v / 1000) + 'k' : '무제한'}</button>`).join('');
     body.innerHTML = `
       <div class="sec-h">1. 어떤 취향으로 맞출까요?</div>
       <div class="fit-cards">${cards}</div>
+      <div class="chips" style="padding:8px 0 0" aria-label="취향 세부 기준">${modes}</div>
+      <div class="fit-dim">${PROFILES[selected][profile][1]}</div>
+      ${selected === 'combat' ? `<div class="chips" style="padding:8px 0 0"><span class="grp-lbl">교전 거리</span>${Object.keys(RANGE_KO).map(k => `<button type="button" aria-pressed="${opt.range === k}" class="chip${opt.range === k ? ' on' : ''}" data-r="${k}">${RANGE_KO[k]}</button>`).join('')}</div>` : ''}
       <div class="sec-h">2. 구매 조건</div>
       <div class="chips" style="padding:0">${sysChipsHTML('data-fitsys')}</div>
       <div class="chips" style="padding:8px 0 0"><span class="grp-lbl">예산</span>${bud}<input id="fitBud" type="number" min="0" step="10000" placeholder="직접 입력 (aUEC)" value="${opt.budget && ![50000, 200000, 500000, 1000000].includes(opt.budget) ? opt.budget : ''}" style="width:160px"></div>
-      <div class="chips" style="padding:8px 0 0"><span class="grp-lbl">교전 거리</span>${Object.keys(RANGE_KO).map(k => `<button class="chip${opt.range === k ? ' on' : ''}" data-r="${k}">${RANGE_KO[k]}</button>`).join('')}</div>
       <div class="fit-lock"><div class="fit-lock-h">🔒 이 부품은 그대로 두기</div><div class="fit-dim">누른 종류는 지금 장착한 부품을 바꾸지 않고, 나머지만 추천해요. (켜짐 = 🔒)</div><div class="chips" style="padding:6px 0 0">${['weapon', 'shield', 'power', 'cooler', 'qd', 'radar'].map(k => { const on = (opt.lock || []).includes(k); return `<button class="chip lk${on ? ' on' : ''}" data-lk="${k}">${on ? '🔒 ' : ''}${KIND_KO[k]}</button>`; }).join('')}</div>${pinListHTML()}</div>
       <label class="fit-chk"><input type="checkbox" id="fitBuy" ${opt.onlyBuy ? 'checked' : ''}> 선택한 지역에서 살 수 있는 부품만 (끄면 구매처 없는 부품도 후보)</label>
-      <div class="fit-dim" style="margin-top:4px">예산 = 현재 장착을 스톡으로 보고 새로 사야 하는 부품의 합계(품목별 최저가). 스톡 부품은 이미 보유한 걸로 계산.</div>
+      <div class="fit-dim" style="margin-top:4px">예산은 지금 장착한 부품과 스톡 복귀를 제외한 구매 경로 합계예요. 예산을 정하면 가격을 모르는 신규 부품은 제외해요.</div>
       <div style="margin-top:12px"><button id="fitGo" class="fit-go">🎯 추천 만들기</button></div>
       <div id="fitRes"></div>`;
-    body.querySelectorAll('.fit-card').forEach(b => b.onclick = () => { opt.preset = b.dataset.p; saveOpt(); body.querySelectorAll('.fit-card').forEach(x => x.classList.toggle('on', x === b)); if (RES) { RES.sel = opt.preset; drawResult(); } });
+    body.querySelectorAll('.fit-card').forEach(b => b.onclick = () => { opt.preset = b.dataset.p; saveOpt(); if (RES) RES.sel = opt.preset; drawFitForm(); });
+    body.querySelectorAll('[data-profile]').forEach(b => b.onclick = () => { (opt.profiles ||= {})[selected] = b.dataset.profile; saveOpt(); drawFitForm(); });
     bindSysChips('#fitBody [data-fitsys]', drawFitForm);
     body.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { opt.budget = +b.dataset.b; saveOpt(); drawFitForm(); });
     body.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => { const a = pinsOf(); const i = a.indexOf(b.dataset.pin); if (i >= 0) a.splice(i, 1); else a.push(b.dataset.pin); saveOpt(); drawFitForm(); const d = body.querySelector('.pin-box'); if (d) d.open = true; });
     body.querySelectorAll('[data-lk]').forEach(b => b.onclick = () => { const a = opt.lock = opt.lock || []; const i = a.indexOf(b.dataset.lk); if (i >= 0) a.splice(i, 1); else a.push(b.dataset.lk); saveOpt(); drawFitForm(); });
     body.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { opt.range = b.dataset.r; saveOpt(); drawFitForm(); });
-    $q('fitBud').onchange = e => { opt.budget = Math.max(0, +e.target.value || 0); saveOpt(); drawFitForm(); };
+    $q('fitBud').oninput = e => {
+      opt.budget = Math.max(0, Number.isFinite(e.target.valueAsNumber) ? e.target.valueAsNumber : 0);
+      saveOpt();
+      body.querySelectorAll('[data-b]').forEach(b => b.classList.toggle('on', +b.dataset.b === opt.budget));
+      if (RES?.ship === curShip) drawResult();
+    };
     $q('fitBuy').onchange = e => { opt.onlyBuy = e.target.checked; saveOpt(); if (RES) drawResult(); };
     $q('fitGo').onclick = runFit;
     if (RES && RES.ship === curShip) drawResult();
@@ -460,7 +600,13 @@
     const go = $q('fitGo'); go.disabled = true; go.textContent = '계산 중…';
     await loadShops();
     await new Promise(r => setTimeout(r, 30));
-    if (!SHOPS) { $q('fitRes').innerHTML = '<div class="fit-dim">구매처 데이터를 불러오지 못해 구매 조건 없이 계산합니다.</div>'; opt.onlyBuy = false; }
+    if (go !== $q('fitGo')) return;
+    if (!SHOPS && (opt.onlyBuy || opt.budget > 0)) {
+      const msg = $q('fitRes');
+      if (msg) msg.textContent = '구매처 데이터를 불러오지 못해 예산·구매 조건을 확인할 수 없습니다.';
+      go.disabled = false; go.textContent = '🎯 다시 만들기';
+      return;
+    }
     const contextKey = fitContextKey();
     const slots = enumSlots();
     const baseBuild = Object.assign({}, build);
@@ -474,25 +620,30 @@
     for (const k of keys) {
       go.textContent = `계산 중… (${++done}/${keys.length * 2})`;
       await new Promise(r => setTimeout(r, 0));
+      if (go !== $q('fitGo') || contextKey !== fitContextKey()) { go.disabled = false; go.textContent = '🎯 다시 만들기'; return; }
       first[k] = optimize(slots, k, baseBuild, base0, baseAsg);
     }
     for (const k of keys) {
       go.textContent = `다듬는 중… (${++done}/${keys.length * 2})`;
       await new Promise(r => setTimeout(r, 0));
+      if (go !== $q('fitGo') || contextKey !== fitContextKey()) { go.disabled = false; go.textContent = '🎯 다시 만들기'; return; }
       // 다른 취향의 결과도 시작점으로 써서 지역 최적에서 벗어난다
       const asg = optimize(slots, k, baseBuild, base0, baseAsg, keys.filter(x => x !== k).map(x => first[x]));
       const m = evalAsg(slots, asg, baseBuild);
-      const items = itemsFromAsg(slots, asg);
-      const plan = SHOPS ? buildPlan(items) : { stops: [], missing: items, total: 0, minTotal: 0 };
+      const items = itemsFromAsg(slots, asg, baseAsg);
+      const plan = SHOPS ? buildPlan(items, opt.budget) : { stops: [], missing: items, total: 0, minTotal: 0 };
       const changes = slots.filter(s => curOf(s, asg) !== curOf(s, baseAsg)).map(s => ({ s, from: curOf(s, baseAsg), to: curOf(s, asg) }));
-      results[k] = { asg, m, plan, changes, cost: costOf(slots, asg) };
+      results[k] = { asg, m, plan, changes, cost: costOf(slots, asg, baseAsg), issues: auditFit(slots, asg, baseAsg, m, plan, k) };
     }
-    RES = { ship: curShip, contextKey, slots, baseAsg, baseBuild, base0, results, sel: opt.preset, ms: performance.now() - t0 };
+    RES = { ship: curShip, contextKey, slots, baseAsg, baseBuild, base0, results, sel: selectedPreset(), ms: performance.now() - t0 };
     go.disabled = false; go.textContent = '🎯 다시 만들기';
     drawResult();
   }
   // Color tracks numeric direction only, not whether a metric's value is desirable.
-  const dir = { dps: 1, dpsEff: 1, hp: 1, regen: 1, em: 1, ir: 1, t10: 1, short: 1 };
+  const dir = Object.fromEntries(['dps', 'pilot', 'turret', 'combat', 'hp', 'regen', 'em', 'ir', 't10', 'spool', 'cooldown', 'hop', 'twoHops', 'fuel', 'recovery', 'damagedDelay', 'downedDelay', 'absorption', 'span', 'finite'].map(k => [k, 1]));
+  const seconds = v => v == null ? '—' : (Math.round(v * 10) / 10) + '초';
+  const fuelUnit = v => v == null ? '—' : (v * 1e6).toFixed(2);
+  const combatLabels = { dogfight: '거리·탄속 보정 화력', endurance: '보급 고려 화력 지표', crew: '거리 보정 팀 화력' };
   function deltaCell(k, a, b, fmtFn) {
     fmtFn = fmtFn || nf;
     if (a == null || b == null) return `<td>${b == null ? '—' : fmtFn(b)}</td>`;
@@ -505,12 +656,31 @@
     const el = $q('fitRes'); if (!el || !RES) return;
     const { slots, base0, results, sel } = RES;
     const r = results[sel];
-    const stale = sel === 'combat' && combatResultStale();
-    const rows = [
-      ['지속 DPS (시뮬 합계)', 'dps', m => m.dps, nf], ['거리 보정 DPS ★', 'dpsEff', m => m.dpsEff, nf], ['실드 HP', 'hp', m => m.hp, nf], ['실드 재생/s', 'regen', m => m.regen, nf],
-      ['EM 지표', 'em', m => m.em, nf], ['IR 지표', 'ir', m => m.ir, nf],
-      ['퀀텀 10Gm', 't10', m => m.t10, v => v == null ? '—' : Math.round(v) + 's'], ['전력 부족(핍)', 'short', m => m.short, v => (Math.round(v * 10) / 10).toString()]
-    ];
+    const stale = resultStale();
+    const blocked = stale || r.issues.length > 0;
+    const profile = profileOf(sel);
+    const rows = {
+      combat: [[combatLabels[profile], 'combat', m => m.combat[profile], nf], ['파일럿 지속 DPS', 'pilot', m => m.pilot, nf], ['터렛 지속 DPS', 'turret', m => m.turret, nf],
+        ['파일럿 탄속 차이 (m/s)', 'span', m => m.combat.span, nf], ['파일럿 실탄 무기 수', 'finite', m => m.combat.finite, nf], ['실드 HP', 'hp', m => m.hp, nf]],
+      stealth: [['비행 EM 추정', 'em', m => m.em, nf], ['비행 IR 추정', 'ir', m => m.ir, nf],
+        ['파일럿 지속 DPS', 'pilot', m => m.pilot, nf], ['실드 HP', 'hp', m => m.hp, nf]],
+      travel: [['10 Gm 항행', 't10', m => m.t10, seconds], ['스풀', 'spool', m => m.spool, seconds], ['쿨다운', 'cooldown', m => m.cooldown, seconds],
+        ['10 Gm 1회 + 스풀', 'hop', m => m.hop, seconds], ['10 Gm × 2 + 중간 쿨다운', 'twoHops', m => m.twoHops, seconds], ['연료 (µSCU/Gm)', 'fuel', m => m.fuel, fuelUnit], ['실드 HP', 'hp', m => m.hp, nf]],
+      tank: [['실드 HP', 'hp', m => m.hp, nf], ['평균 물리 피해 흡수', 'absorption', m => m.absorption, v => v == null ? '—' : nf(100 * v) + '%'],
+        ['실드 재생 HP/s', 'regen', m => m.regen, nf], ['피격 후 재생 지연', 'damagedDelay', m => m.damagedDelay, seconds],
+        ['완파 후 재생 지연', 'downedDelay', m => m.downedDelay, seconds], ['8초 휴식 회복량', 'recovery', m => m.recovery, nf]],
+      balanced: [['파일럿 지속 DPS', 'pilot', m => m.pilot, nf], ['실드 HP', 'hp', m => m.hp, nf],
+        ['8초 휴식 회복량', 'recovery', m => m.recovery, nf], ['10 Gm 1회 + 스풀', 'hop', m => m.hop, seconds], ['비행 EM 추정', 'em', m => m.em, nf]]
+    }[sel];
+    const cs = ['X', 'Y', 'Z'].filter(k => Number.isFinite(r.m.cs?.[k])).map(k => k + ' ' + nf(r.m.cs[k])).join(' · ');
+    const note = {
+      combat: '보정 화력은 선택 거리와 해당 세부 기준의 비교 점수로, 명중률이나 목표물 피해량 실측이 아니에요. 탄창 데이터가 없어 실탄 소진 시간은 계산하지 않아요.',
+      stealth: `자동 배분으로 가동하는 부품의 정격치 기반 추정이며 스풀을 제외해요. 실제 탐지 거리가 아니에요.${cs ? ' 순정 방향별 CS: ' + cs + ' (부품을 바꿔도 그대로).' : ' 순정 방향별 CS 데이터 없음.'}`,
+      travel: '10 Gm 항행값은 데이터 기준입니다. 실제 경로의 정렬·대기·급유 시간은 제외하고 함선별 최대 항속거리는 계산하지 않아요.'
+        + (r.changes.some(c => travelSupport(c.s)) ? ' 기존 실드·레이더를 유지하면 필수 계통이 켜지지 않아 지원 부품도 바꿨어요.' : ''),
+      tank: '8초 동안 피격이 멈추고 실드가 완파되지 않았다고 가정해요. 회복량은 최대 HP를 넘지 않으며, 선체 장갑이나 생존 시간은 계산하지 않아요.',
+      balanced: '부품 수와 구매비에 감점을 두고, 성능이 비슷하면 낮은 EM을 우선해요. 남는 발전 핍에 따로 점수를 주지 않아요.'
+    }[sel];
     const tabs = Object.entries(PRESETS).map(([k, p]) => `<button class="chip${sel === k ? ' on' : ''}" data-t="${k}">${p.ico} ${p.t}</button>`).join('');
     const cmp = rows.map(([lbl, k, g, f]) => `<tr><td>${lbl}</td><td>${f(g(base0))}</td>${deltaCell(k, g(base0), g(r.m), f)}</tr>`).join('');
     const chg = r.changes.length ? r.changes.slice().sort((a, b) => {
@@ -521,42 +691,42 @@
       const a = findComp(c.s.kind, c.from), b = findComp(c.s.kind, c.to);
       const p = minPrice(c.to);
       return `<div class="fit-line"><span><span class="fit-dim">${esc(c.s.label)}</span><br>${esc(a ? a.name : '— 없음')} → <b>${esc(b ? b.name : '— 없음')}</b></span><span>${c.to === c.s.stock ? '<span class="fit-dim">스톡 복귀</span>' : (p != null ? '💰 ' + nf(p) : '<span class="warn">구매처 미확인</span>')}</span></div>`;
-    }).join('') : '<div class="fit-dim">현재 장착이 이 취향에서 이미 최적입니다 (조건 안에서).</div>';
-    const pc = (a, b) => (a > 0 ? Math.round((b - a) / a * 100) : 0);
-    const sg = n => (n > 0 ? '+' : '') + n + '%';
-    const qdp = (base0.t10 && r.m.t10) ? Math.round((base0.t10 - r.m.t10) / base0.t10 * 100) : null;
-    let hl = [`DPS ${sg(pc(base0.dpsEff, r.m.dpsEff))}`, `실드 ${sg(pc(base0.D, r.m.D))}`, `EM ${sg(pc(base0.em, r.m.em))}`, `IR ${sg(pc(base0.ir, r.m.ir))}`];
-    if (qdp != null) hl = sel === 'travel' ? [`퀀텀 ${qdp >= 0 ? sg(qdp) + ' 빠름' : sg(-qdp) + ' 느림'}`].concat(hl) : hl.concat([`퀀텀 ${qdp >= 0 ? sg(qdp) + ' 빠름' : sg(-qdp) + ' 느림'}`]);
-    const headline = `<div class="fit-head">${PRESETS[sel].ico} <b>${PRESETS[sel].t}</b> 추천 — 현재 대비 ${hl.slice(0, 5).join(' · ')} · 💰 ${nf(r.cost.sum)} aUEC${r.cost.unknown ? ` (+구매처 미확인 ${r.cost.unknown}개)` : ''}</div>`;
+    }).join('') : '<div class="fit-dim">이 조건에서 추가 교체를 권하지 않아요.</div>';
+    const heading = stale ? '다시 계산 필요' : blocked ? '조건을 통과한 추천 없음' : (r.changes.length ? '추천' : '현재 장착 유지');
+    const headline = `<div class="fit-head${blocked ? ' is-blocked' : ''}" role="status">${PRESETS[sel].ico} <b>${PRESETS[sel].t} · ${PROFILES[sel][profile][0]}</b><br>${heading}${blocked ? '' : ` · ${r.changes.length}개 교체 · 💰 ${nf(r.plan.total)} aUEC${r.cost.unknown ? ` (+구매처 미확인 ${r.cost.unknown}개)` : ''}`}</div>`;
     el.innerHTML = `
       <div class="sec-h" style="margin-top:16px">3. 결과 <span class="fit-dim">(${Object.keys(PRESETS).length}개 취향 계산 ${Math.round(RES.ms)}ms)</span></div>
       <div class="chips" style="padding:0 0 8px">${tabs}</div>
       ${headline}
-      ${stale ? '<div class="fit-note warn">⚠️ 장착/잠금/구매 조건이 바뀌었습니다. 이전 전투 결과는 적용하거나 저장할 수 없습니다. 추천을 다시 만드세요.</div>' : ''}
-      ${sel === 'combat' ? radarNoteHTML(slots, r.asg, RES.baseAsg) : ''}
-      ${sel === 'combat' && opt.budget && r.cost.sum > opt.budget ? '<div class="fit-note warn">⚠️ 예산 조건 미충족. 최상위 레이더를 낮은 탐지군으로 바꾸지 않았습니다. 예산 또는 잠금 조건을 바꾼 뒤 다시 만드세요.</div>' : ''}
-      <table class="fit-cmp"><tr><th></th><th>현재</th><th>${PRESETS[sel].ico} ${PRESETS[sel].t} 추천</th></tr>${cmp}</table>
-      ${base0.short > 0.5 ? `<div class="fit-dim warn" style="margin:4px 0 0">현재 빌드는 전력이 ${(Math.round(base0.short * 10) / 10)}핍 부족해요(전 계통 100% 가동 기준). 그래서 DPS 증가율이 크게 나올 수 있어요.</div>` : ''}
-      <div class="fit-dim" style="margin:4px 0 0">EM·IR 지표는 장착 부품 정격값의 합(상대 비교용, 게임 내 실제 탐지 거리가 아님). ★ 최적화 기준 DPS: 파일럿 무기 + 터렛 절반 가중, 선택한 교전 거리보다 사거리가 짧은 무기는 깎아서 계산.</div>
-      <div class="sec-h">바뀌는 부품 ${r.changes.length}개</div>
+      ${stale ? '<div class="fit-note warn">장착·잠금·구매 조건이 바뀌었습니다. 추천을 다시 만드세요.</div>' : ''}
+      ${!stale && r.issues.length ? `<div class="fit-note warn">⚠️ ${r.issues.map(esc).join(' ')} 예산이나 잠금을 바꾸고 다시 시험해 볼 수 있어요.</div>` : ''}
+      ${!stale && sel === 'combat' ? radarNoteHTML(slots, r.asg, RES.baseAsg) : ''}
+      ${blocked ? '' : `<table class="fit-cmp"><tr><th></th><th>현재 부품</th><th>${PRESETS[sel].t} 결과</th></tr>${cmp}</table>`}
+      ${base0.powerMissing ? '<div class="fit-dim warn">현재 부품에도 자동 배분 기준 필수 계통 전력 부족이 있어요.</div>' : ''}
+      <div class="fit-dim">현재와 결과 모두 동일한 자동 전력 배분으로 비교해요. 적용하면 수동 핍 배분은 자동으로 초기화돼요.</div>
+      ${blocked ? '' : `<div class="fit-note">${PROFILES[sel][profile][1]} ${esc(note)}</div>`}
+      ${blocked ? '' : `<div class="sec-h">바뀌는 부품 ${r.changes.length}개</div>
       <div class="fit-list">${chg}</div>
       <div class="sec-h">🛒 어디서 살까</div>
-      <div class="fit-list">${r.plan.stops.length || r.plan.missing.length ? planHTML(r.plan) : '<div class="fit-dim">새로 살 부품 없음.</div>'}</div>
-      <div class="fit-note">${shopNote()}${opt.budget && r.plan.minTotal > opt.budget ? '<br><span class="warn">⚠️ 묶음 구매 합계가 예산을 넘을 수 있어요 (최적화는 품목별 최저가 기준).</span>' : ''}</div>
-      <div class="fit-foot"><button id="fitApply" class="fit-go">✅ 이 빌드 적용</button><button id="fitCopy">📋 쇼핑 리스트 복사</button><button id="fitTpl">💾 템플릿 저장</button></div>`;
-    el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { RES.sel = b.dataset.t; opt.preset = b.dataset.t; saveOpt(); drawResult(); document.querySelectorAll('.fit-card').forEach(x => x.classList.toggle('on', x.dataset.p === opt.preset)); });
-    $q('fitApply').disabled = stale || !!(sel === 'combat' && opt.budget && r.cost.sum > opt.budget);
-    $q('fitTpl').disabled = stale;
-    $q('fitCopy').disabled = stale;
+      <div class="fit-list">${SHOPS && (r.plan.stops.length || r.plan.missing.length) ? planHTML(r.plan) : (r.plan.missing.length ? '<div class="warn">구매처 데이터를 불러오지 못했습니다.</div>' : '<div class="fit-dim">새로 살 부품 없음.</div>')}</div>
+      <div class="fit-note">${shopNote()}</div>`}
+      <div class="fit-foot"><button id="fitApply" class="fit-go" title="이 빌드 적용">피팅 적용</button><button id="fitCopy" title="쇼핑 리스트 복사">목록 복사</button><button id="fitTpl">템플릿 저장</button></div>`;
+    el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { RES.sel = b.dataset.t; opt.preset = b.dataset.t; saveOpt(); drawFitForm(); });
+    $q('fitApply').disabled = blocked || !r.changes.length;
+    $q('fitTpl').disabled = blocked;
+    $q('fitCopy').disabled = blocked || !(r.plan.stops.length || r.plan.missing.length);
     $q('fitApply').onclick = () => applyFit(r);
     $q('fitCopy').onclick = () => copyList(r);
     $q('fitTpl').onclick = () => {
+      if (resultStale() || r.issues.length) return;
       const n = prompt('템플릿 이름', `${(DB.ships.find(x => x.slug === curShip) || {}).name || curShip} ${PRESETS[RES.sel].t}`);
       if (n !== null) { saveTpl(n, Object.assign({}, RES.baseBuild, r.asg)); $q('fitTpl').textContent = '✅ 저장됨'; }
     };
   }
   function applyFit(r) {
-    if (RES.sel === 'combat' && (combatResultStale() || (opt.budget && r.cost.sum > opt.budget))) return;
+    if (resultStale() || r.issues.length || !r.changes.length) return;
+    const m = evalAsg(RES.slots, r.asg, RES.baseBuild);
+    if (auditFit(RES.slots, r.asg, RES.baseAsg, m, r.plan, RES.sel).length) return;
     window._fitUndo = { ship: curShip, build: Object.assign({}, build), pwr: JSON.parse(JSON.stringify(pwr)) };
     build = Object.assign({}, RES.baseBuild, r.asg);
     pwr = freshPwr();
@@ -571,11 +741,12 @@
   }
   function copyList(r) {
     const ship = (DB.ships.find(s => s.slug === curShip) || {}).name || curShip;
+    if (resultStale() || r.issues.length) return;
     const L = [`[${ship}] ${PRESETS[RES.sel].t} 피팅 — 구매 목록`];
     const ls = (a, b) => (((a.size || 0) - (b.size || 0)) || String(a.name || '').localeCompare(b.name || '', 'ko'));
     r.plan.stops.forEach((st, i) => { const T = SHOPS.terms[st.t]; L.push(`${i + 1}) ${T.n} (${T.sys} · ${T.loc}) ${nf(st.sub)} aUEC`); st.lines.slice().sort(ls).forEach(l => L.push(`   - ${l.name}${l.qty > 1 ? ' x' + l.qty : ''} ${nf(l.price * l.qty)}`)); });
     r.plan.missing.slice().sort(ls).forEach(m => L.push(`? ${m.name} x${m.qty} (구매처 미확인)`));
-    L.push(`합계 ${nf(r.plan.total)} aUEC · 출처 UEX(${SHOPS.meta.newestReport})`);
+    L.push(`합계 ${nf(r.plan.total)} aUEC · ${SHOPS ? 'UEX·Cornerstone 제보 ' + SHOPS.meta.newestReport : '구매처 데이터 없음'}`);
     const txt = L.join('\n');
     const done = () => { $q('fitCopy').textContent = '✅ 복사됨'; };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => { prompt('복사하세요', txt); });
@@ -616,6 +787,6 @@
     loadShops().then(() => { renderShopPanel(); });
     updateFitBtn();
   }
-  window.SCFIT = { enumSlots, evalAsg, optimize, fitContextKey, radarVector, topRadars, combatRadarRules, radarNoteHTML, PRESETS, opt, loadShops, offers, buildPlan, openFitModal, get RES() { return RES; } };
+  window.SCFIT = { enumSlots, evalAsg, optimize, auditFit, eligibleComponent, itemsFromAsg, combatMetrics, PROFILES, fitContextKey, radarVector, topRadars, combatRadarRules, radarNoteHTML, PRESETS, opt, loadShops, offers, buildPlan, openFitModal, get RES() { return RES; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
