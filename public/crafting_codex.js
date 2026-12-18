@@ -23,6 +23,7 @@
 
   const statLabels = [
     ['damage', '발당 피해', ''], ['rpm', '연사', ' rpm'], ['capacity', '탄창', '발'],
+    ['powerPips', '소모 핍', ' 핍'],
     ['burst', '순간 DPS', ''], ['power', '출력', '핍'], ['cooling', '냉각량', ''],
     ['shield', '실드 HP', ''], ['regen', '재생', ' HP/s'], ['cooldown', '재사용', '초'],
     ['time10gm', '10 Gm 이동', '초'], ['optimal', '최적 거리', ' m'], ['slots', '모듈 슬롯', '개'],
@@ -35,8 +36,10 @@
     const { shipRoles, shipGrades, miningModes } = window.CraftingCategories;
     const grade = shipGrades.get(e.grade) || (e.grade ? `${e.grade}등급` : '');
     const description = [e.maker, shipRoles.get(e.role) || e.role, grade, miningModes.get(e.mode) || e.type].filter(Boolean);
-    const stats = statLabels.filter(([key]) => Number.isFinite(e[key])).map(([key, label, unit]) =>
-      `<span><span>${label}</span> <b>${statFmt.format(e[key])}${unit}</b></span>`).join('');
+    const stats = statLabels.filter(([key]) => Number.isFinite(e[key])).map(([key, label, unit]) => {
+      const value = key === 'powerPips' ? Math.ceil(e[key]) : e[key];
+      return `<span><span>${label}</span> <b>${statFmt.format(value)}${unit}</b></span>`;
+    }).join('');
     return `${description.length ? `<span class="cx-sub cr-equip-text">${description.map(esc).join(' · ')}</span>` : ''}
       ${stats ? `<span class="cx-sub cr-equip-stats">${stats}</span>` : ''}`;
   }
