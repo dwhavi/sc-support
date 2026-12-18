@@ -141,7 +141,7 @@ const active = (hull, state = null, equip = {}) => {
 };
 // Scramble the installed row order and vary the budget to prove the preset's
 // priority is explicit, including both coolers, and utilities come last.
-const expectedOrder = ['lifeSupport','cooler:a','cooler:b','radar','shield','engine','weapon','utility'];
+const expectedOrder = ['radar','shield','weapon','lifeSupport','cooler:a','cooler:b','engine','utility'];
 ctx.__priorityRows = ['utility','weapon','engine','shield','radar','cooler:a','cooler:b','lifeSupport'].map(key => ({key,target:1,steps:[1],cost:n=>n}));
 for (let budget = 0; budget <= expectedOrder.length; budget++) {
   ctx.__budget = budget;
@@ -149,6 +149,15 @@ for (let budget = 0; budget <= expectedOrder.length; budget++) {
   assert.equal(requested,expectedOrder.length);
   assert.deepEqual(expectedOrder.filter(key => units[key] === 1),expectedOrder.slice(0,budget));
 }
+// Coolers fill in displayed slot order, rather than sharing pips or sorting slot IDs.
+ctx.__priorityRows = ['cooler:z-first','cooler:a-second'].map(key => ({key,target:3,steps:[1,2,3],cost:n=>n}));
+const coolerPlan = (budget, manual = false) => {
+  ctx.__budget = budget; ctx.__manual = manual;
+  return Object.values(vm.runInContext('planPwr(__priorityRows, __budget, __manual).units',ctx));
+};
+assert.deepEqual(coolerPlan(2),[2,0]);
+assert.deepEqual(coolerPlan(4),[3,1]);
+assert.deepEqual(coolerPlan(2,true),[1,1]); // unchanged over-budget manual fallback
 // A remaining pip can go to the next group if the higher-priority group lacks
 // enough pips to reach its first selectable operating level.
 ctx.__priorityRows = [{key:'radar',target:2,steps:[2],cost:n=>n}, {key:'shield',target:2,steps:[1,2],cost:n=>n}];
@@ -171,23 +180,22 @@ const titan = ship('AEGS_Avenger_Titan');
 const automatic = active(titan);
 assert.equal(automatic.avail,15);
 near(automatic.maxDemand,25.1);
-assert.equal(automatic.power,15);
-const cols = (f) => ['coolers','lifeSupport','engine','shield','weapon','radar'].map(k => f.perGroup[k].units);
-assert.deepEqual(cols(automatic),[6,1,0,3,0,5]);
+near(automatic.power,14.1);
+const cols = (f) => ['radar','shield','weapon','lifeSupport','coolers','engine'].map(k => f.perGroup[k].units);
+assert.deepEqual(cols(automatic),[5,6,4,0,0,0]);
 assert.equal(automatic.perGroup.weapon.maxUnits,4);
-assert.equal(automatic.pwrMissing,true); // No engine reserve ahead of radar and shields.
-// Reject raises at the limit, then allow a deliberate rebalance without
-// wasting the released pips or changing untouched groups.
-assert.equal(vm.runInContext('editPwrColumn("weapon",false,{k:1,repeat:false})',ctx),false);
+assert.equal(automatic.pwrMissing,true); // No minimum is reserved for engines or life support.
+// Reject raises at the limit, then let the user move pips without altering other groups.
+assert.equal(vm.runInContext('editPwrColumn("engine",false,{k:1,repeat:false})',ctx),false);
 assert.deepEqual(cols(vm.runInContext('fitStats()',ctx)),cols(automatic));
-assert.equal(vm.runInContext('editPwrColumn("shield",false,{k:2,repeat:false})',ctx),true);
-assert.deepEqual(cols(vm.runInContext('fitStats()',ctx)),[6,1,0,2,0,5]);
-assert.equal(vm.runInContext('editPwrColumn("weapon",false,{k:1,repeat:false})',ctx),true);
+assert.equal(vm.runInContext('editPwrColumn("shield",false,{k:4,repeat:false})',ctx),true);
+assert.deepEqual(cols(vm.runInContext('fitStats()',ctx)),[5,4,4,0,0,0]);
+assert.equal(vm.runInContext('editPwrColumn("engine",false,{k:2,repeat:false})',ctx),true);
 const manual = vm.runInContext('fitStats()',ctx);
-assert.equal(manual.power,15);
+near(manual.power,automatic.power);
 assert.equal(manual.pwrManual,true);
-assert.deepEqual(cols(manual),[6,1,0,2,1,5]);
-assert.ok(manual.dps>automatic.dps);
+assert.deepEqual(cols(manual),[5,4,4,0,0,2]);
+near(manual.dps,automatic.dps);
 assert.ok(manual.regen<automatic.regen);
 // Server/local use the same serialized power state. Off/on retains the value.
 assert.equal(vm.runInContext('editPwrColumn("weapon",false,{toggle:true})',ctx),true);
@@ -201,8 +209,11 @@ const replacedPlant = slots.find(s=>s.slug===titan.slug && /powerplant/i.test(s.
 const smallerPlant = db.powerplants.filter(c=>c.size===replacedPlant.maxSize && Number.isFinite(c.pwGen)).sort((a,b)=>a.pwGen-b.pwGen)[0];
 const reduced = active(titan,null,{[replacedPlant.id]:smallerPlant.class});
 assert.ok(reduced.avail<15 && reduced.power<=reduced.avail);
-assert.ok(reduced.perGroup.shield.units<automatic.perGroup.shield.units);
-assert.equal(reduced.perGroup.weapon.units,0);
+assert.deepEqual(cols(reduced),[5,6,2,0,0,0]);
+const strongerPlant = db.powerplants.find(c=>c.name==='JS-300' && c.size===replacedPlant.maxSize);
+const stronger = active(titan,null,{[replacedPlant.id]:strongerPlant.class});
+assert.deepEqual(cols(stronger),[5,6,4,1,1,0]);
+assert.deepEqual(Array.from(stronger.perCooler,c=>c.units),[1,0]);
 const none = active(titan,null,{[replacedPlant.id]:''});
 assert.equal(none.avail,0); assert.equal(none.power,0); assert.equal(none.pwrMissing,true);
 assert.equal(none.hp,0); assert.equal(none.dps,0);
@@ -211,13 +222,15 @@ const firepowerNote = f => {
   ctx.__firepowerFit = f;
   return vm.runInContext('firepowerPowerNote(__firepowerFit)',ctx);
 };
-assert.equal(automatic.dps,0);
-assert.equal(automatic.dpsBurst,0);
-assert.match(firepowerNote(automatic),/무기에 배분된 전력이 없어요/);
+near(automatic.dps,1455.5194690265484);
+near(automatic.dpsBurst,2359.6);
+assert.equal(firepowerNote(automatic),'');
+const noWeaponPips = active(titan,{groupUnits:{radar:5,shield:6,weapon:0}});
+assert.equal(noWeaponPips.dps,0);
+assert.equal(noWeaponPips.dpsBurst,0);
+assert.match(firepowerNote(noWeaponPips),/무기에 배분된 전력이 없어요/);
 assert.match(firepowerNote(none),/발전량이 0핍/);
 assert.equal(firepowerNote(manual),'');
-near(manual.dps,1167.3122562674093);
-near(manual.dpsBurst,2359.6);
 const weaponsOff = active(titan,saved);
 assert.equal(weaponsOff.dps,0);
 assert.equal(weaponsOff.dpsBurst || 0,0);
@@ -239,35 +252,32 @@ console.log(`${budgetedCount} underpowered stock fits now capped; priority, lowe
 const edit = expr => vm.runInContext(expr, ctx);
 const now = () => edit('fitStats()');
 active(titan);
-assert.equal(edit('editPwrColumn("weapon",false,{k:4,fillToFit:true})'),false);
+assert.equal(edit('editPwrColumn("engine",false,{k:4,fillToFit:true})'),false);
 assert.equal(now().pwrManual,false);
 assert.deepEqual(cols(now()),cols(automatic));
-assert.equal(edit('editPwrColumn("shield",false,{k:1,fillToFit:true})'),true);
-assert.equal(edit('editPwrColumn("weapon",false,{k:4,fillToFit:true})'),true);
-assert.deepEqual(cols(now()),[6,1,0,1,2,5]);
-assert.equal(now().power,15);
-assert.equal(edit('editPwrColumn("weapon",false,{k:4,fillToFit:true})'),false);
-assert.deepEqual(cols(now()),[6,1,0,1,2,5]);
-assert.equal(edit('editPwrColumn("weapon",false,{k:2,fillToFit:true})'),true);
-assert.equal(now().perGroup.weapon.units,1); // repeat at the current amount removes one
+assert.equal(edit('editPwrColumn("shield",false,{k:4,fillToFit:true})'),true);
+assert.equal(edit('editPwrColumn("engine",false,{k:4,fillToFit:true})'),true);
+assert.deepEqual(cols(now()),[5,4,4,0,0,2]);
+near(now().power,14.1);
+assert.equal(edit('editPwrColumn("engine",false,{k:4,fillToFit:true})'),false);
+assert.deepEqual(cols(now()),[5,4,4,0,0,2]);
+assert.equal(edit('editPwrColumn("engine",false,{k:2,fillToFit:true})'),true);
+assert.equal(now().perGroup.engine.units,1); // repeat at the current amount removes one
 assert.equal(edit('editPwrColumn("radar",false,{k:2,fillToFit:true})'),true);
 assert.equal(now().perGroup.radar.units,2); // a lower cell still lowers directly
-assert.equal(edit('editPwrColumn("weapon",false,{k:3,fillToFit:true})'),true);
-assert.equal(now().perGroup.weapon.units,3); // stop at the requested cell, not available max
+assert.equal(edit('editPwrColumn("engine",false,{k:3,fillToFit:true})'),true);
+assert.equal(now().perGroup.engine.units,3); // stop at the requested cell, not available max
 
 // Coolers use the same pointer behavior; an unsuccessful request must leave OFF intact.
 active(titan);
 ctx.__cooler = now().perCooler[0].slotId;
 assert.equal(edit('editPwrColumn(__cooler,true,{toggle:true})'),true);
-assert.equal(edit('editPwrColumn("engine",false,{k:2})'),true);
-assert.equal(edit('editPwrColumn(__cooler,true,{k:3,fillToFit:true})'),true);
-assert.equal(now().perCooler.find(c => c.slotId === ctx.__cooler).units,1);
-assert.equal(now().power,15);
-assert.equal(edit('editPwrColumn(__cooler,true,{toggle:true})'),true);
-assert.equal(edit('editPwrColumn("engine",false,{k:3})'),true);
 assert.equal(edit('editPwrColumn(__cooler,true,{k:3,fillToFit:true})'),false);
 assert.equal(now().perCooler.find(c => c.slotId === ctx.__cooler).off,true);
-assert.equal(now().perGroup.engine.units,3);
+assert.equal(edit('editPwrColumn("shield",false,{k:5})'),true);
+assert.equal(edit('editPwrColumn(__cooler,true,{k:3,fillToFit:true})'),true);
+assert.equal(now().perCooler.find(c => c.slotId === ctx.__cooler).units,1);
+near(now().power,14.1);
 
 // The last cell on a fractional weapon pool does not require a full spare pip.
 ctx.__plantSlot = replacedPlant;
@@ -275,10 +285,7 @@ const titanPlant = edit('findComp("power", matchDefault("power", __plantSlot.com
 const ratedPower = titanPlant.pwGen;
 try {
   titanPlant.pwGen = 14.2;
-  active(titan);
-  assert.equal(edit('editPwrColumn("shield",false,{k:0})'),true);
-  assert.equal(edit('editPwrColumn("radar",false,{k:4})'),true);
-  assert.equal(edit('editPwrColumn("weapon",false,{k:3})'),true);
+  active(titan,{groupUnits:{radar:5,shield:6,weapon:3}});
   near(now().power,14);
   assert.equal(edit('editPwrColumn("weapon",false,{k:4,fillToFit:true})'),true);
   assert.equal(now().perGroup.weapon.units,4);
