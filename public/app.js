@@ -127,6 +127,7 @@ function switchView(view, fromHash, missionId) {
 }
 window.switchView = switchView;
 function setMtab(tab) {
+  $('mstats')?.classList.toggle('ov-mobile-summary', tab === 'summary');
   document.querySelectorAll('#mtabbar button').forEach(b => b.classList.toggle('active', b.dataset.mtab === tab));
   document.querySelectorAll('#fittingView [data-mtab]').forEach(p => p.classList.toggle('mtab-on', p.dataset.mtab === tab));
 }
@@ -363,7 +364,10 @@ async function selectShip(slug) {
   
   $('status').textContent = `${slug} — 슬롯 ${FY.length}개 (로컬 스냅샷)`;
   const _s = DB.ships.find(x => x.slug === slug);
-  if (_s) $('shipCur').innerHTML = shipCurHTML(_s);
+  if (_s) {
+    $('shipCur').innerHTML = shipCurHTML(_s);
+    $('shipPanel').classList.add('ov-ship-selected');
+  }
   renderSlots();
   updateStats();
   deltaSetBaseline('스톡'); // 불러온 피팅이 없으면 스톡이 비교 기준
@@ -1119,9 +1123,9 @@ function renderPwrBlocks() {
   // 하단 사용/가용 핍 합계 막대 (기획안 6-1) — 왼쪽 요약 열의 전력 막대와 별개로 PWR 패널에도 표시
   const tb = $('pwrTotalBar');
   if (tb) {
-    const tpct = f.avail > 0 ? Math.min(100, f.power / f.avail * 100) : 0;
+    const tpct = f.avail > 0 ? f.power / f.avail * 100 : 0;
     tb.innerHTML = f.avail > 0
-      ? `<div style="font-size:11px" class="${f.short > 0 ? 'bad' : tpct > 85 ? 'warn' : 'ok'}">사용 ${fmt(f.power)} / 가용 ${fmt(f.avail)}핍 (${tpct.toFixed(0)}%)${f.short > 0 ? ` — ⚠️ ${fmt(f.short)}핍 부족` : ''}</div><div class="bar"><i style="width:${tpct}%;background:${f.short > 0 ? 'var(--bad)' : tpct > 85 ? 'var(--warn)' : 'var(--ok)'}"></i></div>`
+      ? `<div style="font-size:11px" class="${f.short > 0 ? 'bad' : tpct > 85 ? 'warn' : 'ok'}">사용 ${fmt(f.power)} / 가용 ${fmt(f.avail)}핍 (${tpct.toFixed(0)}%)${f.short > 0 ? ` — ⚠️ ${fmt(f.short)}핍 부족` : ''}</div><div class="bar"><i style="width:${Math.min(100, tpct)}%;background:${f.short > 0 ? 'var(--bad)' : tpct > 85 ? 'var(--warn)' : 'var(--ok)'}"></i></div>`
       : '';
   }
   document.querySelectorAll('.pwr-col').forEach(el => {
@@ -1202,75 +1206,85 @@ function setCoolerUnits(slotId, k) {
   pwr.coolerSegs[slotId] = next;
 }
 
+const OVERVIEW_DAMAGE = { Energy: '에너지', Physical: '물리', Distortion: '왜곡' };
+const ovEsc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ovDelta = (key, label) => key ? `<span class="dlt" data-delta="${key}"${label ? ` data-delta-label="${label}"` : ''}></span>` : '';
+const ovLine = (label, value, delta) => `<div class="ov-line"><dt>${label}</dt><dd><span>${value}</span>${ovDelta(delta)}</dd></div>`;
+const ovLines = (...rows) => `<dl class="ov-lines">${rows.join('')}</dl>`;
+const ovNote = text => `<p class="ov-note">${text}</p>`;
+const ovUnit = (value, unit) => value == null ? '—' : `${fmt(value)} ${unit}`;
+const ovPct = (value, scale) => scale > 0 ? Math.max(0, Math.min(100, value / scale * 100)) : 0;
+
 function renderShieldTank(f) {
-  // 실드 지연 기반 실효 탱킹.
-  //  실효HP(원시 피해 기준) = Σ실드HP ÷ 흡수율
-  //  지속 흡수 DPS          = Σ재생/s ÷ 흡수율
-  //  흡수율은 XML 의 Physical/Energy/Distortion Min·Max 평균.
-  //  재생 지연(damagedDelay) 동안은 재생이 멈추므로 지속값은 상한이다.
-  const el = $('shieldTank');
-  if (!el) return;
-  if (!f.hp) { el.innerHTML = '<div style="font-size:12px;color:var(--dim)">실드를 장착하세요</div>'; return; }
-  const rows = [];
-  for (const t of ['Physical', 'Energy', 'Distortion']) {
-    const a = f.shieldAbs[t];
-    if (!a || !a.n) continue;
-    const avg = a.sum / a.n;
-    const effHP = avg > 0 ? f.hp / avg : f.hp;
-    const sustain = avg > 0 ? f.regen / avg : f.regen;
-    const bypass = (1 - avg) * 100;
-    const rng = a.min !== a.max ? ` <span style="color:var(--dim)">(${(a.min*100).toFixed(0)}~${(a.max*100).toFixed(0)}%)</span>` : '';
-    rows.push(`<div class="stat"><div class="v">${fmt(effHP)}<span class="dlt" data-delta="shp_${t}"></span></div>`
-      + `<div class="k">${t} 실효HP · 흡수 ${(avg*100).toFixed(0)}%<span class="dlt" data-delta="sha_${t}"></span>${rng} · 관통 ${bypass.toFixed(0)}%</div>`
-      + `<div class="k" style="margin-top:2px">지속 흡수 ${fmt(sustain)} DPS<span class="dlt" data-delta="shs_${t}"></span></div></div>`);
+  const el = $('shieldTank'), details = $('shieldDetails');
+  if (!f.hp) {
+    el.innerHTML = ovNote('작동 중인 실드가 없어요.');
+    details.innerHTML = el.innerHTML;
+    return;
   }
-  el.innerHTML = rows.join('')
-    + `<div style="font-size:11px;color:var(--dim);margin-top:6px;grid-column:1/-1">`
-    + `재생 지연: 피격 후 <b>${fmt(f.damagedDelay)}s</b> 정지 · 다운 후 <b>${fmt(f.downedDelay)}s</b>`
-    + ` — 지연 동안 재생이 완전히 멈추므로 연속 버스트에 취약.<br>`
-    + `실효HP = Σ실드HP ÷ 흡수율 (그 피해로 실드가 깨질 때까지의 <i>원시</i> 피해량). 관통분은 선체로 직행.</div>`;
+  const types = ['Physical', 'Energy', 'Distortion'];
+  const values = types.map(type => {
+    const a = f.shieldAbs[type];
+    if (!a?.n) return { type, available: false };
+    const avg = a.sum / a.n;
+    return { type, available: true, avg,
+      hp: avg > 0 ? f.hp / avg : f.hp,
+      sustain: avg > 0 ? f.regen / avg : f.regen,
+      range: a.min !== a.max ? `${(a.min*100).toFixed(0)}~${(a.max*100).toFixed(0)}%` : '' };
+  });
+  if (!values.some(v => v.available)) {
+    el.innerHTML = ovNote('이 실드의 피해 유형별 흡수율 데이터가 없어요.');
+    details.innerHTML = el.innerHTML;
+    return;
+  }
+  const row = (label, cells) => `<tr><th scope="row">${label}</th>${values.map(v => `<td>${v.available ? cells(v) : '—'}</td>`).join('')}</tr>`;
+  el.innerHTML = `<table class="ov-shield-table" aria-labelledby="overviewShield"><thead><tr><td></td>${types.map(t => `<th scope="col">${OVERVIEW_DAMAGE[t]}</th>`).join('')}</tr></thead><tbody>
+    ${row('흡수율', v => `<strong>${fmt(v.avg*100)}%</strong>${ovDelta('sha_' + v.type)}<span class="ov-track" aria-hidden="true"><i style="width:${ovPct(v.avg, 1)}%"></i></span>${v.range ? `<small>범위 ${v.range}</small>` : ''}`)}
+    ${row('실효 HP', v => `<strong>${fmt(v.hp)}</strong>${ovDelta('shp_' + v.type)}`)}
+    </tbody></table>` + ovNote('실효 HP는 실드가 깨질 때까지 받는 원시 피해량입니다. 관통 피해는 선체에 들어갑니다.');
+  details.innerHTML = `<div class="ov-detail-lines">${values.filter(v => v.available).map(v => `<section><h4>${OVERVIEW_DAMAGE[v.type]}</h4>${ovLines(
+    ovLine('선체 관통', `${fmt((1 - v.avg)*100)}%`),
+    ovLine('지속 흡수 상한', ovUnit(v.sustain, 'DPS'), 'shs_' + v.type))}</section>`).join('')}</div>`
+    + ovNote(`실효 HP = 실드 HP ÷ 흡수율. 피격 후 ${fmt(f.damagedDelay)}초, 다운 후 ${fmt(f.downedDelay)}초 동안은 재생이 멈춥니다.`);
 }
 
-function qdLine(f) {
-  // 양자 항행 (Erkul kn/cr 대응 2026-11-01): 장착 QD 스펙 + 함선 QuantumTravel.
-  // 10Gm 이동시간(t10gm 우선, 없으면 driveSpeed 추정) + PO→ArcCorp 왕복 기준.
-  const qd = f.qd || null;
-  const ship = (DB.ships || []).find(x => (x.slug === curShip || x.class === curShip)) || {};
-  const qt = ship.qt || null;
-  if (!qd && !qt) return { v: '—', k: '양자항행 (QD 미장착)' };
-  const spd = qd ? (qd.driveSpeed || qd.speed || 0) : 0;
-  // 10Gm(=1e10m) 이동시간: 게임값 우선
-  let t10 = qd && qd.t10gm != null ? qd.t10gm : (spd > 0 ? 1e10 / spd : null);
-  const fuelReq = qd && qd.fuelReq != null ? qd.fuelReq : null; // SCU/Gm
-  const spool = qd && qd.spool != null ? qd.spool : (qd && qd.cdSpool != null ? qd.cdSpool : null);
-  const v = t10 != null ? `${Math.round(t10)}s/10Gm` : '—';
-  const parts = [];
-  if (spool != null) parts.push(`스풀 ${spool}s`);
-  if (fuelReq != null) parts.push(`${fuelReq} SCU/Gm`);
-  if (qt && qt.PortOlisarToArcCorpTime) parts.push(`PO→Arc ${qt.PortOlisarToArcCorpTime}s`);
-  return { v, k: parts.length ? '양자항행 · ' + parts.join(' · ') : '양자항행' };
+function renderTravel(f, ship) {
+  const qd = f.qd;
+  const spd = qd && (qd.driveSpeed || qd.speed || 0);
+  const t10 = qd ? (qd.t10gm ?? (spd > 0 ? 1e10 / spd : null)) : null;
+  const spool = qd && (qd.spool ?? qd.cdSpool);
+  $('travelPanel').innerHTML = ovLines(
+    ovLine('10 Gm 이동', t10 == null ? '—' : `약 ${fmt(Math.round(t10))}초`, 'qdT10'),
+    ovLine('양자항행 속도', f.qdspeed ? `${(f.qdspeed / 299792458 * 100).toFixed(1)}% c` : '—', 'qdspeedPct'),
+    ovLine('스풀', ovUnit(spool, '초'))) + (!qd ? ovNote('QD 미장착') : '');
+  const speed = ship.ifcs;
+  const a = ship.agility;
+  $('mobilityPanel').innerHTML = ovLines(
+    ovLine('SCM 속도', ovUnit(speed?.ScmSpeed, 'm/s')),
+    ovLine('최고 / 부스트', speed?.MaxSpeed != null || speed?.BoostSpeedForward != null ? `${fmt(speed?.MaxSpeed)} / ${fmt(speed?.BoostSpeedForward)} m/s` : '—'),
+    ovLine('회전 P / Y / R', a ? `${fmt(a.Pitch)} / ${fmt(a.Yaw)} / ${fmt(a.Roll)} °/s` : '—'),
+    ovLine('가속 주 / 기동', ship.accel?.Main != null || ship.accel?.Maneuver != null ? `${fmt(ship.accel.Main)} / ${fmt(ship.accel.Maneuver)} m/s²` : '—'));
+  $('flightDetails').innerHTML = `<section><h4>양자항행</h4>${ovLines(
+    ovLine('연료 소비', ovUnit(qd?.fuelReq, 'SCU/Gm')),
+    ovLine('PO→Arc · 스톡', ovUnit(ship.qt?.PortOlisarToArcCorpTime, '초')))}</section>`;
 }
 
 function renderMissiles(f) {
-  // 미사일 합산 (Erkul fn() 대응 2026-11-01): 랙 capacity × 동사이즈 대표 미사일 추정치.
-  // seeker/lockTime/speed/rangeMax는 대표 미사일(최고 damage) 기준.
-  const el = $('mslPanel');
-  if (!el) return;
-  if (!f.mslCount) { el.innerHTML = '<div style="font-size:12px;color:var(--dim)">미사일 랙 없음</div>'; return; }
   const r = f.mslRep || {};
-  const by = Object.entries(f.mslBy || {}).map(([k, v]) => `${k} ${fmt(v)}`).join(' · ');
-  el.innerHTML = `<div class="stat"><div class="v">${fmt(f.mslDmg)}<span class="dlt" data-delta="mslDmg"></span></div>`
-    + `<div class="k">미사일 총 피해 (추정 · ${f.mslCount}발)</div>`
-    + `<div class="k" style="margin-top:2px">${by || '—'}</div></div>`
-    + (r && r.name ? `<div style="font-size:11px;color:var(--dim);margin-top:6px;grid-column:1/-1">`
-      + `대표: ${r.name} · 락 ${r.lockTime != null ? r.lockTime + 's' : '—'}`
-      + ` · 속도 ${r.speed ? fmt(r.speed) + 'm/s' : '—'}`
-      + ` · 사거리 ${r.rangeMax ? fmt(r.rangeMax) + 'm' : '—'}</div>` : '');
+  const by = Object.entries(f.mslBy || {});
+  $('flightDetails').insertAdjacentHTML('afterbegin', `<section><h4>미사일 피해 · 추정</h4>${!f.mslCount ? ovNote('미사일 랙 없음') : ovLines(
+    ovLine('총 피해', fmt(f.mslDmg), 'mslDmg'), ovLine('장탄 수', ovUnit(f.mslCount, '발')),
+    ovLine('대표 미사일', ovEsc(r.name || '—')),
+    ovLine('락온', ovUnit(r.lockTime, '초')),
+    ovLine('속도', ovUnit(r.speed, 'm/s')),
+    ovLine('최대 사거리', ovUnit(r.rangeMax, 'm')),
+    ...by.map(([k, v]) => ovLine(`${OVERVIEW_DAMAGE[k] || ovEsc(k)} 피해 합계`, fmt(v))))
+    + ovNote('랙 용량 × 같은 크기의 대표 미사일 피해')}</section>`);
 }
 
 // ---- 변화량 표시 (2026-11-27 기획안 1) ----
 // 기준: 피팅을 불러온 순간의 요약값. 불러온 피팅 없이 함선만 고르면 스톡값.
-// 오름 ▲ 빨강 / 내림 ▼ 파랑 (좋고 나쁨과 무관하게 방향 고정, 변화 없으면 표시 안 함).
+// 증가 ▲ 형광 녹색 / 감소 ▼ 빨강 (좋고 나쁨과 무관하게 숫자 방향 고정).
 // 양(DPS·핍·HP)은 절대값 차이, %인 값(흡수율·양자 속도 %c)은 %p 차이만 표시.
 let deltaBase = null; // {label, m:{key:{v,pct}}}
 function metricSnapshot(f) {
@@ -1295,8 +1309,6 @@ function metricSnapshot(f) {
   put('mslDmg', f.mslDmg || 0);
   for (const gid of Object.keys(f.perGroup || {})) put('grp_' + gid, f.perGroup[gid].units);
   for (const cc of (f.perCooler || [])) put('cool_' + cc.slotId, cc.units);
-  const ship = (DB.ships || []).find(x => (x.slug === curShip || x.class === curShip)) || {};
-  put('emTotal', ship.emTotal); put('irTotal', ship.irTotal);
   return m;
 }
 function renderDeltas(f) {
@@ -1312,12 +1324,14 @@ function renderDeltas(f) {
       if (Math.abs(diff) >= 0.05) {
         const up = diff > 0; dir = up ? 'up' : 'down';
         const num = c.pct ? Math.abs(diff).toFixed(1) + '%p' : fmt(Math.abs(diff));
-        html = ` ${up ? '▲' : '▼'} ${up ? '+' : '−'}${num}`;
+        html = ` ${el.dataset.deltaLabel ? el.dataset.deltaLabel + ' ' : ''}${up ? '▲' : '▼'} ${up ? '+' : '−'}${num}`;
       }
     }
     el.textContent = html;
     el.classList.remove('up', 'down');
     if (dir) el.classList.add(dir);
+    if (html && el.dataset.delta === 'power') el.title = '전력 소모 변화';
+    if (html && el.dataset.delta === 'avail') el.title = '가용 전력 변화';
     const card = el.closest('.stat');
     if (card && dir && !card.classList.contains('d-up') && !card.classList.contains('d-down')) card.classList.add(dir === 'up' ? 'd-up' : 'd-down');
   });
@@ -1332,41 +1346,71 @@ function deltaSetBaseline(label) {
 }
 window.deltaSetBaseline = deltaSetBaseline;
 
+function renderOverviewMain(f) {
+  const burst = f.dpsBurst || 0;
+  const maxDps = Math.max(f.dps, burst);
+  const dpsTitle = f.hasSustain ? '지속' : '총 DPS';
+  const typeLine = Object.entries(f.typeDps).filter(([, n]) => n > 0)
+    .map(([t, n]) => `${OVERVIEW_DAMAGE[t] || ovEsc(t)} ${fmt(n)}`).join(' · ');
+  const powerLimit = Math.max(f.avail, f.power);
+  const used = ovPct(f.power, powerLimit), cap = ovPct(f.avail, powerLimit);
+  const usage = f.avail > 0 ? `${Math.round(f.power / f.avail * 100)}% 사용` : '가용 전력 없음';
+  const balance = f.short > 0 ? `<span class="bad">${fmt(f.short)}핍 부족</span>` : (f.avail > 0 ? `<span>${fmt(f.avail - f.power)}핍 여유</span>` : '');
+  const chartRow = (label, value, cls = '', delta) => `<div class="ov-chart-row"><span>${label}</span><span class="ov-track" aria-hidden="true"><i class="${cls}" style="width:${ovPct(value, maxDps)}%"></i></span><b>${fmt(value)}${ovDelta(delta)}</b></div>`;
+  $('stats').innerHTML = `
+    <section class="ov-module">
+      <h3>화력</h3>
+      <div class="ov-big"><strong>${fmt(f.dps)}</strong><small>${f.hasSustain ? '지속 DPS' : '총 DPS'}</small>${ovDelta('dps')}</div>
+      <div class="ov-chart" role="group" aria-label="DPS 비교, 두 막대는 같은 눈금">
+        ${chartRow(dpsTitle, f.dps)}${chartRow('버스트', burst, 'ov-burst', 'dpsBurst')}
+      </div>
+      ${ovLines(ovLine('일제 사격 피해 (α)', `${fmt(f.alpha)} · ${f.guns.length}문`, 'alpha'))}
+      ${typeLine ? ovNote(`${f.hasSustain ? '지속 DPS' : 'DPS'} 유형별: ${typeLine}`) : ''}
+      ${FY.some(h => h.category === 'special_weapon') ? '<p class="ov-note ov-warning">특수 빔 제외 · 무장 슬롯 안내 참고</p>' : ''}
+    </section>
+    <section class="ov-module">
+      <h3>실드</h3>
+      <div class="ov-big"><strong>${fmt(f.hp)}</strong><small>HP</small>${ovDelta('hp')}</div>
+      ${ovLines(ovLine('초당 재생', ovUnit(f.regen, 'HP/s'), 'regen'))}
+      ${f.hp ? ovNote(`재생 지연: 피격 ${fmt(f.damagedDelay)}초 · 다운 ${fmt(f.downedDelay)}초`) : ovNote('작동 중인 실드 없음')}
+    </section>
+    <section class="ov-module">
+      <h3>전력 <small>비행 모드</small></h3>
+      <div class="ov-big"><strong>${fmt(f.power)} <span class="ov-cap">/ ${fmt(f.avail)}</span></strong><small>핍</small>${ovDelta('power', '소모')}${ovDelta('avail', '가용')}</div>
+      <span class="ov-track ov-power-meter" aria-hidden="true"><i style="width:${Math.min(used, cap)}%"></i>${f.short > 0 ? `<i class="ov-over" style="left:${cap}%;width:${used - cap}%"></i><i class="ov-tick" style="left:${cap}%"></i>` : ''}</span>
+      <div class="ov-power-line"><span>${usage}</span>${balance}</div>
+      ${ovLines(ovLine('냉각 자원 출력', fmt(f.cooling), 'cooling'))}
+      ${ovNote('냉각 출력은 과열 판정값이 아닙니다.')}
+      <button class="ov-power-link" id="overviewPowerLink" type="button" aria-controls="pwrPanel">전력 배분표 보기 <span aria-hidden="true">↗</span></button>
+    </section>`;
+  $('overviewPowerLink').onclick = () => {
+    setMtab('power');
+    $('pwrPanel').scrollIntoView({ block: 'start' });
+    $('pwrTitle').focus({ preventScroll: true });
+  };
+  $('mstats').innerHTML = `
+    <div class="ms"><div class="k">${f.hasSustain ? '지속 DPS' : '총 DPS'}</div><div class="v">${fmt(f.dps)}${ovDelta('dps')}</div></div>
+    <div class="ms"><div class="k">실드 HP</div><div class="v">${fmt(f.hp)}${ovDelta('hp')}</div></div>
+    <div class="ms"><div class="k">전력 핍</div><div class="v${f.short > 0 ? ' bad' : ''}">${fmt(f.power)} / ${fmt(f.avail)}${ovDelta('power')}</div></div>`;
+}
+
 function updateStats() {
   const f = fitStats();
   window.__fitCache = f;
-  renderDetect();
+  const ship = (DB.ships || []).find(x => x.slug === curShip || x.class === curShip);
+  $('overviewData').hidden = !ship;
+  $('overviewEmpty').hidden = !!ship;
+  $('deltaBar').hidden = !ship;
   renderPwrBlocks();
+  if (!ship) return;
+  renderOverviewMain(f);
+  renderTravel(f, ship);
   renderShieldTank(f);
   renderMissiles(f);
-  renderSig();
+  renderSig(ship);
+  renderDetect();
   renderStockCheck(f);
-  const typeLine = ['Energy', 'Physical', 'Distortion'].filter(t => f.typeDps[t] > 0)
-    .map(t => `${t.slice(0, 4)} ${fmt(f.typeDps[t])}`).join(' · ') || '—';
-  // 가용 = 발전핍(스로틀 없음). 부족분 있으면 경고.
-  const pct = f.avail > 0 ? Math.min(100, f.power / f.avail * 100) : 0;
-  const pcls = f.short > 0 ? 'bad' : pct > 85 ? 'warn' : 'ok';
-  // Legacy thermal-energy draw and current coolant units are not comparable.
-  $('stats').innerHTML = `
-    <div class="stat"><div class="v">${fmt(f.dps)}<span class="dlt" data-delta="dps"></span></div><div class="k">${f.hasSustain ? '지속 DPS (주기 모델) · 버스트 ' + fmt(f.dpsBurst || 0) : '총 DPS'}<span class="dlt" data-delta="dpsBurst"></span> · α ${fmt(f.alpha)}<span class="dlt" data-delta="alpha"></span> (${f.guns.length}문)</div><div class="k" style="margin-top:2px">${typeLine}</div>${FY.some(h => h.category === 'special_weapon') ? '<div class="k" style="color:var(--warn)">특수 빔 제외 · 무장 슬롯의 안내 확인</div>' : ''}</div>
-    <div class="stat"><div class="v">${fmt(f.power)}<span class="dlt" data-delta="power"></span> / ${fmt(f.avail)}<span class="dlt" data-delta="avail"></span></div><div class="k">전력 소모 / 가용 핍 (발전 ${fmt(f.output)}핍)</div></div>
-    <div class="stat"><div class="v">${fmt(f.cooling)}<span class="dlt" data-delta="cooling"></span></div><div class="k">냉각 자원 출력 (과열 판정 아님)</div></div>
-    <div class="stat"><div class="v">${fmt(f.hp)}<span class="dlt" data-delta="hp"></span></div><div class="k">실드 HP 합계</div></div>
-    <div class="stat"><div class="v">${fmt(f.regen)}/s<span class="dlt" data-delta="regen"></span></div><div class="k">실드 재생/s</div></div>
-    <div class="stat"><div class="v">${f.qdspeed ? (f.qdspeed / 299792458 * 100).toFixed(1) + '% c' : '—'}<span class="dlt" data-delta="qdspeedPct"></span></div><div class="k">양자항행 속도</div></div>
-    <div class="stat"><div class="v">${qdLine(f).v}<span class="dlt" data-delta="qdT10"></span></div><div class="k">${qdLine(f).k}</div></div>`;
-  $('powerBar').innerHTML = (f.avail > 0
-    ? `<div style="font-size:12px" class="${pcls}">전력 사용률 ${pct.toFixed(0)}%${f.short > 0 ? ` ⚠️ ${fmt(f.short)}핍 부족 — 핍 블럭을 끄세요` : ''}</div><div class="bar"><i style="width:${Math.min(100, pct)}%;background:${f.short > 0 ? 'var(--bad)' : pct > 85 ? 'var(--warn)' : 'var(--ok)'}"></i></div>`
-    : '<div style="font-size:12px;color:var(--dim)">파워플랜트를 장착하세요</div>')
-    + '<div style="font-size:12px;color:var(--dim);margin-top:6px">열 부하율 미검증: 구 열 데이터와 현 냉각 자원은 단위가 달라 비교하지 않습니다.</div>';
-  // 모바일 고정 요약 3종 (기획안 6): 지속 DPS·실드 HP 크게 + 전력 핍 막대. 전력 탭 변경을 바로 반영(6-1).
-  const mst = $('mstats');
-  if (mst) mst.innerHTML = `
-    <div class="ms"><div class="k">지속 DPS</div><div class="v">${fmt(f.dps)}<span class="dlt" data-delta="dps"></span></div></div>
-    <div class="ms"><div class="k">실드 HP</div><div class="v">${fmt(f.hp)}<span class="dlt" data-delta="hp"></span></div></div>
-    <div class="ms"><div class="k">전력 핍</div><div class="v">${fmt(f.power)}<span class="dlt" data-delta="power"></span> / ${fmt(f.avail)}</div><div class="bar" style="margin-top:3px"><i style="width:${Math.min(100, pct)}%;background:${f.short > 0 ? 'var(--bad)' : pct > 85 ? 'var(--warn)' : 'var(--ok)'}"></i></div></div>`;
   renderDeltas(f);
-
 }
 
 // ---------- 감지 거리 추정 ----------
@@ -1420,180 +1464,102 @@ function aimAssistText(c) {
   if (!aa || aa.DistanceMaxAssignment == null) return '조준보조 —';
   return `조준보조 ${fmt(aa.DistanceMaxAssignment)}m`;
 }
-function fitEmissionOf(ship) {
-  // 현재 화면의 배출값은 스톡 총합을 쓴다. 부품 교체에 따른 EM 보정은
-  // stockSig 기반 별도 모델이 필요해 이번 패널에서는 스톡값을 명시한다.
-  return { em: ship ? ship.emTotal : null, ir: ship ? ship.irTotal : null };
-}
-function renderDetect() {
-  const el = document.getElementById('detectPanel');
-  if (!el) return;
-  const ship = (DB.ships || []).find(x => (x.slug === curShip || x.class === curShip)) || {};
-  if (!ship.class) { el.innerHTML = '<div style="font-size:12px;color:var(--dim)">함선을 선택하세요</div>'; return; }
-  const f = window.__fitCache || null;
-  const mySig = fitEmissionOf(ship);
-  const myEm = mySig.em, myIr = mySig.ir;
-  const csAxes = ship.cs ? [['X', ship.cs.X], ['Y', ship.cs.Y], ['Z', ship.cs.Z]] : [];
-  const myMaxCs = csAxes.length ? Math.max(...csAxes.map(a => a[1] || 0)) : null;
-  // 상대 함선: 선택값이 없으면 내 함선과 가장 비슷한 스톡값 기준(자기 자신)으로 둔다.
-  let tgt = (DB.ships || []).find(x => x.slug === DETECT.targetSlug) || ship;
-  if (!DETECT.targetSlug) DETECT.targetSlug = tgt.slug;
-  const tgtEm = tgt.emTotal, tgtIr = tgt.irTotal;
-  const tgtCs = tgt.cs ? Math.max(tgt.cs.X || 0, tgt.cs.Y || 0, tgt.cs.Z || 0) : null;
-  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const ships = (DB.ships || []).slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-  const opts = ships.map(s => `<option value="${esc(s.slug)}"${s.slug === DETECT.targetSlug ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
+function renderDetect(keepControls = false) {
+  const el = $('detectPanel');
+  const ship = (DB.ships || []).find(x => x.slug === curShip || x.class === curShip);
+  if (!ship) return;
+  const f = window.__fitCache;
+  const tgt = (DB.ships || []).find(x => x.slug === DETECT.targetSlug) || ship;
+  DETECT.targetSlug = tgt.slug;
+  const sources = s => [['EM', s.emTotal], ['IR', s.irTotal], ['CS', s.cs ? Math.max(s.cs.X || 0, s.cs.Y || 0, s.cs.Z || 0) : null]];
+  const strongest = values => values.filter(([, value]) => value != null).sort((a, b) => b[1] - a[1])[0];
+  // Keep the existing strongest-emission model. The graph-free readout distinguishes OFF and missing data from zero range.
+  const range = (c, qn, source) => {
+    if (!source || source[1] == null) return null;
+    const sens = c.detection?.Sensitivity || {};
+    return Math.max(0, (source[1] - DETECT.noise) * radarConst(c.size) * (sens[source[0]] || 1) * qn);
+  };
   const oppRanks = opponentRadarOptions(tgt);
-  const oppStock = oppRanks.find(o => o.stock) || null;
-  if (!DETECT.targetRadar || !oppRanks.some(o => o.c.class === DETECT.targetRadar)) DETECT.targetRadar = oppStock ? oppStock.c.class : (oppRanks[0] ? oppRanks[0].c.class : '');
-  const oppSel = oppRanks.find(o => o.c.class === DETECT.targetRadar) || null;
-  const oppMaxPips = oppSel && oppSel.c.pw != null ? Math.max(1, Math.ceil(oppSel.c.pw)) : 0;
-  if (!oppRanks.length || !oppSel) DETECT.targetPips = 0;
-  else if (DETECT.targetPips == null) DETECT.targetPips = oppMaxPips;
-  else DETECT.targetPips = Math.max(0, Math.min(oppMaxPips, Math.round(DETECT.targetPips)));
-  const oppRadarOpts = oppRanks.length
-    ? oppRanks.map(o => `<option value="${esc(o.c.class)}"${o.c.class === DETECT.targetRadar ? ' selected' : ''}>${esc(o.c.name || o.c.class)} S${o.c.size}${o.stock ? ' · 순정' : ''} · ${o.c.pw != null ? o.c.pw + '핍' : '핍 ?'}</option>`).join('')
-    : '<option value="">탑재 가능한 레이더 없음</option>';
-  const radars = f && f.radars && f.radars.length ? f.radars : [];
-  const rows = [];
-  if (!radars.length) {
-    rows.push('<div class="stat"><div class="v" style="font-size:13px">레이더 없음</div><div class="k">이 함선에 레이더 슬롯이 없습니다</div></div>');
-  } else {
-    for (const r of radars) {
-      const sens = (r.c.detection && r.c.detection.Sensitivity) || {};
-      const qn = qnSpv(r.off ? 0 : r.units, r.c.pranges);
-      const rangeFor = (value, key) => {
-        if (value == null) return '—';
-        if (r.off) return 'OFF';
-        return fmt(Math.max(0, (value - (DETECT.noise || 0)) * radarConst(r.c.size) * (sens[key] || 1) * qn)) + 'm';
-      };
-      const values = [['EM', tgtEm], ['IR', tgtIr], ['CS(최대축)', tgtCs]];
-      const best = values.filter(v => v[1] != null).sort((a, b) => b[1] - a[1])[0];
-      const outRange = (r.off || !r.units || !best) ? (r.off ? 'OFF' : '0m') : (() => {
-        const sig = best[0] === 'EM' ? tgtEm : best[0] === 'IR' ? tgtIr : tgtCs;
-        return fmt(Math.max(0, (sig - (DETECT.noise || 0)) * radarConst(r.c.size) * (sens[best[0].startsWith('CS') ? 'CS' : best[0]] || 1) * qn)) + 'm';
-      })();
-      rows.push(`<div class="stat"><div class="v" style="font-size:16px">${outRange}</div><div class="k">${esc(r.c.name || '레이더')} S${r.c.size} · ${r.off ? 'OFF' : r.units + '/' + r.maxUnits + '핍'} · Qn ${qn} · EM ${fmt(r.c.em)} · ${aimAssistText(r.c)}<br>감지: EM ${rangeFor(tgtEm, 'EM')} · IR ${rangeFor(tgtIr, 'IR')} · CS ${rangeFor(tgtCs, 'CS')}${best ? ` · 최대 ${esc(best[0])}` : ''}</div></div>`);
-    }
-  }
-  // 내가 들키는 거리: 선택한 상대 레이더 기준으로 계산한다 (상대 전력 배분은 최대 핍 가정).
-  let leakText;
+  const oppSel = oppRanks.find(o => o.c.class === DETECT.targetRadar) || oppRanks.find(o => o.stock) || oppRanks[0];
+  DETECT.targetRadar = oppSel?.c.class || '';
+  const oppMax = oppSel ? Math.max(1, Math.ceil(oppSel.c.pw ?? 1)) : 0;
+  DETECT.targetPips = Math.max(0, Math.min(oppMax, Math.round(DETECT.targetPips ?? oppMax)));
+  const mySources = sources(ship), theirSources = sources(tgt);
+  const myBest = strongest(mySources), theirBest = strongest(theirSources);
+  const radarName = c => `${ovEsc(c.name || '레이더')} S${c.size}`;
+  const fmtRange = value => ovUnit(value, 'm');
+  let longest = null;
+  const rows = (f?.radars || []).map(r => {
+    const qn = qnSpv(r.off ? 0 : r.units, r.c.pranges);
+    const ownRange = (r.off || !r.units) ? null : range(r.c, qn, theirBest);
+    const fmtOwn = value => r.off || !r.units ? 'OFF' : fmtRange(value);
+    if (ownRange != null && (longest == null || ownRange > longest)) longest = ownRange;
+    const each = theirSources.map(source => `${source[0]} ${fmtOwn(range(r.c, qn, source))}`).join(' · ');
+    return `<section><h4>${radarName(r.c)}</h4>${ovLines(ovLine('탐지 거리', fmtOwn(ownRange)))}
+      ${ovNote(each + (theirBest ? ` · ${theirBest[0]} 기준` : ''))}
+      ${ovNote(`${r.units}/${r.maxUnits}핍 · Qn ${qn} · EM ${fmt(r.c.em)} · ${aimAssistText(r.c)}`)}</section>`;
+  });
+  let detection = '—';
+  if (longest != null) detection = fmtRange(longest);
+  else if (pwr.grpOff.radar || (rows.length && f.radars.every(r => r.off || !r.units))) detection = 'OFF';
+  let exposed = '—', leakNote = '상대 레이더 정보 없음';
   if (oppSel) {
-    const oc = oppSel.c;
-    const osens = (oc.detection && oc.detection.Sensitivity) || {};
-    const oqInfo = opponentRadarQn(oc, DETECT.targetPips);
-    const oq = oqInfo.qn;
-    const cand = [['EM', myEm, osens.EM], ['IR', myIr, osens.IR], ['CS', myMaxCs, osens.CS]]
-      .filter(v => v[1] != null);
-    const b = cand.sort((a, b2) => b2[1] - a[1])[0];
-    const rng = b ? Math.max(0, (b[1] - (DETECT.noise || 0)) * radarConst(oc.size) * (b[2] || 1) * oq) : null;
-    leakText = rng == null ? '—' : fmt(rng) + 'm' + (b ? ` (${b[0]} 기준 · ${esc(oc.name || oc.class)} S${oc.size} · ${oqInfo.units}핍 Qn ${oq} · EM ${fmt(oc.em)} · ${aimAssistText(oc)})` : '');
-  } else {
-    leakText = '상대 레이더 슬롯 없음';
+    const oq = opponentRadarQn(oppSel.c, DETECT.targetPips);
+    exposed = oq.units ? fmtRange(range(oppSel.c, oq.qn, myBest)) : 'OFF';
+    leakNote = `${myBest ? `${myBest[0]} 기준 · ` : ''}${radarName(oppSel.c)} · ${oq.units}핍 · Qn ${oq.qn} · EM ${fmt(oppSel.c.em)} · ${aimAssistText(oppSel.c)}`;
   }
-  const csNote = ship.cs ? `CS X ${fmt(ship.cs.X)} · Y ${fmt(ship.cs.Y)} · Z ${fmt(ship.cs.Z)} (축별 거리 차이 있음)` : 'CS 원본값 없음 — EM/IR 중 큰 값으로만 추정';
-  el.innerHTML = `
-    <div class="detect-ctl">
+  $('detectSummary').innerHTML = ovLines(ovLine('상대 탐지', detection), ovLine('내가 잡히는 거리', exposed)) + ovNote(`상대: ${ovEsc(tgt.name)}`);
+
+  if (!keepControls) {
+    const opts = (DB.ships || []).slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+      .map(s => `<option value="${ovEsc(s.slug)}"${s.slug === DETECT.targetSlug ? ' selected' : ''}>${ovEsc(s.name)}</option>`).join('');
+    const oppOpts = oppRanks.length ? oppRanks.map(o => `<option value="${ovEsc(o.c.class)}"${o.c.class === DETECT.targetRadar ? ' selected' : ''}>${radarName(o.c)}${o.stock ? ' · 순정' : ''}</option>`).join('') : '<option value="">탑재 가능한 레이더 없음</option>';
+    el.innerHTML = `<fieldset><legend>탐지 조건</legend><div class="detect-ctl">
       <label>상대 함선<select id="detectTarget">${opts}</select></label>
-      <label>상대 레이더<select id="detectRadar">${oppRadarOpts}</select></label>
-      <label>상대 레이더 핍 <span id="detectPipsVal">${DETECT.targetPips || 0}</span>/${oppMaxPips || 0}<input id="detectPips" type="range" min="0" max="${oppMaxPips || 0}" step="1" value="${DETECT.targetPips || 0}" style="width:130px;margin-top:3px"></label>
-      <label>배경 잡음<input id="detectNoise" type="number" min="0" step="100" value="${DETECT.noise || 0}"></label>
-    </div>
-    <div class="stats">${rows.join('')}</div>
-    <div style="font-size:12px;margin-top:8px;line-height:1.7">
-      <b>내가 들키는 거리</b> (선택한 상대 레이더 기준): ${leakText}<br>
-      <span style="color:var(--dim)">내 배출 — EM ${fmt(myEm)} · IR ${fmt(myIr)} · ${csNote}</span><br>
-      <span style="color:var(--dim)">상대 배출 — EM ${fmt(tgtEm)} · IR ${fmt(tgtIr)} · CS ${tgt.cs ? 'X ' + fmt(tgt.cs.X) + ' / Y ' + fmt(tgt.cs.Y) + ' / Z ' + fmt(tgt.cs.Z) : '원본 없음'}</span>
-    </div>
-    <div class="detect-note">공식(공개 가이드 단순식): 감지거리 = max(0, 배출값 − 배경잡음) × 레이더 상수(크기별) × 감도 × 전력 Qn. 배출값은 EM·IR·CS 중 가장 큰 값 하나만 사용합니다. 레이더 핍 배분을 바꾸면 거리와 Qn이 함께 변합니다. 같은 크기 레이더끼리는 감도·관통 원본값이 동일해 최대 핍에서는 탐지 거리가 같고, 레이더별 차이는 조준보조 거리와 레이더 자체 EM으로 표시합니다. SPViewer 최신 번들의 정확한 감도 적용식은 실행 승인 제한으로 확인하지 못해, 공개 공식과 게임 덤프 PowerRanges를 이용한 추정치입니다. 실제 게임 탐지 거리는 환경·각도·배경에 따라 달라집니다.</div>`;
-  const sel = document.getElementById('detectTarget');
-  if (sel) sel.onchange = () => { DETECT.targetSlug = sel.value; DETECT.targetRadar = ''; DETECT.targetPips = null; renderDetect(); };
-  const rsel = document.getElementById('detectRadar');
-  if (rsel) rsel.onchange = () => { DETECT.targetRadar = rsel.value; DETECT.targetPips = null; renderDetect(); };
-  const psel = document.getElementById('detectPips');
-  if (psel) psel.oninput = () => { DETECT.targetPips = Number(psel.value); const pv = document.getElementById('detectPipsVal'); if (pv) pv.textContent = psel.value; renderDetect(); };
-  const nz = document.getElementById('detectNoise');
-  if (nz) nz.onchange = () => { DETECT.noise = Math.max(0, Number(nz.value) || 0); renderDetect(); };
+      <label>상대 레이더<select id="detectRadar"${oppRanks.length ? '' : ' disabled'}>${oppOpts}</select></label>
+      <label>상대 레이더 핍 <span id="detectPipsVal">${DETECT.targetPips}</span>/${oppMax}<input id="detectPips" type="range" min="0" max="${oppMax}" step="1" value="${DETECT.targetPips}"${oppMax ? '' : ' disabled'} aria-label="상대 레이더 전력 핍"></label>
+      <label>배경 잡음<input id="detectNoise" type="number" min="0" step="100" value="${DETECT.noise}"></label>
+    </div></fieldset><div id="detectReadout"></div>`;
+    // Preserve keyboard focus when changing a select. Keep the range input in the DOM while dragging.
+    $('detectTarget').onchange = e => { DETECT.targetSlug = e.target.value; DETECT.targetRadar = ''; DETECT.targetPips = null; renderDetect(); $('detectTarget').focus({preventScroll:true}); };
+    $('detectRadar').onchange = e => { DETECT.targetRadar = e.target.value; DETECT.targetPips = null; renderDetect(); $('detectRadar').focus({preventScroll:true}); };
+    $('detectPips').oninput = e => { DETECT.targetPips = Number(e.target.value); renderDetect(true); };
+    $('detectNoise').onchange = e => { DETECT.noise = Math.max(0, Number(e.target.value) || 0); e.target.value = DETECT.noise; renderDetect(true); };
+  }
+  $('detectPipsVal').textContent = DETECT.targetPips;
+  const top = Object.entries(ship.emGroups || {}).sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([k, v]) => `${ovEsc(k)} ${fmt(v)}`).join(' · ');
+  const emissions = s => `EM ${fmt(s.emTotal)} · IR ${fmt(s.irTotal)} · ${s.cs ? `CS X ${fmt(s.cs.X)} / Y ${fmt(s.cs.Y)} / Z ${fmt(s.cs.Z)}` : 'CS 원본값 없음'}`;
+  $('detectReadout').innerHTML = `<div class="ov-detail-lines">${rows.join('') || ovNote('작동 중인 레이더 없음')}
+    <section><h4>내가 잡히는 거리</h4>${ovLines(ovLine('상대 레이더 기준', exposed))}${ovNote(leakNote)}</section></div>`
+    + ovNote(`내 배출: ${emissions(ship)}<br>상대 배출: ${emissions(tgt)}`)
+    + (ship.emQuantum != null ? ovNote(`내 양자항행 중 EM ${fmt(ship.emQuantum)} · 스톡`) : '')
+    + (top ? ovNote(`내 EM 기여 상위: ${top} · 스톡`) : '')
+    + ovNote('공개 가이드의 추정식: max(0, 배출값 − 배경 잡음) × 레이더 크기 상수 × 감도 × 전력 Qn. 배출값은 스톡 EM·IR·CS 중 가장 큰 값입니다. 같은 크기의 레이더는 최대 핍 탐지 거리가 같으며, 조준보조 거리와 자체 EM은 다를 수 있습니다. 실제 탐지 거리는 환경과 각도에 따라 달라집니다.');
 }
-function renderSig() {
-  // P2: 시그니처(EM/IR) + 기동 — 함선 스톡값 표시. 장착 변경과 무관한 hull 고정값.
-  const el = $('sigPanel');
-  if (!el) return;
-  const ship = (DB.ships || []).find(x => (x.slug === curShip || x.class === curShip)) || {};
-  if (!ship.class) { el.innerHTML = '<div style="font-size:12px;color:var(--dim)">함선을 선택하세요</div>'; return; }
-  const rows = [];
-  if (ship.emTotal != null)
-    rows.push(`<div class="stat"><div class="v">${fmt(ship.emTotal)}<span class="dlt" data-delta="emTotal"></span></div><div class="k">EM 총합 (스톡 · QD시 ${fmt(ship.emQuantum)})</div></div>`);
-  if (ship.irTotal != null)
-    rows.push(`<div class="stat"><div class="v">${fmt(ship.irTotal)}<span class="dlt" data-delta="irTotal"></span></div><div class="k">IR 총합 (스톡 배기열)</div></div>`);
-  if (ship.emGroups) {
-    const top = Object.entries(ship.emGroups).sort((a, b) => b[1] - a[1]).slice(0, 3)
-      .map(([k, v]) => `${k} ${fmt(v)}`).join(' · ');
-    rows.push(`<div class="stat"><div class="v" style="font-size:13px">${top}</div><div class="k">EM 기여 상위 (스톡)</div></div>`);
-  }
-  const spd = [];
-  if (ship.ifcs) {
-    if (ship.ifcs.ScmSpeed != null) spd.push(`SCM ${ship.ifcs.ScmSpeed}`);
-    if (ship.ifcs.MaxSpeed != null) spd.push(`MAX ${ship.ifcs.MaxSpeed}`);
-    if (ship.ifcs.BoostSpeedForward != null) spd.push(`BST ${ship.ifcs.BoostSpeedForward}`);
-  }
-  if (spd.length) rows.push(`<div class="stat"><div class="v" style="font-size:13px">${spd.join(' · ')}</div><div class="k">속도 m/s (스톡)</div></div>`);
-  if (ship.agility)
-    rows.push(`<div class="stat"><div class="v" style="font-size:13px">P ${ship.agility.Pitch}° Y ${ship.agility.Yaw}° R ${ship.agility.Roll}°</div><div class="k">회전 °/s (스톡)</div></div>`);
-  if (ship.accel && ship.accel.Main != null)
-    rows.push(`<div class="stat"><div class="v" style="font-size:13px">${fmt(ship.accel.Main)} / ${fmt(ship.accel.Maneuver)}</div><div class="k">가속 Main/Man m/s² (스톡)</div></div>`);
-  el.innerHTML = rows.join('') || '<div style="font-size:12px;color:var(--dim)">스톡 데이터 없음</div>';
+
+function renderSig(ship) {
+  $('sigPanel').innerHTML = ovLines(ovLine('EM / IR', `${fmt(ship.emTotal)} / ${fmt(ship.irTotal)}`));
 }
 
 function renderStockCheck(f) {
-  // External extractor aggregates are references, not measured in-game truth.
-  // Its sustained sum has no shared-pool limit, so the conditions differ.
-  let el = $('stockCheck');
-  if (!el) {
-    const host = $('sigPanel');
-    if (!host || !host.parentNode) return;
-    el = document.createElement('div');
-    el.className = 'stats'; el.id = 'stockCheck';
-    const h = document.createElement('div');
-    h.className = 'sec-h'; h.textContent = '🎯 덤프 기준값 대조 (인게임 실측 아님)';
-    host.parentNode.insertBefore(h, host.nextSibling);
-    host.parentNode.insertBefore(el, h.nextSibling);
-  }
-  const ship = (DB.ships || []).find(x => (x.slug === curShip || x.class === curShip)) || {};
+  const el = $('stockCheck');
+  const ship = (DB.ships || []).find(x => x.slug === curShip || x.class === curShip) || {};
   const changed = Object.keys(build).length > 0 || Object.values(pwr.grpOff).some(Boolean) || Object.values(pwr.segOff).some(Boolean) || Object.values(pwr.coolerOff).some(Boolean) || Object.keys(pwr.coolerSegs).length > 0 || pwr.poolSel != null;
-  if (ship.stockDps == null) { el.innerHTML = '<div style="font-size:12px;color:var(--dim)">스톡 DPS 데이터 없음</div>'; return; }
-  if (changed) { el.innerHTML = '<div style="font-size:12px;color:var(--dim)">부품 또는 전력 배분 변경됨 · 초기화 후 순정값 대조 가능</div>'; return; }
-  const rows = [];
-  // 파일럿/터렛 분리 합산 (P4): 정답지가 둘로 나뉘어 있으므로 각각 대조.
-  const pb = f.pilotBurst || 0, tb = f.turretBurst || 0;
-  if (ship.stockDps != null) {
-    const gd = ship.stockDps > 0 ? Math.abs(pb - ship.stockDps) / ship.stockDps * 100 : 0;
-    const bdCls = gd < 5 ? 'var(--ok)' : 'var(--warn)';
-    rows.push(`<div class="stat"><div class="v">${fmt(pb)} <span style="font-size:11px;color:var(--dim)">/ ${fmt(ship.stockDps)}</span></div><div class="k">파일럿 버스트/스톡 <span style="color:${bdCls}">gap ${gd.toFixed(1)}%</span></div></div>`);
-  }
-  if (ship.turretDps != null) {
-    const gd = ship.turretDps > 0 ? Math.abs(tb - ship.turretDps) / ship.turretDps * 100 : 0;
-    const bdCls = gd < 5 ? 'var(--ok)' : 'var(--warn)';
-    rows.push(`<div class="stat"><div class="v">${fmt(tb)} <span style="font-size:11px;color:var(--dim)">/ ${fmt(ship.turretDps)}</span></div><div class="k">터렛 버스트/스톡 <span style="color:${bdCls}">gap ${gd.toFixed(1)}%</span></div></div>`);
-  }
-  if (!rows.length)
-    rows.push(`<div class="stat"><div class="v">${fmt(f.dpsBurst)}</div><div class="k">총 버스트 (덤프 기준 없음)</div></div>`);
-  const ps = f.pilotDps || 0, ts = f.turretDps || 0;
-  if (ship.stockSus != null) {
-    const gs = ship.stockSus > 0 ? Math.abs(ps - ship.stockSus) / ship.stockSus * 100 : 0;
-    rows.push(`<div class="stat"><div class="v">${fmt(ps)} <span style="font-size:11px;color:var(--dim)">/ ${fmt(ship.stockSus)}</span></div><div class="k">파일럿 지속/풀 제한 없는 덤프 합계 <span style="color:var(--warn)">gap ${gs.toFixed(1)}% (동일 조건 아님)</span></div></div>`);
-  }
-  if (ship.turretSus != null) {
-    const gs = ship.turretSus > 0 ? Math.abs(ts - ship.turretSus) / ship.turretSus * 100 : 0;
-    rows.push(`<div class="stat"><div class="v">${fmt(ts)} <span style="font-size:11px;color:var(--dim)">/ ${fmt(ship.turretSus)}</span></div><div class="k">터렛 지속/풀 제한 없는 덤프 합계 <span style="color:var(--warn)">gap ${gs.toFixed(1)}% (동일 조건 아님)</span></div></div>`);
-  }
-  const pa = f.pilotAlpha || 0;
-  if (ship.stockAlpha != null)
-    rows.push(`<div class="stat"><div class="v">${fmt(pa)} <span style="font-size:11px;color:var(--dim)">/ ${fmt(ship.stockAlpha)}</span></div><div class="k">파일럿 알파/스톡</div></div>`);
-  if (ship.turretAlpha != null)
-    rows.push(`<div class="stat"><div class="v">${fmt(f.turretAlpha || 0)} <span style="font-size:11px;color:var(--dim)">/ ${fmt(ship.turretAlpha)}</span></div><div class="k">터렛 알파/스톡</div></div>`);
-  rows.unshift('<div style="grid-column:1/-1;color:var(--warn);font-size:12px">검증 범위 주의: 일부 함선의 예비 실드 HP·재생과 파일럿/터렛 분류는 원본 집계와 다릅니다. <a href="validation.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">함선별 차이와 특수 빔 검증 보고서</a> (인게임 실측 아님)</div>');
-  el.innerHTML = rows.join('');
+  const compare = (label, value, ref, cls = '') => {
+    if (ref == null) return '';
+    const gap = ref > 0 ? Math.abs(value - ref) / ref * 100 : null;
+    return ovLine(label, `${fmt(value)} / ${fmt(ref)}${gap == null ? '' : ` <span class="${cls || (gap < 5 ? 'ok' : 'warn')}">(${gap.toFixed(1)}%)</span>`}`);
+  };
+  const values = ship.stockDps == null ? ovNote('스톡 DPS 데이터 없음') : changed ? ovNote('부품 또는 전력 배분이 바뀌었습니다. 순정 피팅에서 대조할 수 있어요.') : ovLines(
+    compare('파일럿 버스트 DPS', f.pilotBurst || 0, ship.stockDps),
+    compare('터렛 버스트 DPS', f.turretBurst || 0, ship.turretDps),
+    compare('파일럿 지속 DPS', f.pilotDps || 0, ship.stockSus, 'warn'),
+    compare('터렛 지속 DPS', f.turretDps || 0, ship.turretSus, 'warn'),
+    ovLine('파일럿 일제 사격 피해', `${fmt(f.pilotAlpha || 0)} / ${fmt(ship.stockAlpha)}`),
+    ovLine('터렛 일제 사격 피해', `${fmt(f.turretAlpha || 0)} / ${fmt(ship.turretAlpha)}`));
+  el.innerHTML = ovNote('피팅 계산값 / 게임 덤프 순정값 · 인게임 실측 아님') + values
+    + ovNote('지속 DPS의 덤프 합계에는 공유 전력 풀 제한이 없어 동일 조건이 아닙니다. 일부 함선의 예비 실드와 파일럿·터렛 분류도 다릅니다. <a href="validation.html" target="_blank" rel="noopener">함선별 검증 보고서 ↗</a>');
 }
 
 function saveBuild() {
