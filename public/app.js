@@ -70,11 +70,32 @@ function weaponByClass(cls) {
       || null;
 }
 
+// 표시 시각은 현재 읽은 DB의 생성 시각. 패치 확인이나 사이트 배포 시각과 다르다.
+function renderFittingDataTimestamp(generated) {
+  const target = $('fittingDataTimestamp');
+  // build_db.py가 기록하는 UTC ISO 값만 사용한다. 구버전 DB는 시각을 추정하지 않는다.
+  const instant = typeof generated === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(generated)
+    ? new Date(generated) : null;
+  if (!instant || !Number.isFinite(instant.getTime()) || instant.toISOString() !== generated.replace('Z', '.000Z')) {
+    target.textContent = '확인 불가';
+    target.removeAttribute('datetime');
+    return;
+  }
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(instant);
+  const { year, month, day, hour, minute } = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  target.textContent = `${year}-${month}-${day} ${hour}:${minute} KST`;
+  target.dateTime = generated;
+}
+
 async function init() {
   $('status').textContent = 'DB 로딩 중…';
   const r = await fetch('db.json?v=150', {cache:'no-store'});
   if (!r.ok) throw new Error('DB HTTP ' + r.status);
   DB = await r.json();
+  renderFittingDataTimestamp(DB.meta?.generated);
   buildWeaponAliases();
   try { const rs = await fetch('ship_status.json?v=1', {cache:'no-store'}); if (rs.ok) SHIP_STATUS = await rs.json(); } catch (e) { /* 감사 파일 없으면 뱃지만 생략 */ }
   loadPatchStatus();
