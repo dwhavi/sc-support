@@ -74,6 +74,8 @@
 
 .pwr-head, .pwr-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px 8px; }
 .pwr-head h3 small { display: block; margin-top: 1px; color: var(--dim); font-size: 10px; font-weight: 500; }
+.pwr-subline { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-block-size: 14px; line-height: 14px; }
+#pwrFeedback { font-size: 10px; color: var(--dim); min-width: 0; }
 #pwrTotalBar { text-align: right; font-size: 10px; color: var(--dim); }
 #pwrTotalBar strong { font-size: 14px; }
 /* Match the empty and populated row heights so deltas never move the controls. */

@@ -16,7 +16,7 @@ function stats(ship, state = {}, build = {}) {
   ctx.__state = state; ctx.__build = build;
   return vm.runInContext(`curShip=__ship; FY=__slots; build=__build;
     pwr=Object.assign({segOff:{},grpOff:{},coolerSegs:{},coolerOff:{},poolSel:null},__state);
-    fitStats()`,ctx);
+    fitStats({ uncapped: true })`,ctx);
 }
 const ship = klass => db.ships.find(s=>s.class===klass);
 const near = (a,b,t=1e-6) => assert.ok(Math.abs(a-b)<t,`${a} != ${b}`);
@@ -54,7 +54,8 @@ s=stats(marauder,{poolSel:0});assert.equal(s.dps,0);assert.equal(s.dpsBurst,0);a
 s=stats(marauder,{grpOff:{weapon:true}});assert.equal(s.dps,0);
 assert.equal(s.perGroup.weapon.units,0);assert.equal(s.perGroup.weapon.maxUnits,4);
 // No stale pool slider may stop a later pip click increasing allocation.
-stats(marauder,{poolSel:1});vm.runInContext('setGroupUnits("weapon",4)',ctx);
+stats(marauder,{poolSel:1,segOff:{engine:3,radar:2},grpOff:{shield:true}});
+assert.equal(vm.runInContext('setGroupUnits("weapon",4)',ctx),true);
 near(vm.runInContext('fitStats().pool.selected',ctx),4);
 // Missing stock equipment and nested wing chains.
 s=stats(ship('AEGS_Javelin'));assert.equal(s.guns.length,22);
@@ -114,7 +115,7 @@ assert.ok(vm.runInContext("optionsFor('weapon',10).every(w=>w.class!=='HRST_Lase
 
 // The compact readouts distinguish missing, zero, off and partial output.
 ctx.__hull = marauder;
-const readout = () => vm.runInContext('pwrReadouts(fitStats(), __hull)',ctx);
+const readout = () => vm.runInContext('pwrReadouts(fitStats({ uncapped: true }), __hull)',ctx);
 const withCoolers = stats(marauder);
 assert.ok(withCoolers.perCooler.length >= 2);
 near(withCoolers.coolingMax, withCoolers.cooling);
@@ -130,3 +131,70 @@ assert.equal(vm.runInContext('pwrReadouts({ cooling: 0, coolingMax: 0, radars: [
 assert.equal(vm.runInContext('pwrReadouts({ cooling: 0, coolingMax: 0, radars: [] }, { cs: { X: null, Y: 0, Z: null } }).cs', ctx),0);
 assert.equal(vm.runInContext('pwrNumber(null)', ctx),'—');
 assert.equal(vm.runInContext('pwrNumber(0)', ctx),'0');
+
+// Active PWR budget uses installed generation, leaving the old max-demand
+// evaluation available for source comparisons and fitting optimizer decisions.
+const active = (hull, state = null, equip = {}) => {
+  stats(hull, {}, equip);
+  ctx.__saved = state;
+  return vm.runInContext('pwr=restorePwr(__saved); fitStats()',ctx);
+};
+let budgetedCount = 0;
+for (const hull of db.ships) {
+  const actual = active(hull);
+  const max = stats(hull);
+  assert.ok(actual.power <= actual.avail + 1e-7, hull.name);
+  near(actual.maxDemand,max.power);
+  assert.equal(actual.short,0);
+  assert.equal(actual.pwrManual,false);
+  if (max.short) budgetedCount++;
+  else {
+    near(actual.power,max.power); near(actual.dps,max.dps); near(actual.regen,max.regen);
+  }
+}
+assert.ok(budgetedCount > 100);
+const titan = ship('AEGS_Avenger_Titan');
+const automatic = active(titan);
+assert.equal(automatic.avail,15);
+near(automatic.maxDemand,25.1);
+assert.equal(automatic.power,15);
+const cols = (f) => ['coolers','lifeSupport','engine','shield','weapon','radar'].map(k => f.perGroup[k].units);
+assert.deepEqual(cols(automatic),[6,1,1,6,1,0]);
+assert.equal(automatic.perGroup.weapon.maxUnits,4);
+assert.equal(automatic.pwrMissing,false);
+// Reject raises at the limit, then allow a deliberate rebalance without
+// wasting the released pips or changing untouched groups.
+assert.equal(vm.runInContext('setGroupUnits("weapon",2,false)',ctx),false);
+assert.deepEqual(cols(vm.runInContext('fitStats()',ctx)),cols(automatic));
+assert.equal(vm.runInContext('setGroupUnits("shield",5,false)',ctx),true);
+assert.deepEqual(cols(vm.runInContext('fitStats()',ctx)),[6,1,1,5,1,0]);
+assert.equal(vm.runInContext('setGroupUnits("weapon",2,false)',ctx),true);
+const manual = vm.runInContext('fitStats()',ctx);
+assert.equal(manual.power,15);
+assert.equal(manual.pwrManual,true);
+assert.deepEqual(cols(manual),[6,1,1,5,2,0]);
+assert.ok(manual.dps>automatic.dps);
+assert.ok(manual.regen<automatic.regen);
+// Server/local use the same serialized power state. Off/on retains the value.
+assert.equal(vm.runInContext('editPwrColumn("weapon",false,{toggle:true})',ctx),true);
+assert.equal(vm.runInContext('fitStats().perGroup.weapon.units',ctx),0);
+const saved = vm.runInContext('JSON.parse(JSON.stringify(savedPwr()))',ctx);
+assert.equal(active(titan,saved).perGroup.weapon.units,0);
+assert.equal(vm.runInContext('editPwrColumn("weapon",false,{toggle:true})',ctx),true);
+assert.deepEqual(cols(vm.runInContext('fitStats()',ctx)),cols(manual));
+assert.deepEqual(cols(active(titan)),cols(automatic));
+const replacedPlant = slots.find(s=>s.slug===titan.slug && /powerplant/i.test(s.port.category)).port;
+const smallerPlant = db.powerplants.filter(c=>c.size===replacedPlant.maxSize && Number.isFinite(c.pwGen)).sort((a,b)=>a.pwGen-b.pwGen)[0];
+const reduced = active(titan,null,{[replacedPlant.id]:smallerPlant.class});
+assert.ok(reduced.avail<15 && reduced.power<=reduced.avail);
+assert.ok(reduced.perGroup.shield.units<automatic.perGroup.shield.units);
+assert.equal(reduced.perGroup.weapon.units,0);
+const none = active(titan,null,{[replacedPlant.id]:''});
+assert.equal(none.avail,0); assert.equal(none.power,0); assert.equal(none.pwrMissing,true);
+assert.equal(none.hp,0); assert.equal(none.dps,0);
+const legacy = active(titan,{segOff:{shield:5},grpOff:{radar:true},coolerSegs:{},coolerOff:{},poolSel:2});
+assert.equal(legacy.pwrManual,true);
+assert.equal(legacy.perGroup.radar.units,0);
+assert.equal(legacy.perGroup.shield.units,1);
+assert.ok(legacy.power<=legacy.avail);
+console.log(`${budgetedCount} underpowered stock fits now capped; priority, lower/zero generation, manual budget, legacy and save/reset passed.`);

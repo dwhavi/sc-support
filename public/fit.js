@@ -72,12 +72,12 @@
   const RANGE_T = { short: 1000, mid: 1800, long: 2600, any: 0 };
   const RANGE_KO = { short: '근거리 (~1km)', mid: '중거리 (~1.8km)', long: '원거리 (2.6km~)', any: '상관없음' };
   // ---------- 평가 ----------
-  const freshPwr = () => ({ segOff: {}, grpOff: {}, coolerSegs: {}, coolerOff: {}, poolSel: null });
+  const freshPwr = () => defaultPwr();
   function evalAsg(slots, asg, baseBuild) {
     const sb = build, sp = pwr;
     build = Object.assign({}, baseBuild, asg); pwr = freshPwr();
     let f;
-    try { f = fitStats(); } finally { build = sb; pwr = sp; }
+    try { f = fitStats({ uncapped: true }); } finally { build = sb; pwr = sp; }
     let em = 0, ir = 0;
     for (const s of slots) {
       const c = findComp(s.kind, curOf(s, asg));
