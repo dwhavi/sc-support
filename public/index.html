@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SC Support | Star Citizen 함선피팅·도감·채광</title>
-<link rel="stylesheet" href="fitting-overview.css?v=4">
+<link rel="stylesheet" href="fitting-overview.css?v=5">
 <style>
 :root{--bg:#0b0f14;--panel:#131a23;--line:#233041;--txt:#d7e1ec;--dim:#8aa0b4;--acc:#4cc2ff;--warn:#ffb454;--bad:#ff6b6b;--ok:#51d88a;--down:#5aa9ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,system-ui,"Noto Sans KR",sans-serif;font-size:14px}
@@ -501,10 +501,10 @@ body.cx-modal-open{overflow:hidden}
     </div>
     <p class="ov-note ov-empty" id="overviewEmpty">함선을 선택하면 화력, 실드, 전력과 항행 성능을 한눈에 볼 수 있어요.</p>
     <div id="overviewData" hidden>
-      <div class="ov-main" id="stats"></div>
       <div class="ov-instruments">
         <section id="pwrPanel" aria-labelledby="pwrTitle">
           <div class="pwr-head"><h3 id="pwrTitle">PWR <small>비행 모드</small></h3><div id="pwrTotalBar"></div></div>
+          <div id="pwrTotalDelta" class="pwr-total-delta"></div>
           <div class="pwr-sig-source">시그니처 · 순정</div>
           <div id="pwrSignature"></div>
           <div class="pwr-readouts">
@@ -519,6 +519,7 @@ body.cx-modal-open{overflow:hidden}
         </section>
         <section class="ov-shield" aria-labelledby="overviewShield"><h3 id="overviewShield">실드 피해 유형별 비교</h3><div id="shieldTank"></div></section>
       </div>
+      <div class="ov-main" id="stats"></div>
       <div class="ov-secondary">
         <section class="ov-module" aria-labelledby="overviewTravel"><h3 id="overviewTravel">양자항행</h3><div id="travelPanel"></div></section>
         <section class="ov-module" aria-labelledby="overviewMobility"><h3 id="overviewMobility">기동 <small>스톡</small></h3><div id="mobilityPanel"></div></section>
@@ -658,7 +659,7 @@ body.cx-modal-open{overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=1"></script>
 <script src="auth.js?v=1"></script>
-<script src="app.js?v=165"></script>
+<script src="app.js?v=166"></script>
 <script src="fit.js?v=11"></script>
 <script src="cloud.js?v=5"></script>
 <script src="codex.js?v=23"></script>

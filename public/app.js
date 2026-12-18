@@ -1238,7 +1238,8 @@ function renderPwrBlocks(f, ship) {
   const sig = (id, value, label, suffix = '') => `<div class="pwr-sig" title="${label}: ${fmt(value)}${suffix ? ' · ' + suffix + '축' : ''}">${pwrIcon(id)}<span><small>${id.toUpperCase()}${suffix ? ' · ' + suffix : ''}</small><strong aria-label="${label} ${fmt(value)}${suffix ? ' ' + suffix + '축' : ''}">${pwrNumber(value)}</strong></span></div>`;
   $('pwrSignature').innerHTML = sig('ir', ship.irTotal, '순정 적외선') + sig('em', ship.emTotal, '순정 전자기') + sig('cs', cs, '순정 단면적 최대', axis);
   const balance = f.short > 0 ? `<span class="bad">${fmt(f.short)}핍 부족</span>` : f.avail > 0 ? `<span>${fmt(f.avail - f.power)}핍 여유</span>` : '가용 전력 없음';
-  $('pwrTotalBar').innerHTML = `<div title="사용 / 가용 핍"><strong>${fmt(f.power)} / ${fmt(f.avail)}</strong> 핍</div><div class="pwr-balance">${balance}${ovDelta('power', '소모')}${ovDelta('avail', '가용')}</div>`;
+  $('pwrTotalBar').innerHTML = `<div title="사용 / 가용 핍"><strong>${fmt(f.power)} / ${fmt(f.avail)}</strong> 핍</div><div class="pwr-balance">${balance}</div>`;
+  $('pwrTotalDelta').innerHTML = ovDelta('power', '소모') + ovDelta('avail', '가용');
   $('pwrCoolingDetail').innerHTML = ovLines(ovLine('냉각 자원 출력', fmt(f.cooling), 'cooling'));
   $('pwrCooling').innerHTML = `${pwrIcon('coolers')}<span>냉각 출력</span><span class="pwr-meter" aria-hidden="true"><i style="width:${coolingPct ?? 0}%"></i></span><strong>${coolingPct == null ? '—' : coolingPct + '%'}</strong>`;
   $('pwrCooling').title = coolingPct == null ? '비교할 장착 쿨러의 최대 냉각 출력 데이터가 없습니다.' : '현재 냉각 출력 ÷ 장착 쿨러에 모두 최대 핍을 배분했을 때의 냉각 출력';
