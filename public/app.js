@@ -1216,25 +1216,36 @@ const ovUnit = (value, unit) => value == null ? '—' : `${fmt(value)} ${unit}`;
 const ovPct = (value, scale) => scale > 0 ? Math.max(0, Math.min(100, value / scale * 100)) : 0;
 
 function renderShieldTank(f) {
-  const el = $('shieldTank');
-  if (!f.hp) { el.innerHTML = ovNote('작동 중인 실드가 없어요.'); return; }
-  const rows = [];
-  for (const t of ['Physical', 'Energy', 'Distortion']) {
-    const a = f.shieldAbs[t];
-    if (!a || !a.n) continue;
-    const avg = a.sum / a.n;
-    const effHP = avg > 0 ? f.hp / avg : f.hp;
-    const sustain = avg > 0 ? f.regen / avg : f.regen;
-    const rng = a.min !== a.max ? ` (${(a.min*100).toFixed(0)}~${(a.max*100).toFixed(0)}%)` : '';
-    rows.push(`<section><h4>${OVERVIEW_DAMAGE[t]}</h4>${ovLines(
-      ovLine('실효 HP', fmt(effHP), 'shp_' + t),
-      ovLine('흡수율', `${(avg*100).toFixed(0)}%${rng}`, 'sha_' + t),
-      ovLine('선체 관통', `${((1 - avg)*100).toFixed(0)}%`),
-      ovLine('지속 흡수 상한', ovUnit(sustain, 'DPS'), 'shs_' + t))}</section>`);
+  const el = $('shieldTank'), details = $('shieldDetails');
+  if (!f.hp) {
+    el.innerHTML = ovNote('작동 중인 실드가 없어요.');
+    details.innerHTML = el.innerHTML;
+    return;
   }
-  el.innerHTML = (rows.length ? `<div class="ov-detail-lines">${rows.join('')}</div>` : ovNote('이 실드의 피해 유형별 흡수율 데이터가 없어요.'))
-    + ovNote(`재생 지연: 피격 후 <b>${fmt(f.damagedDelay)}초</b> · 다운 후 <b>${fmt(f.downedDelay)}초</b>. 지연 중 재생은 멈춥니다.`)
-    + ovNote('실효 HP는 실드가 깨질 때까지 받는 원시 피해(실드 HP ÷ 흡수율)입니다. 관통 피해는 선체에 들어갑니다.');
+  const types = ['Physical', 'Energy', 'Distortion'];
+  const values = types.map(type => {
+    const a = f.shieldAbs[type];
+    if (!a?.n) return { type, available: false };
+    const avg = a.sum / a.n;
+    return { type, available: true, avg,
+      hp: avg > 0 ? f.hp / avg : f.hp,
+      sustain: avg > 0 ? f.regen / avg : f.regen,
+      range: a.min !== a.max ? `${(a.min*100).toFixed(0)}~${(a.max*100).toFixed(0)}%` : '' };
+  });
+  if (!values.some(v => v.available)) {
+    el.innerHTML = ovNote('이 실드의 피해 유형별 흡수율 데이터가 없어요.');
+    details.innerHTML = el.innerHTML;
+    return;
+  }
+  const row = (label, cells) => `<tr><th scope="row">${label}</th>${values.map(v => `<td>${v.available ? cells(v) : '—'}</td>`).join('')}</tr>`;
+  el.innerHTML = `<table class="ov-shield-table" aria-labelledby="overviewShield"><thead><tr><td></td>${types.map(t => `<th scope="col">${OVERVIEW_DAMAGE[t]}</th>`).join('')}</tr></thead><tbody>
+    ${row('흡수율', v => `<strong>${fmt(v.avg*100)}%</strong>${ovDelta('sha_' + v.type)}<span class="ov-track" aria-hidden="true"><i style="width:${ovPct(v.avg, 1)}%"></i></span>${v.range ? `<small>범위 ${v.range}</small>` : ''}`)}
+    ${row('실효 HP', v => `<strong>${fmt(v.hp)}</strong>${ovDelta('shp_' + v.type)}`)}
+    </tbody></table>` + ovNote('실효 HP는 실드가 깨질 때까지 받는 원시 피해량입니다. 관통 피해는 선체에 들어갑니다.');
+  details.innerHTML = `<div class="ov-detail-lines">${values.filter(v => v.available).map(v => `<section><h4>${OVERVIEW_DAMAGE[v.type]}</h4>${ovLines(
+    ovLine('선체 관통', `${fmt((1 - v.avg)*100)}%`),
+    ovLine('지속 흡수 상한', ovUnit(v.sustain, 'DPS'), 'shs_' + v.type))}</section>`).join('')}</div>`
+    + ovNote(`실효 HP = 실드 HP ÷ 흡수율. 피격 후 ${fmt(f.damagedDelay)}초, 다운 후 ${fmt(f.downedDelay)}초 동안은 재생이 멈춥니다.`);
 }
 
 function renderTravel(f, ship) {
@@ -1242,36 +1253,33 @@ function renderTravel(f, ship) {
   const spd = qd && (qd.driveSpeed || qd.speed || 0);
   const t10 = qd ? (qd.t10gm ?? (spd > 0 ? 1e10 / spd : null)) : null;
   const spool = qd && (qd.spool ?? qd.cdSpool);
-  const stockTravel = ship.qt?.PortOlisarToArcCorpTime;
-  const speed = ship.ifcs;
-  const speeds = [['SCM', speed?.ScmSpeed], ['최고', speed?.MaxSpeed], ['부스트', speed?.BoostSpeedForward]]
-    .filter(([, v]) => v != null).map(([k,v]) => `${k} ${fmt(v)}`).join(' · ');
-  const a = ship.agility;
   $('travelPanel').innerHTML = ovLines(
     ovLine('10 Gm 이동', t10 == null ? '—' : `약 ${fmt(Math.round(t10))}초`, 'qdT10'),
     ovLine('양자항행 속도', f.qdspeed ? `${(f.qdspeed / 299792458 * 100).toFixed(1)}% c` : '—', 'qdspeedPct'),
-    ovLine('비행 속도 · 스톡', speeds ? `${speeds} m/s` : '—')) + (!qd ? ovNote('QD 미장착') : '');
-  $('flightDetails').innerHTML = `<section><h4>항행 · 기동</h4>${ovLines(
-    ovLine('스풀', ovUnit(spool, '초')),
+    ovLine('스풀', ovUnit(spool, '초'))) + (!qd ? ovNote('QD 미장착') : '');
+  const speed = ship.ifcs;
+  const a = ship.agility;
+  $('mobilityPanel').innerHTML = ovLines(
+    ovLine('SCM 속도', ovUnit(speed?.ScmSpeed, 'm/s')),
+    ovLine('최고 / 부스트', speed?.MaxSpeed != null || speed?.BoostSpeedForward != null ? `${fmt(speed?.MaxSpeed)} / ${fmt(speed?.BoostSpeedForward)} m/s` : '—'),
+    ovLine('회전 P / Y / R', a ? `${fmt(a.Pitch)} / ${fmt(a.Yaw)} / ${fmt(a.Roll)} °/s` : '—'),
+    ovLine('가속 주 / 기동', ship.accel?.Main != null || ship.accel?.Maneuver != null ? `${fmt(ship.accel.Main)} / ${fmt(ship.accel.Maneuver)} m/s²` : '—'));
+  $('flightDetails').innerHTML = `<section><h4>양자항행</h4>${ovLines(
     ovLine('연료 소비', ovUnit(qd?.fuelReq, 'SCU/Gm')),
-    ovLine('PO→Arc · 스톡', ovUnit(stockTravel, '초')),
-    ovLine('회전 P / Y / R · 스톡', a ? `${fmt(a.Pitch)} / ${fmt(a.Yaw)} / ${fmt(a.Roll)} °/s` : '—'),
-    ovLine('가속 주 / 기동 · 스톡', ship.accel?.Main != null ? `${fmt(ship.accel.Main)} / ${fmt(ship.accel.Maneuver)} m/s²` : '—'))}</section>`;
+    ovLine('PO→Arc · 스톡', ovUnit(ship.qt?.PortOlisarToArcCorpTime, '초')))}</section>`;
 }
 
 function renderMissiles(f) {
-  const el = $('mslPanel');
-  if (!f.mslCount) { el.innerHTML = ovNote('미사일 랙 없음'); return; }
   const r = f.mslRep || {};
   const by = Object.entries(f.mslBy || {});
-  el.innerHTML = ovLines(ovLine('총 피해', fmt(f.mslDmg), 'mslDmg'), ovLine('장탄 수', ovUnit(f.mslCount, '발')))
-    + ovNote('랙 용량 × 같은 크기의 대표 미사일 피해');
-  $('flightDetails').insertAdjacentHTML('beforeend', `<section><h4>대표 미사일</h4>${ovLines(
-    ovLine('이름', ovEsc(r.name || '—')),
+  $('flightDetails').insertAdjacentHTML('afterbegin', `<section><h4>미사일 피해 · 추정</h4>${!f.mslCount ? ovNote('미사일 랙 없음') : ovLines(
+    ovLine('총 피해', fmt(f.mslDmg), 'mslDmg'), ovLine('장탄 수', ovUnit(f.mslCount, '발')),
+    ovLine('대표 미사일', ovEsc(r.name || '—')),
     ovLine('락온', ovUnit(r.lockTime, '초')),
     ovLine('속도', ovUnit(r.speed, 'm/s')),
     ovLine('최대 사거리', ovUnit(r.rangeMax, 'm')),
-    ...by.map(([k, v]) => ovLine(`${OVERVIEW_DAMAGE[k] || ovEsc(k)} 피해 합계`, fmt(v))))}</section>`);
+    ...by.map(([k, v]) => ovLine(`${OVERVIEW_DAMAGE[k] || ovEsc(k)} 피해 합계`, fmt(v))))
+    + ovNote('랙 용량 × 같은 크기의 대표 미사일 피해')}</section>`);
 }
 
 // ---- 변화량 표시 (2026-11-27 기획안 1) ----

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SC Support | Star Citizen 함선피팅·도감·채광</title>
-<link rel="stylesheet" href="fitting-overview.css?v=1">
+<link rel="stylesheet" href="fitting-overview.css?v=2">
 <style>
 :root{--bg:#0b0f14;--panel:#131a23;--line:#233041;--txt:#d7e1ec;--dim:#8aa0b4;--acc:#4cc2ff;--warn:#ffb454;--bad:#ff6b6b;--ok:#51d88a;--down:#5aa9ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,system-ui,"Noto Sans KR",sans-serif;font-size:14px}
@@ -410,15 +410,16 @@ body.cx-modal-open{overflow:hidden}
     <p class="ov-note ov-empty" id="overviewEmpty">함선을 선택하면 화력, 실드, 전력과 항행 성능을 한눈에 볼 수 있어요.</p>
     <div id="overviewData" hidden>
       <div class="ov-main" id="stats"></div>
+      <section class="ov-module ov-shield" aria-labelledby="overviewShield"><h3 id="overviewShield">실드 피해 유형별 비교</h3><div id="shieldTank"></div></section>
       <div class="ov-secondary">
-        <section class="ov-module" aria-labelledby="overviewTravel"><h3 id="overviewTravel">양자항행 · 기동</h3><div id="travelPanel"></div></section>
-        <section class="ov-module" aria-labelledby="overviewMissiles"><h3 id="overviewMissiles">미사일 <small>추정</small></h3><div id="mslPanel"></div></section>
+        <section class="ov-module" aria-labelledby="overviewTravel"><h3 id="overviewTravel">양자항행</h3><div id="travelPanel"></div></section>
+        <section class="ov-module" aria-labelledby="overviewMobility"><h3 id="overviewMobility">기동 <small>스톡</small></h3><div id="mobilityPanel"></div></section>
         <section class="ov-module" aria-labelledby="overviewRadar"><h3 id="overviewRadar">시그니처 <small>스톡</small><span aria-hidden="true"> / </span>탐지 <small>추정</small></h3><div id="sigPanel"></div><div id="detectSummary"></div></section>
       </div>
       <div class="ov-details">
-        <details><summary>실드 흡수율 · 실효 HP</summary><div id="shieldTank" class="ov-detail-body"></div></details>
+        <details><summary>실드 관통률 · 지속 흡수 상한</summary><div id="shieldDetails" class="ov-detail-body"></div></details>
         <details><summary>탐지 조건 · 레이더 상세</summary><div id="detectPanel" class="ov-detail-body"></div></details>
-        <details><summary>항행 · 미사일 세부 수치</summary><div class="ov-detail-body ov-detail-lines" id="flightDetails"></div></details>
+        <details><summary>미사일 · 항행 세부 수치</summary><div class="ov-detail-body ov-detail-lines" id="flightDetails"></div></details>
         <details><summary>게임 덤프 순정값 대조</summary><div id="stockCheck" class="ov-detail-body"></div></details>
       </div>
     </div>
@@ -555,7 +556,7 @@ body.cx-modal-open{overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=1"></script>
 <script src="auth.js?v=1"></script>
-<script src="app.js?v=159"></script>
+<script src="app.js?v=160"></script>
 <script src="fit.js?v=11"></script>
 <script src="cloud.js?v=5"></script>
 <script src="codex.js?v=22"></script>

@@ -46,6 +46,16 @@
 .ov-power-line .bad { font-weight: 700; }
 .ov-power-link { border: 0; background: none; padding: 5px 0; color: var(--acc); font-size: 11px; text-align: left; }
 .ov-power-link:hover { background: none; text-decoration: underline; }
+.ov-shield { border-top: 1px solid var(--line); }
+.ov-shield-table { table-layout: fixed; }
+.ov-shield-table th, .ov-shield-table td { padding: 5px 8px; vertical-align: top; }
+.ov-shield-table th:first-child, .ov-shield-table thead td:first-child { width: 13%; padding-left: 0; }
+.ov-shield-table thead th { color: var(--txt); font-weight: 650; }
+.ov-shield-table td strong { color: var(--txt); font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.ov-shield-table td small { display: block; font-size: 10px; color: var(--dim); margin-top: 3px; overflow-wrap: anywhere; }
+.ov-shield-table td .ov-track { height: 4px; margin-top: 4px; }
+.ov-shield-table td span.dlt { display: inline-block; }
+.ov-shield-table tbody tr:last-child > * { border-bottom: 0; }
 .ov-details { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-top: 1px solid var(--line); }
 .ov-details > details { min-width: 0; }
 .ov-details > details + details { border-left: 1px solid var(--line); padding-left: 12px; }
@@ -77,6 +87,10 @@
   .ov-secondary > .ov-module { padding: 9px 0; border-left: 0; }
   .ov-secondary > .ov-module + .ov-module { border-top: 1px solid var(--line); }
   .ov-secondary h3 { margin-bottom: 2px; }
+  .ov-shield { padding: 10px 0; }
+  .ov-shield-table th, .ov-shield-table td { padding-inline: 4px; }
+  .ov-shield-table td strong { font-size: 13px; }
+  .ov-shield-table th:first-child, .ov-shield-table thead td:first-child { width: 23%; }
   .ov-details { grid-template-columns: 1fr; }
   .ov-details > details + details { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; }
   .ov-details details > summary { min-height: 44px; padding: 13px 0; }
