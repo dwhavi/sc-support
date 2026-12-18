@@ -21,7 +21,8 @@ let build = {}; // slotId -> component class
 // 인게임 캐패시터 삼각형은 '전력이 부족할 때만' 작동하는데, 여기서는 핍을 직접 빼는 방식이
 // 그 역할을 대신하므로 스로틀·삼각형 UI 는 두지 않는다.
 // 무기 풀: Erkul U()/Ln() — selected=min(poolSize, poolSel), poolRatio=min(1,selected/소모).
-let pwr = { segOff: {}, grpOff: {}, coolerSegs: {}, coolerOff: {}, poolSel: null };
+const defaultPwr = () => ({ segOff: {}, grpOff: {}, coolerSegs: {}, coolerOff: {}, poolSel: null });
+let pwr = defaultPwr();
 const PWR_GROUPS = [
   { id: 'weapon', icon: '🔫', label: '무기', kinds: ['weapon', 'turret', 'turretbase', 'mount'] },
   { id: 'engine', icon: '🚀', label: '추진', kinds: ['engine'] },
@@ -532,7 +533,7 @@ async function selectShip(slug) {
   curShip = slug;
   build = {};
   deltaBase = null; // 함선 전환 중에는 이전 함선 기준 변화량이 섞이지 않게 지운다
-  pwr.segOff = {}; pwr.grpOff = {}; pwr.coolerSegs = {}; pwr.coolerOff = {}; // 함선 변경 시 핍 배분 리셋
+  pwr = defaultPwr(); // 함선 변경 시 핍 배분 리셋
   
   // Load ship slots from local snapshot
   if (!window.SHIP_SLOTS) {
@@ -723,7 +724,7 @@ function renderSlots() {
   $('weaponSlots').innerHTML = specialNote + $('weaponSlots').innerHTML;
   const engSlots = FY.filter(h => slotKind(h) === 'engine');
   $('sysSlots').innerHTML = `<div class="slots-grid">${sys.map(h => slotHTML(h, slotKind(h))).join('')}</div>`
-    + (engSlots.length ? `<div class="sec-h">추진부 (고정 슬롯 · 전력은 PWR 패널 🚀 컬럼 참조)</div><div style="font-size:11px;color:var(--dim)">${engSummary(engSlots)}</div>` : '')
+    + (engSlots.length ? `<div class="sec-h">추진부 (고정 슬롯 · 전력은 전력 관리의 추진 아이콘 참조)</div><div style="font-size:11px;color:var(--dim)">${engSummary(engSlots)}</div>` : '')
     || '<p>시스템 슬롯 없음</p>';
   $('sysSlots').innerHTML = '<div style="padding:10px;border:1px solid var(--warn);margin-bottom:10px;font-size:12px">실드 HP·재생 및 파일럿/터렛 분류 일부는 덤프 집계와 차이가 남아 있습니다. <a style="color:var(--warn)" href="validation.html" target="_blank" rel="noopener">함선별 검증 차이 보고서</a>. 인게임 실측 검증은 하지 않았습니다.</div>' + $('sysSlots').innerHTML;
   document.querySelectorAll('button.comp-btn[data-cslot]').forEach(btn => {
@@ -874,7 +875,7 @@ function fitStats() {
   //   pw     : 소비 SPowerSegmentResourceUnit.units (실드1 Shimmer=1, 무기 1.2 등)
   //   pwGen  : 발전 SPowerSegmentResourceUnit.units (파워플랜트 10~25)
   //   블럭 수 = ceil(raw), 총량 계산은 raw. 값이 없으면 PowerDraw 추정 + estCount++.
-  const s = { dps: 0, alpha: 0, power: 0, output: 0, powerBase: 0, heat: 0, cooling: 0, hp: 0, regen: 0, guns: 0, qdspeed: 0, wregen: 0, avail: 0, short: 0, ppPips: 0, estCount: 0, shieldAbs: {}, downedDelay: 0, damagedDelay: 0, radars: [], fittedEm: null, fittedIr: null };
+  const s = { dps: 0, alpha: 0, power: 0, output: 0, powerBase: 0, heat: 0, cooling: 0, coolingMax: 0, hp: 0, regen: 0, guns: 0, qdspeed: 0, wregen: 0, avail: 0, short: 0, ppPips: 0, estCount: 0, shieldAbs: {}, downedDelay: 0, damagedDelay: 0, radars: [], fittedEm: null, fittedIr: null };
   const typeDps = {};
   const guns = [];
   const poolItems = []; // 에너지 무기 풀 스케일 대상 {c, sus, ratio}
@@ -1068,6 +1069,7 @@ function fitStats() {
     perGroup[it.grp].maxUnits += it.poolOff ? 0 : it.maxU;
     if (it.kind === 'cooler') {
       const minimum = Math.max(1, Math.round(it.maxU * (it.c.pwMinFrac || 1 / it.maxU)));
+      s.coolingMax += (it.c.rate || 0) * qnSpv(it.maxU, it.c.pranges);
       s.cooling += units >= minimum ? (it.c.rate || 0) * units / it.maxU * qnSpv(units, it.c.pranges) : 0;
       coolerList.push({ slotId, name: it.c.name || '', units, maxUnits: it.maxU, pwRaw: it.pwRaw, off: !!pwr.coolerOff[slotId], pranges: it.c.pranges || null });
     }
@@ -1192,13 +1194,6 @@ function fitStats() {
   return s;
 }
 
-// P1: 함선 스톡 배분 (db.json ships[].stockUsed, sim 그룹 id 기준).
-function stockFor(gid) {
-  const ship = (DB.ships || []).find(x => (x.slug === curShip || x.class === curShip)) || {};
-  const su = ship.stockUsed || {};
-  return su[gid] != null ? su[gid] : null;
-}
-
 // spviewer Qn() 그대로: e(인가 칸수)가 속한 Start 구간의 Modifier 반환.
 // pranges = [{s:Start, m:Modifier}] (db.json 단축형). 없으면 1.
 function qnSpv(units, pranges) {
@@ -1211,144 +1206,105 @@ function qnSpv(units, pranges) {
   return mod;
 }
 
-function pipCells(maxU, units, extraCls) {
-  // 셀은 아래→위로 센다: 가장 아래 칸이 1핍. data-pip = 그 칸을 눌렀을 때의 배분 핍 수.
-  const shown = Math.min(maxU, 24);
-  const onN = Math.min(units, shown);
-  const emptyN = Math.max(0, shown - onN);
-  let html = '';
-  for (let i = 0; i < emptyN; i++) html += `<div class="pip" data-pip="${shown - i}"></div>`;
-  for (let i = 0; i < onN; i++) html += `<div class="pip on${extraCls}" data-pip="${onN - i}"></div>`;
-  return html;
+// Compact, monochrome instrument icons. The adjacent control carries the accessible name.
+const PWR_ICON_PATH = {
+  ir: '<path d="M5 21c5-5-5-9 0-16m7 16c5-5-5-9 0-16m7 16c5-5-5-9 0-16"/>',
+  em: '<path d="m13 2-9 12h7l-1 8 10-12h-8z"/>',
+  cs: '<path d="m2 12 10-6 10 6-10 6zM8 12l4-2 4 2-4 2z"/>',
+  weapon: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1.5"/>',
+  engine: '<path d="m3 5 7 7-7 7m7-14 7 7-7 7m7-14 5 7-5 7"/>',
+  shield: '<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="M12 7v9m-4-5h8"/>',
+  radar: '<path d="M4 12a8 8 0 0 1 8 8M4 7a13 13 0 0 1 13 13M4 2a18 18 0 0 1 18 18"/><circle cx="4" cy="20" r="1"/>',
+  lifeSupport: '<path d="M20.8 4.6a5.2 5.2 0 0 0-7.4 0L12 6l-1.4-1.4a5.2 5.2 0 0 0-7.4 7.4L12 21l8.8-9A5.2 5.2 0 0 0 20.8 4.6Z"/><path d="M3 11h5l2-3 3 7 2-4h6"/>',
+  utility: '<path d="M4 7h16M4 12h16M4 17h16M8 4v6m8-1v6m-6-1v6"/>',
+  coolers: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M11 10C8 6 11 4 14 5m0 7c5-1 6 2 4 4m-7-2c-1 5-4 5-6 2"/>',
+  assist: '<path d="M9 3H3v6m12-6h6v6m0 6v6h-6m-6 0H3v-6"/><path d="M12 8v8m-4-4h8"/>',
+};
+const pwrIcon = id => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PWR_ICON_PATH[id]}</svg>`;
+const pwrNumber = n => !Number.isFinite(n) ? '—' : n >= 1000 ? `${fmt(n / 1000)}k` : fmt(n);
+
+function pwrReadouts(f, ship) {
+  const axes = ['X', 'Y', 'Z'].filter(k => Number.isFinite(ship.cs?.[k]));
+  const axis = axes.reduce((best, k) => !best || ship.cs[k] > ship.cs[best] ? k : best, null);
+  const coolingPct = f.coolingMax > 0 ? Math.round(Math.min(1, Math.max(0, f.cooling / f.coolingMax)) * 100) : null;
+  const working = f.radars.filter(r => !r.off && r.units > 0);
+  const ranges = working.map(r => r.c.detection?.AimAssist?.DistanceMaxAssignment).filter(Number.isFinite);
+  const aim = ranges.length ? `${fmt(Math.max(...ranges))} m` : f.radars.length && !working.length ? '꺼짐' : '—';
+  return { axis, cs: axis ? ship.cs[axis] : null, coolingPct, aim };
 }
 
-function renderPwrBlocks() {
-  // Erkul-style 8 power columns: stacked pip blocks + group icon toggle.
-  // 칸 클릭 = 그 칸까지만 배분 (아래에서 센 수). 같은 칸 다시 클릭 = 1핍 감소.
-  // 아이콘 클릭 = 그룹 전체 OFF/ON. 쿨러는 슬롯별 개별 컬럼. 핍=실제 게임값 ceil(pw).
-  const f = fitStats();
-  // Erkul 컬럼 순서: weapon → engine → shield → qdrive → radar → lifeSupport,
-  // 그리고 쿨러는 집계하지 않고 **슬롯마다 개별 컬럼**으로 마지막에 붙인다.
-  // 빈 계통(maxU=0)은 컬럼 자체를 숨긴다 — 아이콘 자리 차지 방지.
-  const famCols = PWR_GROUPS.filter(g => g.id !== 'coolers').filter(g => (f.perGroup[g.id].maxUnits || 0) > 0).map(g => {
-    const pg = f.perGroup[g.id];
-    const maxU = pg.maxUnits, units = pg.units;
-    const off = !!pwr.grpOff[g.id];
-    const over = f.short > 0; // 전력 오버: 게이지에 초과 표시
-    // OFF 계통도 핍 칸은 그대로 보이게: 전체 칸을 회색(grp-off)으로 채운다.
-    const blocks = pipCells(maxU, off ? maxU : units, (off ? ' grp-off' : '') + (over && !off && units > 0 ? ' over' : ''));
-    const num = maxU > 0 ? `<div class="pip-num">${off ? 0 : units}</div>` : '';
-    const noData = maxU === 0;
-    const qn = qnSpv(off ? 0 : units, pg.pranges);
-    const spvTxt = (!off && pg.pranges)
-      ? `<div class="pwr-w" style="opacity:.65" title="spviewer Qn: ${units}x${qn}">Qn ${fmt(pg.spv)}</div>` : '';
-    const stock = stockFor(g.id);
-    const stockTxt = (stock != null && !noData)
-      ? `<div class="pwr-w" style="opacity:.55" title="스톡 배분 (게임 덤프 UsedSegmentsGrouped)">S ${fmt(stock)}</div>` : '';
-    // 무기 캐패시터 줄 (Erkul Ln/U, 기존 🔋 풀 컬럼 흡수): 에너지 무기 있을 때만.
-    // 클릭 = 풀 핍 직접 조절 (줄 클릭 위치로 근접 칸 추정).
-    let capTxt = '';
-    if (g.id === 'weapon' && !off && !noData && f.pool && f.pool.size != null && f.pool.size !== -1) {
-      const pool = f.pool;
-      const pu = Math.round(pool.selected);
-      const pct = pool.consumption > 0 ? Math.round(pool.ratio * 100) : 100;
-      capTxt = `<div class="pwr-w capline" data-cap="1" style="color:var(--acc);cursor:pointer" title="무기 캐패시터: 에너지 무기 출력 비율 ${pct}% (선택 ${pu}/${pool.size}핍). 줄 클릭=그 위치까지 풀 배분">🔋 ${pu}/${pool.size} · ${pct}%</div>`;
-    }
-    const useTxt = noData ? '<div class="pwr-w">—</div>'
-      : `<div class="pwr-w use-line">${off ? 'OFF' : units + '/' + maxU + '핍'}<span class="dlt" data-delta="grp_${g.id}"></span></div>`;
-    const sub = `<div class="pwr-w">${off ? '' : fmt(pg.power) + 'p'}</div>` + spvTxt + stockTxt + capTxt;
-    const tip = noData
-      ? `${g.label}: 이 함선에 해당 슬롯이 없거나 전력 데이터가 게임 덤프에 없음`
-      : `${g.label}: 칸 클릭=그 칸까지 배분(아래부터), 같은 칸 재클릭=1핍 감소, 아이콘=계통 전체 ON/OFF`;
-    return `<div class="pwr-col${off ? ' off' : ''}${noData ? ' nodata' : ''}" data-grp="${g.id}" title="${tip}">`
-      + `<div class="pwr-ico" data-ico="${g.id}">${g.icon}</div>`
-      + useTxt
-      + sub
-      + `<div class="pips bottom">${blocks}</div>` + `</div>`;
-  }).join('');
+function renderPwrBlocks(f, ship) {
+  $('pwrEmpty').hidden = !!ship;
+  $('pwrContent').hidden = !ship;
+  $('pwrTotalBar').hidden = !ship;
+  if (!ship) return;
+  const { axis, cs, coolingPct, aim } = pwrReadouts(f, ship);
+  const sig = (id, value, label, suffix = '') => `<div class="pwr-sig" title="${label}: ${fmt(value)}${suffix ? ' · ' + suffix + '축' : ''}">${pwrIcon(id)}<span><small>${id.toUpperCase()}${suffix ? ' · ' + suffix : ''}</small><strong aria-label="${label} ${fmt(value)}${suffix ? ' ' + suffix + '축' : ''}">${pwrNumber(value)}</strong></span></div>`;
+  $('pwrSignature').innerHTML = sig('ir', ship.irTotal, '순정 적외선') + sig('em', ship.emTotal, '순정 전자기') + sig('cs', cs, '순정 단면적 최대', axis);
+  $('pwrTotalBar').innerHTML = `<span>사용 / 가용</span><strong${f.short > 0 ? ' class="bad"' : ''}>${fmt(f.power)} / ${fmt(f.avail)}<small> 핍</small></strong>${f.short > 0 ? `<small class="bad">${fmt(f.short)}핍 부족</small>` : ''}`;
+  $('pwrCooling').innerHTML = `${pwrIcon('coolers')}<span>냉각 출력</span><span class="pwr-meter" aria-hidden="true"><i style="width:${coolingPct ?? 0}%"></i></span><strong>${coolingPct == null ? '—' : coolingPct + '%'}</strong>`;
+  $('pwrCooling').title = coolingPct == null ? '비교할 장착 쿨러의 최대 냉각 출력 데이터가 없습니다.' : '현재 냉각 출력 ÷ 장착 쿨러에 모두 최대 핍을 배분했을 때의 냉각 출력';
+  $('pwrAim').innerHTML = `${pwrIcon('assist')}<span>조준 보조</span><strong>${aim}</strong>`;
 
-  const coolerCols = (f.perCooler || []).map(cc => {
-    const off = !!pwr.coolerOff[cc.slotId];
-    const units = off ? 0 : cc.units;
-    const maxU = cc.maxUnits;
-    // OFF 쿨러도 핍 칸 유지: 전체 칸을 회색(grp-off)으로 채운다.
-    const blocks = pipCells(maxU, off ? maxU : units, off ? ' grp-off' : '');
-    const useTxt = `<div class="pwr-w use-line">${off ? 'OFF' : units + '/' + maxU + '핍'}<span class="dlt" data-delta="cool_${cc.slotId}"></span></div>`;
-    const draw = maxU > 0 ? cc.pwRaw * units / maxU : 0;
-    const cqn = qnSpv(off ? 0 : units, cc.pranges);
-    const cspv = units * cqn;
-    const cspvTxt = (!off && cc.pranges)
-      ? `<div class="pwr-w" style="opacity:.65" title="spviewer Qn: ${units}x${cqn}">Qn ${fmt(cspv)}</div>` : '';
-    const sub = `<div class="pwr-w">${off ? 'OFF' : fmt(draw) + 'p'}</div>` + cspvTxt;
-    const key = 'cooler:' + cc.slotId;
-    return `<div class="pwr-col${off ? ' off' : ''}" data-grp="${key}" title="쿨러 ${cc.name}: 칸 클릭=그 칸까지 배분(아래부터), 같은 칸 재클릭=1핍 감소, 아이콘=개별 ON/OFF">`
-      + `<div class="pwr-ico" data-ico="coolers">❄️</div>`
-      + useTxt
-      + sub
-      + `<div class="pips bottom">${blocks}</div>` + `</div>`;
-  }).join('');
-
-  $('pwrBlocks').innerHTML = famCols + coolerCols;
-  // 하단 사용/가용 핍 합계 막대 (기획안 6-1) — 왼쪽 요약 열의 전력 막대와 별개로 PWR 패널에도 표시
-  const tb = $('pwrTotalBar');
-  if (tb) {
-    const tpct = f.avail > 0 ? f.power / f.avail * 100 : 0;
-    tb.innerHTML = f.avail > 0
-      ? `<div style="font-size:11px" class="${f.short > 0 ? 'bad' : tpct > 85 ? 'warn' : 'ok'}">사용 ${fmt(f.power)} / 가용 ${fmt(f.avail)}핍 (${tpct.toFixed(0)}%)${f.short > 0 ? ` — ⚠️ ${fmt(f.short)}핍 부족` : ''}</div><div class="bar"><i style="width:${Math.min(100, tpct)}%;background:${f.short > 0 ? 'var(--bad)' : tpct > 85 ? 'var(--warn)' : 'var(--ok)'}"></i></div>`
-      : '';
-  }
-  document.querySelectorAll('.pwr-col').forEach(el => {
-    el.addEventListener('click', e => {
-      const grp = el.dataset.grp;
-      let k = NaN;
-      const pip = e.target.closest('.pip');
-      if (pip) k = parseInt(pip.dataset.pip, 10);
-      else if (e.target.closest('.pips')) {
-        // 터치 게이트 확장: 칸 사이 빈틈 클릭 → 클릭 높이로 가장 가까운 칸 추정.
-        const cells = [...el.querySelectorAll('.pip')];
-        if (cells.length) {
-          const r = el.querySelector('.pips').getBoundingClientRect();
-          const frac = 1 - (e.clientY - r.top) / Math.max(1, r.height); // 아래=1
-          k = Math.max(1, Math.min(cells.length, Math.ceil(frac * cells.length)));
-        }
-      }
-      if (grp.startsWith('cooler:')) { // 쿨러는 슬롯 단위 컬럼
-        const slotId = grp.slice(7);
-        if (e.target.closest('.pwr-ico')) pwr.coolerOff[slotId] = !pwr.coolerOff[slotId];
-        else if (!isNaN(k)) setCoolerUnits(slotId, k);
-        else return; // 핍·아이콘 밖 클릭은 무시
-        updateStats();
-        return;
-      }
-      if (e.target.closest('.capline') && grp === 'weapon') { // 무기 캐패시터 줄: 풀 핍 조절
-        const pool = fitStats().pool;
-        if (!pool || pool.size == null || pool.size === -1) return;
-        // 줄 클릭 위치 → 풀 핍 추정 (줄 너비 비례)
-        let pk = NaN;
-        const r = e.target.closest('.capline').getBoundingClientRect();
-        const frac = r.width > 0 ? 1 - (e.clientX - r.left) / r.width : 1;
-        pk = Math.max(1, Math.min(pool.size, Math.round(frac * pool.size)));
-        if (!isNaN(pk)) {
-          const cur = Math.round(pool.selected);
-          pwr.poolSel = (cur === pk) ? Math.max(0, pk - 1) : pk;
-          pwr.segOff.weapon = 0;
-        }
-        updateStats();
-        return;
-      }
-      if (e.target.closest('.pwr-ico')) {
-        pwr.grpOff[grp] = !pwr.grpOff[grp]; // 아이콘 = 그룹 전체 토글 (Erkul powerToggle)
-      } else if (!isNaN(k)) {
-        setGroupUnits(grp, k); // 칸 클릭 = 그 칸까지 직접 배분
-      } else {
-        return;
-      }
-      updateStats();
-    });
+  const cols = PWR_GROUPS.filter(g => g.id !== 'coolers' && g.id !== 'qdrive' && f.perGroup[g.id].maxUnits > 0).map(g => ({
+    key: g.id, icon: g.id, label: g.label, delta: 'grp_' + g.id, off: !!pwr.grpOff[g.id], ...f.perGroup[g.id],
+  }));
+  for (const [i, cc] of f.perCooler.entries()) cols.push({
+    ...cc, key: 'cooler:' + cc.slotId, icon: 'coolers', index: i + 1, label: `쿨러 ${i + 1} · ${cc.name}`, delta: 'cool_' + cc.slotId, off: !!pwr.coolerOff[cc.slotId],
   });
+  const blocks = $('pwrBlocks');
+  const focus = blocks.contains(document.activeElement) ? document.activeElement : null;
+  const focusGrp = focus?.closest('.pwr-col')?.dataset.grp;
+  const focusKind = focus?.classList.contains('pips') ? '.pips' : '.pwr-ico';
+  // Every pip stays addressable. Short stacks are bottom-aligned; tall stacks pack their cells more tightly.
+  const cellHeight = Math.max(4, Math.min(12, Math.floor(82 / Math.max(1, ...cols.map(c => c.maxUnits)))));
+  blocks.style.setProperty('--pip-cell', `${cellHeight}px`);
+  blocks.innerHTML = cols.map(({ key, icon, label, delta, off, units, maxUnits, index }) => {
+    const name = ovEsc(label);
+    const cells = Array.from({ length: maxUnits }, (_, i) => {
+      const k = maxUnits - i;
+      return `<span class="pip${k <= units && !off ? ' filled' : ''}" data-pip="${k}" aria-hidden="true"></span>`;
+    }).join('');
+    return `<div class="pwr-col${off ? ' off' : ''}" data-grp="${ovEsc(key)}">
+      <div class="pwr-numbers"><b>${off ? 'OFF' : units}</b><span>/${maxUnits}</span></div>
+      <div class="pips" role="slider" tabindex="0" aria-orientation="vertical" aria-label="${name} 전력 배분" aria-valuemin="0" aria-valuemax="${maxUnits}" aria-valuenow="${units}" aria-valuetext="${off ? '꺼짐' : units + '핍'}" title="${name} · ${off ? '꺼짐' : units + '/' + maxUnits + '핍'}">${cells}</div>
+      <button type="button" class="pwr-ico" aria-label="${name} 전원" aria-pressed="${!off}" title="${name} 전원 ${off ? '켜기' : '끄기'}">${pwrIcon(icon)}${index ? `<small aria-hidden="true">${index}</small>` : ''}</button>
+      <span class="pwr-delta dlt" data-delta="${ovEsc(delta)}"></span></div>`;
+  }).join('') || '<p class="pwr-empty">전력 배분 데이터가 있는 계통이 없어요.</p>';
+  const rendered = [...blocks.querySelectorAll('.pwr-col')];
+  rendered.forEach((el, i) => {
+    const { key, off, units, maxUnits } = cols[i];
+    const isCooler = key.startsWith('cooler:');
+    const id = isCooler ? key.slice(7) : key;
+    const stack = el.querySelector('.pips');
+    const change = (next, repeat = false) => {
+      (isCooler ? setCoolerUnits : setGroupUnits)(id, next, repeat);
+      updateStats();
+    };
+    el.querySelector('.pwr-ico').onclick = () => {
+      if (isCooler) pwr.coolerOff[id] = !off;
+      else pwr.grpOff[id] = !off;
+      updateStats();
+    };
+    stack.onclick = e => {
+      const cell = e.target.closest('[data-pip]');
+      if (cell) change(Number(cell.dataset.pip), true);
+    };
+    stack.oncontextmenu = e => {
+      e.preventDefault();
+      if (!off && units > 0) change(units - 1);
+    };
+    stack.onkeydown = e => {
+      const next = { ArrowUp: units + 1, ArrowRight: units + 1, ArrowDown: units - 1, ArrowLeft: units - 1, Home: 0, End: maxUnits }[e.key];
+      if (next == null) return;
+      e.preventDefault();
+      if (Math.max(0, Math.min(maxUnits, next)) !== units) change(next);
+    };
+  });
+  rendered.find(el => el.dataset.grp === focusGrp)?.querySelector(focusKind)?.focus({ preventScroll: true });
 }
 
-function setGroupUnits(grp, k) {
+function setGroupUnits(grp, k, repeat = true) {
   // 칸 클릭: 계통에 k핍을 배분한다 (아래에서 k번째 칸).
   // 같은 수를 다시 누르면 1핍 줄여 토글처럼 느껴지게 한다 (인게임 감각).
   // 꺼져 있던 계통을 칸 클릭으로 되살릴 때는 '같은 값 감소' 규칙을 적용하지 않는다
@@ -1359,19 +1315,19 @@ function setGroupUnits(grp, k) {
   const maxU = pg.maxUnits;
   if (!maxU) return;
   let next = Math.max(0, Math.min(maxU, k));
-  if (!wasOff && pg.units === next) next = Math.max(0, next - 1);
+  if (repeat && !wasOff && pg.units === next) next = Math.max(0, next - 1);
   if (grp === 'weapon') pwr.poolSel = null;
   pwr.segOff[grp] = maxU - next; // segOff = 꺼진 핍 수 (그룹 총량 기준)
 }
 
-function setCoolerUnits(slotId, k) {
+function setCoolerUnits(slotId, k, repeat = true) {
   // 쿨러 슬롯도 같은 규칙: k핍 배분, 같은 수 재클릭 시 1핍 감소.
   const wasOff = !!pwr.coolerOff[slotId];
   pwr.coolerOff[slotId] = false;
   const cc = (fitStats().perCooler || []).find(x => x.slotId === slotId);
   if (!cc) return;
   let next = Math.max(0, Math.min(cc.maxUnits, k));
-  if (!wasOff && cc.units === next) next = Math.max(0, next - 1);
+  if (repeat && !wasOff && cc.units === next) next = Math.max(0, next - 1);
   pwr.coolerSegs[slotId] = next;
 }
 
@@ -1563,6 +1519,11 @@ function renderOverviewMain(f) {
     <div class="ms"><div class="k">전력 핍</div><div class="v${f.short > 0 ? ' bad' : ''}">${fmt(f.power)} / ${fmt(f.avail)}${ovDelta('power')}</div></div>`;
 }
 
+$('pwrReset')?.addEventListener('click', () => {
+  pwr = defaultPwr();
+  updateStats();
+});
+
 function updateStats() {
   const f = fitStats();
   window.__fitCache = f;
@@ -1570,7 +1531,7 @@ function updateStats() {
   $('overviewData').hidden = !ship;
   $('overviewEmpty').hidden = !!ship;
   $('deltaBar').hidden = !ship;
-  renderPwrBlocks();
+  renderPwrBlocks(f, ship);
   if (!ship) return;
   renderOverviewMain(f);
   renderTravel(f, ship);
@@ -1757,7 +1718,7 @@ function loadBuild() {
 }
 function resetBuild() {
   build = {};
-  pwr = { segOff: {}, grpOff: {}, coolerSegs: {}, coolerOff: {}, poolSel: null };
+  pwr = defaultPwr();
   renderSlots(); updateStats();
 }
 
