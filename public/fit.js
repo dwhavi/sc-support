@@ -710,7 +710,7 @@
       <div class="sec-h">🛒 어디서 살까</div>
       <div class="fit-list">${SHOPS && (r.plan.stops.length || r.plan.missing.length) ? planHTML(r.plan) : (r.plan.missing.length ? '<div class="warn">구매처 데이터를 불러오지 못했습니다.</div>' : '<div class="fit-dim">새로 살 부품 없음.</div>')}</div>
       <div class="fit-note">${shopNote()}</div>`}
-      <div class="fit-foot"><button id="fitApply" class="fit-go">✅ 이 빌드 적용</button><button id="fitCopy">📋 쇼핑 리스트 복사</button><button id="fitTpl">💾 템플릿 저장</button></div>`;
+      <div class="fit-foot"><button id="fitApply" class="fit-go" title="이 빌드 적용">피팅 적용</button><button id="fitCopy" title="쇼핑 리스트 복사">목록 복사</button><button id="fitTpl">템플릿 저장</button></div>`;
     el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { RES.sel = b.dataset.t; opt.preset = b.dataset.t; saveOpt(); drawFitForm(); });
     $q('fitApply').disabled = blocked || !r.changes.length;
     $q('fitTpl').disabled = blocked;
