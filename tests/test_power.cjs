@@ -139,6 +139,20 @@ const active = (hull, state = null, equip = {}) => {
   ctx.__saved = state;
   return vm.runInContext('pwr=restorePwr(__saved); fitStats()',ctx);
 };
+// Scramble the installed row order and vary the budget to prove the preset's
+// priority is explicit, including both coolers, and utilities come last.
+const expectedOrder = ['lifeSupport','cooler:a','cooler:b','radar','shield','engine','weapon','utility'];
+ctx.__priorityRows = ['utility','weapon','engine','shield','radar','cooler:a','cooler:b','lifeSupport'].map(key => ({key,target:1,steps:[1],cost:n=>n}));
+for (let budget = 0; budget <= expectedOrder.length; budget++) {
+  ctx.__budget = budget;
+  const { units, requested } = vm.runInContext('planPwr(__priorityRows, __budget, false)',ctx);
+  assert.equal(requested,expectedOrder.length);
+  assert.deepEqual(expectedOrder.filter(key => units[key] === 1),expectedOrder.slice(0,budget));
+}
+// A remaining pip can go to the next group if the higher-priority group lacks
+// enough pips to reach its first selectable operating level.
+ctx.__priorityRows = [{key:'radar',target:2,steps:[2],cost:n=>n}, {key:'shield',target:2,steps:[1,2],cost:n=>n}];
+assert.equal(vm.runInContext('planPwr(__priorityRows,1,false).units.shield',ctx),1);
 let budgetedCount = 0;
 for (const hull of db.ships) {
   const actual = active(hull);
@@ -159,20 +173,20 @@ assert.equal(automatic.avail,15);
 near(automatic.maxDemand,25.1);
 assert.equal(automatic.power,15);
 const cols = (f) => ['coolers','lifeSupport','engine','shield','weapon','radar'].map(k => f.perGroup[k].units);
-assert.deepEqual(cols(automatic),[6,1,1,6,1,0]);
+assert.deepEqual(cols(automatic),[6,1,0,3,0,5]);
 assert.equal(automatic.perGroup.weapon.maxUnits,4);
-assert.equal(automatic.pwrMissing,false);
+assert.equal(automatic.pwrMissing,true); // No engine reserve ahead of radar and shields.
 // Reject raises at the limit, then allow a deliberate rebalance without
 // wasting the released pips or changing untouched groups.
-assert.equal(vm.runInContext('setGroupUnits("weapon",2,false)',ctx),false);
+assert.equal(vm.runInContext('setGroupUnits("weapon",1,false)',ctx),false);
 assert.deepEqual(cols(vm.runInContext('fitStats()',ctx)),cols(automatic));
-assert.equal(vm.runInContext('setGroupUnits("shield",5,false)',ctx),true);
-assert.deepEqual(cols(vm.runInContext('fitStats()',ctx)),[6,1,1,5,1,0]);
-assert.equal(vm.runInContext('setGroupUnits("weapon",2,false)',ctx),true);
+assert.equal(vm.runInContext('setGroupUnits("shield",2,false)',ctx),true);
+assert.deepEqual(cols(vm.runInContext('fitStats()',ctx)),[6,1,0,2,0,5]);
+assert.equal(vm.runInContext('setGroupUnits("weapon",1,false)',ctx),true);
 const manual = vm.runInContext('fitStats()',ctx);
 assert.equal(manual.power,15);
 assert.equal(manual.pwrManual,true);
-assert.deepEqual(cols(manual),[6,1,1,5,2,0]);
+assert.deepEqual(cols(manual),[6,1,0,2,1,5]);
 assert.ok(manual.dps>automatic.dps);
 assert.ok(manual.regen<automatic.regen);
 // Server/local use the same serialized power state. Off/on retains the value.
