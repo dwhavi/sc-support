@@ -1481,9 +1481,13 @@ const ovPct = (value, scale) => scale > 0 ? Math.max(0, Math.min(100, value / sc
 
 function renderShieldTank(f) {
   const el = $('shieldTank'), details = $('shieldDetails');
+  $('shieldStats').innerHTML = `<dl class="ov-shield-stats">
+    <div><dt>기본 실드 HP</dt><dd><strong>${fmt(f.hp)}</strong>${ovDelta('hp')}</dd></div>
+    <div><dt>초당 재생</dt><dd><strong>${ovUnit(f.regen, 'HP/s')}</strong>${ovDelta('regen')}</dd></div>
+  </dl>` + (f.hp ? ovNote(`재생 지연: 피격 ${fmt(f.damagedDelay)}초 · 다운 ${fmt(f.downedDelay)}초`) : ovNote('작동 중인 실드가 없어요.'));
   if (!f.hp) {
-    el.innerHTML = ovNote('작동 중인 실드가 없어요.');
-    details.innerHTML = el.innerHTML;
+    el.innerHTML = '';
+    details.innerHTML = ovNote('작동 중인 실드가 없어요.');
     return;
   }
   const types = ['Physical', 'Energy', 'Distortion'];
@@ -1501,10 +1505,10 @@ function renderShieldTank(f) {
     details.innerHTML = el.innerHTML;
     return;
   }
-  el.innerHTML = `<ul class="ov-shield-types">${values.map(v => `<li>
-    <h4>${OVERVIEW_DAMAGE[v.type]}</h4>
+  el.innerHTML = `<h4 class="ov-shield-caption">피해 유형별 비교</h4><ul class="ov-shield-types">${values.map(v => `<li>
+    <h5>${OVERVIEW_DAMAGE[v.type]}</h5>
     <dl>
-      <div><dt>흡수율</dt><dd>${v.available ? `<strong>${fmt(v.avg*100)}%</strong>${ovDelta('sha_' + v.type)}<span class="ov-track" aria-hidden="true"><i style="width:${ovPct(v.avg, 1)}%"></i></span>${v.range ? `<small>범위 ${v.range}</small>` : ''}` : '—'}</dd></div>
+      <div><dt>흡수율</dt><dd>${v.available ? `<strong>${fmt(v.avg*100)}%</strong>${ovDelta('sha_' + v.type)}<span class="ov-track" aria-hidden="true"><i style="width:${ovPct(v.avg, 1)}%"></i></span><small class="ov-shield-range">${v.range ? `범위 ${v.range}` : ''}</small>` : '—'}</dd></div>
       <div><dt>실효 HP</dt><dd>${v.available ? `<strong>${fmt(v.hp)}</strong>${ovDelta('shp_' + v.type)}` : '—'}</dd></div>
     </dl></li>`).join('')}</ul>`;
   details.innerHTML = `<div class="ov-detail-lines">${values.filter(v => v.available).map(v => `<section><h4>${OVERVIEW_DAMAGE[v.type]}</h4>${ovLines(
@@ -1611,7 +1615,7 @@ function deltaSetBaseline(label) {
 }
 window.deltaSetBaseline = deltaSetBaseline;
 
-function renderOverviewMain(f) {
+function renderFirepower(f) {
   const burst = f.dpsBurst || 0;
   const maxDps = Math.max(f.dps, burst);
   const dpsTitle = f.hasSustain ? '지속' : '총 DPS';
@@ -1619,22 +1623,13 @@ function renderOverviewMain(f) {
     .map(([t, n]) => `${OVERVIEW_DAMAGE[t] || ovEsc(t)} ${fmt(n)}`).join(' · ');
   const chartRow = (label, value, cls = '', delta) => `<div class="ov-chart-row"><span>${label}</span><span class="ov-track" aria-hidden="true"><i class="${cls}" style="width:${ovPct(value, maxDps)}%"></i></span><b>${fmt(value)}${ovDelta(delta)}</b></div>`;
   $('stats').innerHTML = `
-    <section class="ov-module">
-      <h3>화력</h3>
-      <div class="ov-big"><strong>${fmt(f.dps)}</strong><small>${f.hasSustain ? '지속 DPS' : '총 DPS'}</small>${ovDelta('dps')}</div>
-      <div class="ov-chart" role="group" aria-label="DPS 비교, 두 막대는 같은 눈금">
-        ${chartRow(dpsTitle, f.dps)}${chartRow('버스트', burst, 'ov-burst', 'dpsBurst')}
-      </div>
-      ${ovLines(ovLine('일제 사격 피해 (α)', `${fmt(f.alpha)} · ${f.guns.length}문`, 'alpha'))}
-      ${typeLine ? ovNote(`${f.hasSustain ? '지속 DPS' : 'DPS'} 유형별: ${typeLine}`) : ''}
-      ${FY.some(h => h.category === 'special_weapon') ? '<p class="ov-note ov-warning">특수 빔 제외 · 무장 슬롯 안내 참고</p>' : ''}
-    </section>
-    <section class="ov-module">
-      <h3>실드</h3>
-      <div class="ov-big"><strong>${fmt(f.hp)}</strong><small>HP</small>${ovDelta('hp')}</div>
-      ${ovLines(ovLine('초당 재생', ovUnit(f.regen, 'HP/s'), 'regen'))}
-      ${f.hp ? ovNote(`재생 지연: 피격 ${fmt(f.damagedDelay)}초 · 다운 ${fmt(f.downedDelay)}초`) : ovNote('작동 중인 실드 없음')}
-    </section>`;
+    <div class="ov-big"><strong>${fmt(f.dps)}</strong><small>${f.hasSustain ? '지속 DPS' : '총 DPS'}</small>${ovDelta('dps')}</div>
+    <div class="ov-chart" role="group" aria-label="DPS 비교, 두 막대는 같은 눈금">
+      ${chartRow(dpsTitle, f.dps)}${chartRow('버스트', burst, 'ov-burst', 'dpsBurst')}
+    </div>
+    ${ovLines(ovLine('일제 사격 피해 (α)', `${fmt(f.alpha)} · ${f.guns.length}문`, 'alpha'))}
+    ${typeLine ? ovNote(`${f.hasSustain ? '지속 DPS' : 'DPS'} 유형별: ${typeLine}`) : ''}
+    ${FY.some(h => h.category === 'special_weapon') ? '<p class="ov-note ov-warning">특수 빔 제외 · 무장 슬롯 안내 참고</p>' : ''}`;
   $('mstats').innerHTML = `
     <div class="ms"><div class="k">${f.hasSustain ? '지속 DPS' : '총 DPS'}</div><div class="v">${fmt(f.dps)}${ovDelta('dps')}</div></div>
     <div class="ms"><div class="k">실드 HP</div><div class="v">${fmt(f.hp)}${ovDelta('hp')}</div></div>
@@ -1655,7 +1650,7 @@ function updateStats() {
   $('deltaBar').hidden = !ship;
   if (!ship) return;
   renderPwrBlocks(f, ship);
-  renderOverviewMain(f);
+  renderFirepower(f);
   renderTravel(f, ship);
   renderShieldTank(f);
   renderMissiles(f);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SC Support | Star Citizen 함선피팅·도감·채광</title>
-<link rel="stylesheet" href="fitting-overview.css?v=8">
+<link rel="stylesheet" href="fitting-overview.css?v=9">
 <style>
 :root{--bg:#0b0f14;--panel:#131a23;--line:#233041;--txt:#d7e1ec;--dim:#8aa0b4;--acc:#4cc2ff;--warn:#ffb454;--bad:#ff6b6b;--ok:#51d88a;--down:#5aa9ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,system-ui,"Noto Sans KR",sans-serif;font-size:14px}
@@ -517,12 +517,18 @@ body.cx-modal-open{overflow:hidden}
             <button type="button" class="pwr-reset" id="pwrReset" title="장착 부품은 유지하고 우선순위 자동 배분으로 되돌립니다" aria-label="전력 배분 초기화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6"/></svg><span>초기화</span></button>
           </div>
         </section>
-        <section class="ov-shield" aria-labelledby="overviewShield"><h3 id="overviewShield">실드 피해 유형별 비교</h3><div id="shieldTank"></div></section>
+        <section class="ov-shield" aria-labelledby="overviewShield">
+          <h3 id="overviewShield">실드</h3>
+          <div id="shieldStats"></div>
+          <div id="shieldTank"></div>
+        </section>
       </div>
-      <div class="ov-main" id="stats"></div>
+      <div class="ov-main">
+        <section class="ov-module" aria-labelledby="overviewFire"><h3 id="overviewFire">화력</h3><div id="stats"></div></section>
+        <section class="ov-module" aria-labelledby="overviewMobility"><h3 id="overviewMobility">기동 <small>스톡</small></h3><div id="mobilityPanel"></div></section>
+      </div>
       <div class="ov-secondary">
         <section class="ov-module" aria-labelledby="overviewTravel"><h3 id="overviewTravel">양자항행</h3><div id="travelPanel"></div></section>
-        <section class="ov-module" aria-labelledby="overviewMobility"><h3 id="overviewMobility">기동 <small>스톡</small></h3><div id="mobilityPanel"></div></section>
         <section class="ov-module" aria-labelledby="overviewRadar"><h3 id="overviewRadar">시그니처 <small>스톡</small><span aria-hidden="true"> / </span>탐지 <small>추정</small></h3><div id="sigPanel"></div><div id="detectSummary"></div></section>
       </div>
       <div class="ov-details">
@@ -659,7 +665,7 @@ body.cx-modal-open{overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=1"></script>
 <script src="auth.js?v=1"></script>
-<script src="app.js?v=170"></script>
+<script src="app.js?v=171"></script>
 <script src="fit.js?v=12"></script>
 <script src="cloud.js?v=6"></script>
 <script src="codex.js?v=23"></script>
