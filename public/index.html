@@ -331,7 +331,9 @@ body.cx-modal-open{overflow:hidden}
 .cr-dialog::backdrop{background:rgba(3,7,12,.78)}body:has(.cr-dialog[open]){overflow:hidden}
 .cr-dialog-head{position:sticky;top:0;z-index:1;display:flex;align-items:flex-start;gap:8px;background:var(--panel);border-bottom:1px solid var(--line);padding:12px}
 .cr-dialog-head h3{margin:0;overflow-wrap:anywhere}.cr-dialog-head button{flex:none}
-#crDetail{padding:12px;overflow-wrap:anywhere}#crDetail h4{margin:16px 0 6px;font-size:14px;color:var(--acc)}
+.cr-mission-route{display:inline-flex;align-items:center;min-height:36px;padding:5px 9px;margin-bottom:9px;border:1px solid var(--line);border-radius:8px;color:var(--acc);text-decoration:none}
+.cr-mission-route:hover,.cr-mission-route:focus-visible{border-color:var(--acc)}
+#crDetail,.cr-mission-detail{padding:12px;overflow-wrap:anywhere}#crDetail h4{margin:16px 0 6px;font-size:14px;color:var(--acc)}
 .cr-req,.cr-mission{margin:0;padding:0;list-style:none}.cr-req .cr-req{padding-left:8px;border-left:1px solid var(--line);margin:4px 0 8px}
 .cr-req li{padding:3px 0}.cr-req small{color:var(--dim)}
 .cr-mission a{display:block;padding:9px;margin:5px 0;text-decoration:none;color:var(--txt);border:1px solid var(--line);border-radius:8px;background:#0e141c}
@@ -554,9 +556,9 @@ body.cx-modal-open{overflow:hidden}
 <script src="cloud.js?v=5"></script>
 <script src="codex.js?v=22"></script>
 <script src="mission_bp.js?v=1"></script>
-<script src="missions.js?v=5"></script>
+<script src="missions.js?v=6"></script>
 <script src="crafting_categories.js?v=3"></script>
-<script src="crafting_codex.js?v=4"></script>
+<script src="crafting_codex.js?v=5"></script>
 <script src="mining.js?v=5"></script>
 </body>
 </html>

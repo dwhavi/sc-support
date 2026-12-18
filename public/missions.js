@@ -19,7 +19,7 @@
   const SYS = [['Stanton', '스탠턴'], ['Pyro', '파이로'], ['Nyx', '닉스']];
   const sysKo = id => (SYS.find(s => s[0] === id) || [id, id])[1];
 
-  let DATA = null, KO = {}, TITLE_KO = {}, buildTask = null, infoTask = null, routed = null;
+  let DATA = null, KO = {}, TITLE_KO = {}, buildTask = null, infoTask = null, detailTask = null, routed = null;
   let BPX = null, bpSel = null;
   let sys = 'Stanton', cat = 'all', q = '', onlyBp = false, giver = 'all';
 
@@ -211,8 +211,7 @@
   }
   window.msCloseModal = closeModal; // 사이트 공통: 바깥 영역 클릭 닫기 훅
   window.msDismissRoute = () => { if (routed) closeModal(); };
-  function openModal(m) {
-    closeModal();
+  function missionDetail(m) {
     const rows = [];
     const row = (k, v) => { if (v) rows.push(`<tr><td>${k}</td><td>${v}</td></tr>`); };
     row('분류', esc(m.c) + (m.n > 1 ? ` · 같은 미션 변형 ${m.n}개(지역·조건별 계약 묶음)` : ''));
@@ -229,13 +228,18 @@
     if (m.loc && m.loc.length) row('수락 가능 지역', esc(m.loc.join(', ')));
     if (m.fl && m.fl.length) row('특이사항', esc(m.fl.join(' · ')));
     if (m.tm) row('소요 시간(데이터 기준)', m.tm[0] === m.tm[1] ? m.tm[0] + '분' : m.tm[0] + ' ~ ' + m.tm[1] + '분');
+    return `<div class="cx-d-sub"><b>${esc(m.c)}</b> · ${esc((m.g || []).join(', ') || '발주처 데이터 없음')}</div>
+      ${descBlock(m)}
+      <table class="cx-d-table">${rows.join('')}</table>
+      <div class="cx-sub ms-note">출처: ${esc(DATA.meta.source)} · 게임 버전 ${esc(DATA.meta.gameVersion)}. 게임 파일 추출 값이라 실제 패치·서버 상태에 따라 다를 수 있습니다. 값이 없는 항목은 '데이터 없음'이며 추정값이 아닙니다.</div>`;
+  }
+
+  function openModal(m) {
+    closeModal();
     const d = document.createElement('div');
     d.id = 'msModal'; d.className = 'cx-modal-back';
     d.innerHTML = `<div class="cx-modal panel" role="dialog" aria-modal="true" aria-labelledby="msModalTitle"><h3><span class="ms-modal-title" id="msModalTitle">${titleOf(m)}</span><button class="modal-x cx-close" id="msClose" aria-label="닫기">✕</button></h3>
-      <div class="cx-d-sub"><b>${esc(m.c)}</b> · ${esc((m.g || []).join(', ') || '발주처 데이터 없음')}</div>
-      ${descBlock(m)}
-      <table class="cx-d-table">${rows.join('')}</table>
-      <div class="cx-sub ms-note">출처: ${esc(DATA.meta.source)} · 게임 버전 ${esc(DATA.meta.gameVersion)}. 게임 파일 추출 값이라 실제 패치·서버 상태에 따라 다를 수 있습니다. 값이 없는 항목은 '데이터 없음'이며 추정값이 아닙니다.</div></div>`;
+      ${missionDetail(m)}</div>`;
     document.body.appendChild(d); document.body.classList.add('cx-modal-open');
     d.querySelectorAll('[data-bpn]').forEach(s => { s.classList.add('ms-bpn'); s.title = '이 청사진을 주는 다른 미션 검색'; s.style.cursor = 'pointer'; s.onclick = ev => { if (ev.target.closest('.ms-bplink')) return; searchBp(s.dataset.bpn); }; });
     if (m.bp && m.bp.length && window.cxBpLinks) {
@@ -266,14 +270,57 @@
     });
     return infoTask;
   };
+  function loadMissionDetail() {
+    if (!detailTask) detailTask = Promise.all([
+      window.missionInfo(), getJSON('missions_ko.json?v=1').catch(() => ({}))
+    ]).then(([info, descriptions]) => {
+      DATA = info.data;
+      TITLE_KO = info.titles;
+      KO = descriptions.ko || {};
+    }).catch(error => { detailTask = null; throw error; });
+    return detailTask;
+  }
+
+  // Native dialog stays above the still-open blueprint dialog in the browser's top layer.
+  window.msOpenCraftingPreview = function (id, trigger, parent) {
+    if (!/^[0-9a-f]{20}$/.test(id) || !parent.open || $('crMissionDialog')) return false;
+    const top = parent.scrollTop;
+    const d = document.createElement('dialog');
+    d.id = 'crMissionDialog'; d.className = 'cx-modal panel cr-dialog';
+    d.setAttribute('aria-labelledby', 'crMissionTitle');
+    d.innerHTML = `<div class="cr-dialog-head"><h3 id="crMissionTitle">미션 상세</h3>
+      <button class="modal-x" type="button" aria-label="닫기" autofocus>✕</button></div>
+      <div class="cr-mission-detail"><a class="cr-mission-route" href="#mission/${id}">미션도감에서 보기 →</a>
+      <div id="crMissionBody"><p class="cx-sub" role="status">미션 데이터를 불러오는 중…</p></div></div>`;
+    const closeButton = d.querySelector('button');
+    closeButton.onclick = () => d.close();
+    d.addEventListener('click', e => {
+      if (e.target !== d) return;
+      const r = d.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX >= r.right || e.clientY < r.top || e.clientY >= r.bottom) d.close();
+    });
+    d.addEventListener('close', () => {
+      d.remove();
+      if (!parent.open) return;
+      if (trigger.isConnected) trigger.focus({ preventScroll: true });
+      parent.scrollTop = top;
+    }, { once: true });
+    document.body.appendChild(d);
+    d.showModal();
+    closeButton.focus({ preventScroll: true });
+    const body = d.querySelector('#crMissionBody');
+    loadMissionDetail().then(() => {
+      if (!d.open) return;
+      const mission = DATA.items.find(m => m.id === id);
+      if (!mission) { body.textContent = '미션을 찾을 수 없습니다.'; return; }
+      d.querySelector('h3').innerHTML = titleOf(mission);
+      body.innerHTML = missionDetail(mission);
+    }).catch(() => { if (d.open) body.textContent = '미션 데이터를 불러오지 못했습니다. 닫은 뒤 다시 시도해 주세요.'; });
+    return true;
+  };
+
   async function build() {
-    const info = await window.missionInfo();
-    DATA = info.data;
-    TITLE_KO = info.titles;
-    try {
-      const rk = await fetch('missions_ko.json?v=1', { cache: 'no-store' });
-      if (rk.ok) KO = (await rk.json()).ko || {};
-    } catch (e) { KO = {}; }
+    await loadMissionDetail();
     renderSysTabs();
     renderTabs();
     $('msSearch').oninput = () => { q = $('msSearch').value.trim().toLowerCase(); render(); };

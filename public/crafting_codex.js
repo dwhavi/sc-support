@@ -173,9 +173,9 @@
       const translated = m.t && missionData.titles[m.t];
       const systems = m.sys?.map(s => koSystems[s] || s).join(' · ') || `지역 ${MISSING}`;
       const chances = ch?.length ? ch.map(n => `${fmt.format(n * 100)}%`).join(' / ') : MISSING;
-      return `<li><a href="#mission/${id}"><b>${esc(title)}</b>${translated ? `<span class="ms-title-ko">${esc(translated)}</span>` : ''}
+      return `<li><a href="#mission/${id}" data-cr-mission="${id}"><b>${esc(title)}</b>${translated ? `<span class="ms-title-ko">${esc(translated)}</span>` : ''}
         <small>${esc(m.c || MISSING)} · ${esc((m.g || []).join(', ') || `발주처 ${MISSING}`)} · ${esc(systems)}</small>
-        <small>청사진 보상 묶음 확률: ${chances} · 미션 상세 보기 →</small></a></li>`;
+        <small>청사진 보상 묶음 확률: ${chances} · 미션 상세 보기</small></a></li>`;
     }).filter(Boolean);
     if (!links.length) return `<p class="cx-sub">${MISSING}</p>`;
     return `<p class="cx-sub">확률은 보상 묶음 기준이며, 개별 청사진 획득률과 다를 수 있습니다.</p>
@@ -282,6 +282,11 @@
       const dialog = $('crDialog');
       $('crClose').onclick = () => dialog.close();
       dialog.addEventListener('click', e => {
+        const trigger = e.target.closest('[data-cr-mission]');
+        if (!trigger || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        if (window.msOpenCraftingPreview?.(trigger.dataset.crMission, trigger, dialog)) e.preventDefault();
+      });
+      dialog.addEventListener('click', e => {
         if (e.target !== dialog) return;
         const r = dialog.getBoundingClientRect();
         if (e.clientX < r.left || e.clientX >= r.right || e.clientY < r.top || e.clientY >= r.bottom) dialog.close();
@@ -292,5 +297,9 @@
       $('crMeta').textContent = '청사진 데이터를 불러오지 못했습니다. 탭을 다시 열어 주세요.';
     });
   };
-  window.craftingHide = () => { if ($('crDialog').open) $('crDialog').close(); };
+  window.craftingHide = () => {
+    const mission = $('crMissionDialog');
+    if (mission?.open) mission.close();
+    if ($('crDialog').open) $('crDialog').close();
+  };
 })();
