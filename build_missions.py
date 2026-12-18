@@ -11,6 +11,7 @@
 import json, glob, os, re, sys, collections, subprocess, hashlib
 
 from scripts.build_crafting_codex import crafting_codex
+from scripts.crafting_equipment import equipment_index
 
 def find_scunpacked():
     if len(sys.argv) > 1:
@@ -22,7 +23,7 @@ def find_scunpacked():
         if os.path.isdir(os.path.join(p, 'contracts')): return p
     # 없으면 계약·항성계·청사진 파일만 sparse clone
     tgt = 'scunpacked-data'
-    print('scunpacked-data clone 중 (contracts + starmap + blueprints)...')
+    print('scunpacked-data clone 중 (contracts + starmap + blueprints + items)...')
     subprocess.run(['git', 'clone', '--filter=blob:none', '--no-checkout', '--depth', '1',
                     'https://github.com/StarCitizenWiki/scunpacked-data.git', tgt], check=True)
     subprocess.run(['git', '-C', tgt, 'sparse-checkout', 'init', '--cone'], check=True)
@@ -388,8 +389,10 @@ def main():
         },
         'items': out,
     }
+    with open(os.path.join(root, 'items.json'), encoding='utf-8') as fp:
+        equipment = equipment_index(json.load(fp))
     with open(os.path.join(root, 'blueprints.json'), encoding='utf-8') as fp:
-        craft = crafting_codex(json.load(fp), craft_rewards, ver, actual)
+        craft = crafting_codex(json.load(fp), craft_rewards, ver, actual, equipment)
     os.makedirs('public', exist_ok=True)
     craft_path = 'public/crafting_blueprints.json'
     with open(craft_path, 'w', encoding='utf-8') as fp:

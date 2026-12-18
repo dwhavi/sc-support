@@ -1,5 +1,7 @@
 """Project the pinned LIVE blueprint recipes for 제작도감; no inferred recipe values."""
 
+from scripts.crafting_equipment import equipment_basics
+
 
 def requirement(node):
     """Preserve the recipe tree, including selection counts and distinct units."""
@@ -18,7 +20,8 @@ def requirement(node):
     return {dst: node[src] for src, dst in keys.items() if src in node}
 
 
-def crafting_codex(blueprints, rewards, version, sha):
+def crafting_codex(blueprints, rewards, version, sha, equipment=None):
+    equipment = equipment or {}
     items = []
     all_ids = set()
     for blueprint in blueprints:
@@ -38,6 +41,12 @@ def crafting_codex(blueprints, rewards, version, sha):
                 't': output.get('Type')}
         if output.get('Subtype') not in (None, '', 'UNDEFINED'):
             item['s'] = output['Subtype']
+        source_item = equipment.get(output.get('UUID'))
+        if source_item and source_item.get('type') != output.get('Type'):
+            raise ValueError(f'청사진 장비 유형 불일치: {bid}')
+        info = equipment_basics(output, (source_item or {}).get('stdItem'))
+        if info:
+            item['eq'] = info
         if (blueprint.get('Availability') or {}).get('Default') is True:
             item['d'] = True
         tiers = []

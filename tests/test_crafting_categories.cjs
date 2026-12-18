@@ -29,3 +29,13 @@ test('uses actual armor subtype, recognizes source firearm class, and keeps unkn
   assert.deepEqual(classify({t: null, k: 'BP_CRAFT_COOL_S04_CNOU_Pioneer'}), ['other', 'unknown']);
   assert.deepEqual(classify({t: 'SomeNewType'}), ['other', 'unknown']);
 });
+
+test('personal ammo filters keep dual-mode and attachments distinct', () => {
+  const { ammoOf, ammoLabel } = require('../public/crafting_categories.js');
+  assert.equal(ammoOf({t: 'WeaponAttachment', eq: {ammo: 'energy'}}), null);
+  assert.equal(ammoOf({t: 'WeaponPersonal'}), 'unknown-ammo');
+  const weapons = items.filter(b => b.t === 'WeaponPersonal');
+  for (const b of weapons) assert.ok(ammoLabel.has(ammoOf(b)), b.id);
+  for (const b of weapons.filter(b => b.k.startsWith('none_rifle_multi_01'))) assert.equal(ammoOf(b), 'both');
+  for (const b of weapons.filter(b => b.k.startsWith('utfl_crossbow_ballistic_01'))) assert.equal(ammoOf(b), 'ballistic');
+});

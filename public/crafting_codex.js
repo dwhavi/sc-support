@@ -15,10 +15,38 @@
   const koSystems = { Stanton: '스탠턴', Pyro: '파이로', Nyx: '닉스' };
   const typeOf = b => koTypes[b.t] || b.t || MISSING;
   const fmt = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 12 });
+  const statFmt = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
   let data, byId, searchIndex, results, limit = PAGE_SIZE, loadTask, wired = false;
   let missionData, missionError, currentId;
-  let categoryCounts, group = 'all', chip = 'all';
+  let categoryCounts, ammoCounts, group = 'all', chip = 'all', ammo = 'all';
   const titleOf = b => b.n || b.k || MISSING;
+
+  const roles = new Map([['Civilian', '민수'], ['Military', '군용'], ['Competition', '레이싱'],
+    ['Stealth', '스텔스'], ['Industrial', '산업']]);
+  const statLabels = [
+    ['damage', '발당 피해', ''], ['rpm', '연사', ' rpm'], ['capacity', '탄창', '발'],
+    ['burst', '순간 DPS', ''], ['power', '출력', '핍'], ['cooling', '냉각량', ''],
+    ['shield', '실드 HP', ''], ['regen', '재생', ' HP/s'], ['cooldown', '재사용', '초'],
+    ['time10gm', '10 Gm 이동', '초'], ['optimal', '최적 거리', ' m'], ['slots', '모듈 슬롯', '개'],
+    ['charges', '사용 횟수', '회'], ['duration', '지속', '초'], ['salvage', '회수 속도', '배'],
+    ['efficiency', '회수 효율', '배'], ['range', '최대 거리', ' m'],
+  ];
+  function equipmentDetails(b) {
+    const e = b.eq;
+    if (!e) return '';
+    const grade = e.grade === 'Bespoke' ? '전용' : e.grade ? `${e.grade}등급` : '';
+    const description = [e.maker, e.role && (roles.get(e.role) || e.role), grade, e.type].filter(Boolean);
+    const stats = statLabels.filter(([key]) => Number.isFinite(e[key])).map(([key, label, unit]) =>
+      `<span><span>${label}</span> <b>${statFmt.format(e[key])}${unit}</b></span>`).join('');
+    return `${description.length ? `<span class="cx-sub cr-equip-text">${description.map(esc).join(' · ')}</span>` : ''}
+      ${stats ? `<span class="cx-sub cr-equip-stats">${stats}</span>` : ''}`;
+  }
+  function equipmentBadge(b) {
+    const { ammoOf, ammoLabel } = window.CraftingCategories;
+    const tag = ammoOf(b);
+    if (tag) return `<span class="cr-mark cr-ammo-${tag}">${esc(ammoLabel.get(tag))}</span>`;
+    return Number.isFinite(b.eq?.size) ? `<span class="cr-mark">S${fmt.format(b.eq.size)}</span>` : '';
+  }
 
   function categoryButton(id, label, count, selected, style) {
     return `<button type="button" class="${style}${selected ? ' on' : ''}" data-cr-filter="${id}" aria-pressed="${selected}">${esc(label)} <span class="n">${count.toLocaleString('ko-KR')}</span></button>`;
@@ -38,22 +66,37 @@
       active.chips.filter(([id]) => categoryCounts.has(id)).map(([id, label]) =>
         categoryButton(id, label, categoryCounts.get(id), chip === id, 'chip')).join('');
   }
+  function renderAmmo() {
+    const box = $('crAmmo');
+    box.hidden = group !== 'personal' || !ammoCounts.size;
+    box.innerHTML = box.hidden ? '' : '<span class="cr-filter-label">탄종</span>' +
+      categoryButton('all', '전체', categoryCounts.get('personal'), ammo === 'all', 'chip') +
+      window.CraftingCategories.ammoOptions.filter(([id]) => ammoCounts.has(id)).map(([id, label]) =>
+        categoryButton(id, label, ammoCounts.get(id), ammo === id, 'chip')).join('');
+  }
   function buildFilters() {
     categoryCounts = new Map();
+    ammoCounts = new Map();
     for (const row of searchIndex) {
       for (const key of [row.group, row.chip]) categoryCounts.set(key, (categoryCounts.get(key) || 0) + 1);
+      if (row.ammo) ammoCounts.set(row.ammo, (ammoCounts.get(row.ammo) || 0) + 1);
     }
     $('crGroups').innerHTML = categoryButton('all', '전체', searchIndex.length, group === 'all', 'ms-sys-btn') +
       window.CraftingCategories.groups.filter(({ id }) => categoryCounts.has(id)).map(({ id, label }) =>
         categoryButton(id, label, categoryCounts.get(id), group === id, 'ms-sys-btn')).join('');
     renderChips();
+    renderAmmo();
     $('crCategories').hidden = false;
   }
 
   function match() {
-    const query = $('crSearch').value;
-    const scoped = group === 'all' ? searchIndex : searchIndex.filter(r => r.group === group && (chip === 'all' || r.chip === chip));
-    results = query.trim() ? window.MissionBp.search(scoped, query) : scoped;
+    const tokens = $('crSearch').value.trim().split(/\s+/).filter(Boolean);
+    const sizes = group === 'ship' ? tokens.filter(token => /^s\d+$/i.test(token)) : [];
+    const query = tokens.filter(token => !sizes.includes(token)).join(' ');
+    const scoped = group === 'all' ? searchIndex : searchIndex.filter(r => r.group === group &&
+      (chip === 'all' || r.chip === chip) && (ammo === 'all' || r.ammo === ammo) &&
+      sizes.every(size => r.item.eq?.size === Number(size.slice(1))));
+    results = query ? window.MissionBp.search(scoped, query) : scoped;
     limit = PAGE_SIZE;
     $('crGrid').replaceChildren();
     renderMore();
@@ -64,7 +107,8 @@
     const shown = Math.min(limit, results.length);
     grid.insertAdjacentHTML('beforeend', results.slice(grid.childElementCount, shown).map(({ item: b, duplicate }) =>
       `<button type="button" class="cx-card" data-cr-id="${esc(b.id)}" aria-haspopup="dialog">
-        <span class="cx-cat">${esc(typeOf(b))}</span><span class="cx-name">${esc(titleOf(b))}</span>
+        <span class="cx-cat cr-type">${esc(typeOf(b))} ${equipmentBadge(b)}</span><span class="cx-name">${esc(titleOf(b))}</span>
+        ${equipmentDetails(b)}
         ${duplicate || !b.n ? `<span class="cx-sub">${esc(duplicate ? b.k : '아이템 이름 데이터 없음')}</span>` : ''}
         <span class="cx-sub">${b.m?.length ? `보상 미션 ${b.m.length}개` : b.d ? '기본 해금' : '보상 미션 데이터 없음'}</span>
       </button>`).join(''));
@@ -137,18 +181,21 @@
 
   async function load() {
     $('crMeta').textContent = '청사진 데이터 불러오는 중…';
-    const response = await fetch('crafting_blueprints.json?v=1', { cache: 'no-store' });
+    const response = await fetch('crafting_blueprints.json?v=2', { cache: 'no-store' });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     data = await response.json();
     byId = new Map(data.items.map(b => [b.id, b]));
     const norm = window.MissionBp.norm;
-    const { classify, labelFor } = window.CraftingCategories;
+    const { classify, labelFor, ammoOf, ammoLabel } = window.CraftingCategories;
     const counts = new Map();
     data.items.forEach(b => { const key = norm(titleOf(b)); counts.set(key, (counts.get(key) || 0) + 1); });
     searchIndex = data.items.map(b => {
       const name = titleOf(b), key = norm(name);
       const [group, chip] = classify(b);
-      return { item: b, name, key, group, chip, hay: norm(`${name} ${b.k || ''} ${typeOf(b)} ${labelFor(chip)} ${window.MissionBp.koTags(name)}`),
+      const ammo = ammoOf(b);
+      const ammoText = ammo === 'both' ? '실탄 에너지' : ammoLabel.get(ammo) || '';
+      const size = Number.isFinite(b.eq?.size) ? `S${b.eq.size}` : '';
+      return { item: b, name, key, group, chip, ammo, hay: norm(`${name} ${b.k || ''} ${typeOf(b)} ${labelFor(chip)} ${ammoText} ${size} ${b.eq?.maker || ''} ${window.MissionBp.koTags(name)}`),
         duplicate: counts.get(key) > 1, missions: b.m || [] };
     });
     buildFilters();
@@ -163,8 +210,10 @@
         if (!button) return;
         group = button.dataset.crFilter;
         chip = 'all';
+        ammo = 'all';
         markSelected('crGroups', group);
         renderChips();
+        renderAmmo();
         match();
       });
       $('crChips').addEventListener('click', e => {
@@ -172,6 +221,13 @@
         if (!button) return;
         chip = button.dataset.crFilter;
         markSelected('crChips', chip);
+        match();
+      });
+      $('crAmmo').addEventListener('click', e => {
+        const button = e.target.closest('[data-cr-filter]');
+        if (!button) return;
+        ammo = button.dataset.crFilter;
+        markSelected('crAmmo', ammo);
         match();
       });
       $('crGrid').addEventListener('click', e => {
