@@ -55,7 +55,7 @@ s=stats(marauder,{grpOff:{weapon:true}});assert.equal(s.dps,0);
 assert.equal(s.perGroup.weapon.units,0);assert.equal(s.perGroup.weapon.maxUnits,4);
 // No stale pool slider may stop a later pip click increasing allocation.
 stats(marauder,{poolSel:1,segOff:{engine:3,radar:2},grpOff:{shield:true}});
-assert.equal(vm.runInContext('setGroupUnits("weapon",4)',ctx),true);
+assert.equal(vm.runInContext('editPwrColumn("weapon",false,{k:4})',ctx),true);
 near(vm.runInContext('fitStats().pool.selected',ctx),4);
 // Missing stock equipment and nested wing chains.
 s=stats(ship('AEGS_Javelin'));assert.equal(s.guns.length,22);
@@ -178,11 +178,11 @@ assert.equal(automatic.perGroup.weapon.maxUnits,4);
 assert.equal(automatic.pwrMissing,true); // No engine reserve ahead of radar and shields.
 // Reject raises at the limit, then allow a deliberate rebalance without
 // wasting the released pips or changing untouched groups.
-assert.equal(vm.runInContext('setGroupUnits("weapon",1,false)',ctx),false);
+assert.equal(vm.runInContext('editPwrColumn("weapon",false,{k:1,repeat:false})',ctx),false);
 assert.deepEqual(cols(vm.runInContext('fitStats()',ctx)),cols(automatic));
-assert.equal(vm.runInContext('setGroupUnits("shield",2,false)',ctx),true);
+assert.equal(vm.runInContext('editPwrColumn("shield",false,{k:2,repeat:false})',ctx),true);
 assert.deepEqual(cols(vm.runInContext('fitStats()',ctx)),[6,1,0,2,0,5]);
-assert.equal(vm.runInContext('setGroupUnits("weapon",1,false)',ctx),true);
+assert.equal(vm.runInContext('editPwrColumn("weapon",false,{k:1,repeat:false})',ctx),true);
 const manual = vm.runInContext('fitStats()',ctx);
 assert.equal(manual.power,15);
 assert.equal(manual.pwrManual,true);
@@ -212,3 +212,56 @@ assert.equal(legacy.perGroup.radar.units,0);
 assert.equal(legacy.perGroup.shield.units,1);
 assert.ok(legacy.power<=legacy.avail);
 console.log(`${budgetedCount} underpowered stock fits now capped; priority, lower/zero generation, manual budget, legacy and save/reset passed.`);
+
+// Clicking a high empty cell fills only the affordable cells in that column.
+const edit = expr => vm.runInContext(expr, ctx);
+const now = () => edit('fitStats()');
+active(titan);
+assert.equal(edit('editPwrColumn("weapon",false,{k:4,fillToFit:true})'),false);
+assert.equal(now().pwrManual,false);
+assert.deepEqual(cols(now()),cols(automatic));
+assert.equal(edit('editPwrColumn("shield",false,{k:1,fillToFit:true})'),true);
+assert.equal(edit('editPwrColumn("weapon",false,{k:4,fillToFit:true})'),true);
+assert.deepEqual(cols(now()),[6,1,0,1,2,5]);
+assert.equal(now().power,15);
+assert.equal(edit('editPwrColumn("weapon",false,{k:4,fillToFit:true})'),false);
+assert.deepEqual(cols(now()),[6,1,0,1,2,5]);
+assert.equal(edit('editPwrColumn("weapon",false,{k:2,fillToFit:true})'),true);
+assert.equal(now().perGroup.weapon.units,1); // repeat at the current amount removes one
+assert.equal(edit('editPwrColumn("radar",false,{k:2,fillToFit:true})'),true);
+assert.equal(now().perGroup.radar.units,2); // a lower cell still lowers directly
+assert.equal(edit('editPwrColumn("weapon",false,{k:3,fillToFit:true})'),true);
+assert.equal(now().perGroup.weapon.units,3); // stop at the requested cell, not available max
+
+// Coolers use the same pointer behavior; an unsuccessful request must leave OFF intact.
+active(titan);
+ctx.__cooler = now().perCooler[0].slotId;
+assert.equal(edit('editPwrColumn(__cooler,true,{toggle:true})'),true);
+assert.equal(edit('editPwrColumn("engine",false,{k:2})'),true);
+assert.equal(edit('editPwrColumn(__cooler,true,{k:3,fillToFit:true})'),true);
+assert.equal(now().perCooler.find(c => c.slotId === ctx.__cooler).units,1);
+assert.equal(now().power,15);
+assert.equal(edit('editPwrColumn(__cooler,true,{toggle:true})'),true);
+assert.equal(edit('editPwrColumn("engine",false,{k:3})'),true);
+assert.equal(edit('editPwrColumn(__cooler,true,{k:3,fillToFit:true})'),false);
+assert.equal(now().perCooler.find(c => c.slotId === ctx.__cooler).off,true);
+assert.equal(now().perGroup.engine.units,3);
+
+// The last cell on a fractional weapon pool does not require a full spare pip.
+ctx.__plantSlot = replacedPlant;
+const titanPlant = edit('findComp("power", matchDefault("power", __plantSlot.component))');
+const ratedPower = titanPlant.pwGen;
+try {
+  titanPlant.pwGen = 14.2;
+  active(titan);
+  assert.equal(edit('editPwrColumn("shield",false,{k:0})'),true);
+  assert.equal(edit('editPwrColumn("radar",false,{k:4})'),true);
+  assert.equal(edit('editPwrColumn("weapon",false,{k:3})'),true);
+  near(now().power,14);
+  assert.equal(edit('editPwrColumn("weapon",false,{k:4,fillToFit:true})'),true);
+  assert.equal(now().perGroup.weapon.units,4);
+  near(now().power,14.1);
+} finally {
+  titanPlant.pwGen = ratedPower;
+}
+console.log('Upper-cell filling, no-budget rejection, removal, coolers and fractional draw passed.');
