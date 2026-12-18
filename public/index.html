@@ -513,7 +513,7 @@ body.cx-modal-open{overflow:hidden}
           </div>
           <div id="pwrBlocks" aria-label="계통별 전력 배분" role="group"></div>
           <div class="pwr-foot">
-            <details class="pwr-help"><summary>조작 방법</summary><p>자동 배분 순서: 생명유지 → 쿨러 → 레이더 → 실드 → 엔진 → 무기. 유틸은 남는 전력으로 동작합니다. 엔진에 따로 배정하는 최소 핍은 없어요. 전력이 모자라면 원하는 계통을 올리기 전에 다른 계통에서 먼저 줄이세요.</p><p>빈 칸을 누르면 아래부터 그 칸까지 채워요. 전력이 부족하면 가능한 만큼만 채워요. 같은 칸을 다시 누르거나 우클릭하면 1핍을 뺍니다. 아이콘은 계통의 전원을 켜고 끕니다. 키보드의 화살표로도 핍을 조절할 수 있어요.</p><p>시그니처는 순정 함선 값이며 CS는 가장 큰 축입니다. 냉각 출력은 장착 쿨러의 최대 출력 대비 현재 출력이며, 과열 판정값이 아닙니다.</p><div id="pwrCoolingDetail"></div></details>
+            <details class="pwr-help"><summary>조작 방법</summary><p>자동 배분 순서: 레이더 → 실드 → 무기 → 생명유지 → 쿨러 → 엔진. 쿨러가 여러 개면 1번 쿨러부터 최대한 채워요. 유틸은 남는 전력으로 동작합니다. 엔진에 따로 배정하는 최소 핍은 없어요. 전력이 모자라면 원하는 계통을 올리기 전에 다른 계통에서 먼저 줄이세요.</p><p>빈 칸을 누르면 아래부터 그 칸까지 채워요. 전력이 부족하면 가능한 만큼만 채워요. 같은 칸을 다시 누르거나 우클릭하면 1핍을 뺍니다. 아이콘은 계통의 전원을 켜고 끕니다. 키보드의 화살표로도 핍을 조절할 수 있어요.</p><p>시그니처는 순정 함선 값이며 CS는 가장 큰 축입니다. 냉각 출력은 장착 쿨러의 최대 출력 대비 현재 출력이며, 과열 판정값이 아닙니다.</p><div id="pwrCoolingDetail"></div></details>
             <button type="button" class="pwr-reset" id="pwrReset" title="장착 부품은 유지하고 우선순위 자동 배분으로 되돌립니다" aria-label="전력 배분 초기화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6"/></svg><span>초기화</span></button>
           </div>
         </section>
@@ -666,7 +666,7 @@ body.cx-modal-open{overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=1"></script>
 <script src="auth.js?v=1"></script>
-<script src="app.js?v=174"></script>
+<script src="app.js?v=175"></script>
 <script src="fit.js?v=12"></script>
 <script src="cloud.js?v=6"></script>
 <script src="codex.js?v=23"></script>

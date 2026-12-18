@@ -948,29 +948,25 @@ function planPwr(rows, budget, manual) {
   };
   const coolers = rows.filter(r => r.key.startsWith('cooler:'));
   const engine = installed.get('engine');
-  fill(installed.get('lifeSupport'));
-  for (const cooler of coolers) {
-    if (manual || cooler.target >= cooler.steps[0]) put(cooler, cooler.steps[0]);
-  }
-  // Keep the old fallback for over-budget saved manual allocations only.
-  if (manual && engine) put(engine, 1);
-  // Give every cooler its startup allocation before spending extra on any one.
-  for (let n = 1, max = Math.max(0, ...coolers.map(r => r.target)); n <= max; n++) {
-    for (const cooler of coolers) {
-      if (n >= cooler.steps[0] && units[cooler.key] > 0) put(cooler, n);
-    }
-  }
   if (manual) {
+    // Preserve the fallback for saved manual allocations that exceed generation.
+    fill(installed.get('lifeSupport'));
+    for (const cooler of coolers) put(cooler, cooler.steps[0]);
+    if (engine) put(engine, 1);
+    for (let n = 1, max = Math.max(0, ...coolers.map(r => r.target)); n <= max; n++) {
+      for (const cooler of coolers) {
+        if (n >= cooler.steps[0] && units[cooler.key] > 0) put(cooler, n);
+      }
+    }
     fill(installed.get('shield'));
     fill(installed.get('weapon'));
     fill(installed.get('radar'));
-    fill(engine);
   } else {
-    fill(installed.get('radar'));
-    fill(installed.get('shield'));
-    fill(engine);
-    fill(installed.get('weapon'));
+    for (const key of ['radar', 'shield', 'weapon', 'lifeSupport']) fill(installed.get(key));
+    // Same slot order as the PWR columns. Fill each before moving to the next.
+    for (const cooler of coolers) fill(cooler);
   }
+  fill(engine);
   fill(installed.get('utility'));
   return { units, requested };
 }
