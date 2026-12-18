@@ -87,7 +87,7 @@
       const spans = [...P.querySelectorAll('[data-bpl]')];
       window.cxBpLinks(spans.map(s => s.dataset.bpl)).then(ok => spans.forEach(s => {
         if (!ok[s.dataset.bpl] || !s.isConnected) return;
-        s.innerHTML = '<a href="#" class="ms-bplink" title="함선도감 상세 팝업 열기">함선도감 🔍</a>';
+        s.innerHTML = '<a href="#" class="ms-bplink" title="스타도감 상세 팝업 열기">스타도감 🔍</a>';
         s.firstChild.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); window.cxBpOpen(s.dataset.bpl); };
       })).catch(() => {});
     }
@@ -243,7 +243,7 @@
       window.cxBpLinks(spans.map(s => s.dataset.bpn)).then(ok => {
         spans.forEach(s => {
           if (!ok[s.dataset.bpn] || !s.isConnected) return;
-          s.insertAdjacentHTML('beforeend', ' <a href="#" class="ms-bplink" title="함선도감 상세 팝업 열기">🔍</a>');
+          s.insertAdjacentHTML('beforeend', ' <a href="#" class="ms-bplink" title="스타도감 상세 팝업 열기">🔍</a>');
           s.lastElementChild.onclick = ev => { ev.preventDefault(); window.cxBpOpen(s.dataset.bpn); };
         });
       }).catch(() => {});
