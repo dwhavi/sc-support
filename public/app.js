@@ -1405,8 +1405,8 @@ function renderPwrBlocks(f, ship) {
     const isCooler = key.startsWith('cooler:');
     const id = isCooler ? key.slice(7) : key;
     const stack = el.querySelector('.pips');
-    const change = (next, repeat = false) => {
-      (isCooler ? setCoolerUnits : setGroupUnits)(id, next, repeat);
+    const change = (next, repeat = false, fillToFit = false) => {
+      editPwrColumn(id, isCooler, { k: next, repeat, fillToFit });
       updateStats();
     };
     el.querySelector('.pwr-ico').onclick = () => {
@@ -1415,7 +1415,7 @@ function renderPwrBlocks(f, ship) {
     };
     stack.onclick = e => {
       const cell = e.target.closest('[data-pip]');
-      if (cell) change(Number(cell.dataset.pip), true);
+      if (cell) change(Number(cell.dataset.pip), true, true);
     };
     stack.oncontextmenu = e => {
       e.preventDefault();
@@ -1432,7 +1432,7 @@ function renderPwrBlocks(f, ship) {
 }
 
 let pwrFeedback = '';
-function editPwrColumn(id, cooler, { k, repeat = true, toggle = false } = {}) {
+function editPwrColumn(id, cooler, { k, repeat = true, toggle = false, fillToFit = false } = {}) {
   const actual = fitStats();
   const entry = cooler ? actual.perCooler.find(c => c.slotId === id) : actual.perGroup[id];
   if (!entry?.maxUnits) return false;
@@ -1461,14 +1461,30 @@ function editPwrColumn(id, cooler, { k, repeat = true, toggle = false } = {}) {
   // Manual controls never take pips from a different row without the user's action.
   pwr = state;
   if (fitStats({ uncapped: true }).short > 0) {
+    if (!toggle && fillToFit && amounts[id] > entry.units) {
+      // Find the highest affordable whole cell below the clicked one. The
+      // uncapped model accounts for fractional draw and weapon pool limits.
+      let low = entry.units + 1;
+      let high = amounts[id] - 1;
+      let best = entry.units;
+      while (low <= high) {
+        const mid = Math.floor((low + high) / 2);
+        amounts[id] = mid;
+        if (fitStats({ uncapped: true }).short > 0) high = mid - 1;
+        else { best = mid; low = mid + 1; }
+      }
+      if (best > entry.units) {
+        amounts[id] = best;
+        pwrFeedback = '가용 전력만큼 배분했어요.';
+        return true;
+      }
+    }
     pwr = previous;
     pwrFeedback = '가용 핍 부족 · 다른 계통부터 줄이세요.';
     return false;
   }
   return true;
 }
-const setGroupUnits = (grp, k, repeat = true) => editPwrColumn(grp, false, { k, repeat });
-const setCoolerUnits = (id, k, repeat = true) => editPwrColumn(id, true, { k, repeat });
 
 const OVERVIEW_DAMAGE = { Energy: '에너지', Physical: '물리', Distortion: '왜곡' };
 const ovEsc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
