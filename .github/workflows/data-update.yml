@@ -67,6 +67,7 @@ jobs:
             /contracts/
             /starmap.json
             /blueprints.json
+            /items.json
 
       - name: 원본 동기화 + DB 재생성
         if: steps.decide.outputs.run == 'true'

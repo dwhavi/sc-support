@@ -51,7 +51,16 @@
   }
   const labels = new Map(groups.flatMap(({ label, chips }) => chips.map(([id, chip]) => [id, [label, chip]])));
   const labelFor = chip => labels.get(chip)?.join(' ') || '';
-  const api = { groups, classify, labelFor };
+  const ammoOptions = [
+    ['ballistic', '실탄'], ['energy', '에너지'], ['both', '실탄·에너지'], ['unknown-ammo', '탄종 미확인'],
+  ];
+  const ammoLabel = new Map(ammoOptions);
+  function ammoOf(item) {
+    if (item.t !== 'WeaponPersonal') return null;
+    const ammo = item.eq?.ammo;
+    return ammoLabel.has(ammo) ? ammo : 'unknown-ammo';
+  }
+  const api = { groups, classify, labelFor, ammoOptions, ammoLabel, ammoOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CraftingCategories = api;
 })(typeof window !== 'undefined' ? window : globalThis);

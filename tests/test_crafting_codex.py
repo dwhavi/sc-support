@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from scripts.build_crafting_codex import crafting_codex, requirement
+from scripts.crafting_equipment import equipment_index
 
 ROOT = Path(__file__).resolve().parents[1] / 'public'
 
@@ -43,6 +44,34 @@ class CraftingCodexTests(unittest.TestCase):
         self.assertNotIn('s', items['undefined'])
         self.assertIsNone(items['missing']['t'])
         self.assertNotIn('s', items['missing'])
+
+    def test_equipment_links_exact_output_uuid_and_preserves_size_zero(self):
+        items = equipment_index([
+            {'type': 'PowerPlant', 'stdItem': {'UUID': 'first', 'Size': 0,
+                'Manufacturer': {'Name': 'Test Maker'},
+                'ResourceNetwork': {'Generation': {'Power': 11}}}},
+            {'type': 'PowerPlant', 'stdItem': {'UUID': 'second', 'Size': 2}},
+        ])
+        bps = [{'Kind': 'creation', 'UUID': 'recipe1', 'Output': {'UUID': 'first', 'Type': 'PowerPlant', 'Name': 'Same'}},
+               {'Kind': 'creation', 'UUID': 'recipe2', 'Output': {'UUID': 'missing', 'Type': 'PowerPlant', 'Name': 'Same'}}]
+        a, b = crafting_codex(bps, {}, 'LIVE', 'snapshot', items)['items']
+        self.assertEqual(a['eq'], {'size': 0, 'maker': 'Test Maker', 'power': 11})
+        self.assertNotIn('eq', b)
+        self.assertEqual(a['id'], 'recipe1')
+
+    def test_ammo_follows_weapon_class_and_confirms_multi_in_ammo_data(self):
+        items = equipment_index([
+            {'type': 'WeaponPersonal', 'stdItem': {'UUID': 'crossbow', 'Weapon': {'Capacity': 5, 'PelletsPerShot': 1,
+                'Damage': {'AlphaTotal': 30, 'Alpha': {'Energy': 30}}}}},
+            {'type': 'WeaponPersonal', 'stdItem': {'UUID': 'multi', 'DescriptionData': {'Class': 'Ballistic'},
+                'Ammunition': {'ImpactDamage': {'Physical': 22}}, 'SecondaryAmmunition': {'ImpactDamage': {'Energy': 19}}}},
+        ])
+        bps = [{'Kind': 'creation', 'UUID': uid, 'Output': {'UUID': uid, 'Type': 'WeaponPersonal', 'Class': key}}
+               for uid, key in [('crossbow', 'utfl_crossbow_ballistic_01'), ('multi', 'none_rifle_multi_01'),
+                                ('unknown', 'none_rifle_multi_02')]]
+        out = {b['id']: b.get('eq') for b in crafting_codex(bps, {}, 'LIVE', 'snapshot', items)['items']}
+        self.assertEqual(out, {'crossbow': {'ammo': 'ballistic', 'capacity': 5, 'damage': 30},
+                               'multi': {'ammo': 'both'}, 'unknown': None})
 
     def test_published_links_resolve_to_single_missions_in_same_snapshot(self):
         codex = json.loads((ROOT / 'crafting_blueprints.json').read_text())
