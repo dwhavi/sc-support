@@ -5,9 +5,12 @@
   font-variant-numeric: tabular-nums;
 }
 #summaryPanel [hidden], #mstats.ov-mobile-summary { display: none; }
-.ov-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.ov-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 #summaryPanel #overviewTitle { margin: 0; color: var(--txt); font-size: 20px; letter-spacing: -.03em; }
-.ov-baseline { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; color: var(--dim); }
+.ov-head-meta { display: grid; justify-items: end; gap: 6px; margin-inline-start: auto; min-width: 0; }
+.ov-data-date { color: var(--dim); font-size: 12px; line-height: 1.4; text-align: end; }
+.ov-data-date time { color: var(--txt); white-space: nowrap; }
+.ov-baseline { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; color: var(--dim); }
 .ov-baseline b { color: var(--txt); }
 .ov-baseline button { padding: 4px 8px; font-size: 11px; }
 .ov-main, .ov-secondary { display: grid; }
