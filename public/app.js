@@ -1155,6 +1155,12 @@ function fitStats({ uncapped = false } = {}) {
   const plan = uncapped ? { units: Object.fromEntries(rows.map(row => [row.key, row.target])) } :
     planPwr(rows, s.output, manual);
   const weaponSelected = plan.units.weapon || 0;
+  // Explain zero firepower only for installed guns included in the DPS model.
+  const hasModeledGun = weaponItems.some(it => !it.special && (it.c.dps > 0 || it.c.sustain > 0));
+  if (hasModeledGun && pwr.grpOff.weapon) s.weaponPowerIssue = 'off';
+  else if (hasModeledGun && weaponSelected === 0 && weaponRawPower > 0) {
+    s.weaponPowerIssue = s.output > 0 ? 'unallocated' : 'no-generation';
+  }
   Object.assign(grpLeft, plan.units);
   s.maxDemand = rows.reduce((sum, row) => sum + row.cost(row.max), 0);
   s.requestedPower = plan.requested ?? rows.reduce((sum, row) => sum + row.cost(row.target), 0);
@@ -1631,6 +1637,16 @@ function deltaSetBaseline(label) {
 }
 window.deltaSetBaseline = deltaSetBaseline;
 
+function firepowerPowerNote(f) {
+  if (f.dps !== 0 || (f.dpsBurst || 0) !== 0) return '';
+  switch (f.weaponPowerIssue) {
+    case 'off': return 'DPS 0: 무기 전원이 꺼져 있어요. PWR에서 무기 전원을 켜세요.';
+    case 'no-generation': return 'DPS 0: 발전량이 0핍이에요. 파워플랜트 장착 상태를 확인하세요.';
+    case 'unallocated': return 'DPS 0: 무기에 배분된 전력이 없어요. PWR에서 무기에 핍을 배분하세요.';
+    default: return '';
+  }
+}
+
 function renderFirepower(f) {
   const burst = f.dpsBurst || 0;
   const maxDps = Math.max(f.dps, burst);
@@ -1646,6 +1662,9 @@ function renderFirepower(f) {
     ${ovLines(ovLine('일제 사격 피해 (α)', `${fmt(f.alpha)} · ${f.guns.length}문`, 'alpha'))}
     ${typeLine ? ovNote(`${f.hasSustain ? '지속 DPS' : 'DPS'} 유형별: ${typeLine}`) : ''}
     ${FY.some(h => h.category === 'special_weapon') ? '<p class="ov-note ov-warning">특수 빔 제외 · 무장 슬롯 안내 참고</p>' : ''}`;
+  const note = $('firepowerPowerNote');
+  const explanation = firepowerPowerNote(f);
+  if (note && note.textContent !== explanation) note.textContent = explanation;
   $('mstats').innerHTML = `
     <div class="ms"><div class="k">${f.hasSustain ? '지속 DPS' : '총 DPS'}</div><div class="v">${fmt(f.dps)}${ovDelta('dps')}</div></div>
     <div class="ms"><div class="k">실드 HP</div><div class="v">${fmt(f.hp)}${ovDelta('hp')}</div></div>

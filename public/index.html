@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SC Support | Star Citizen 함선피팅·도감·채광</title>
-<link rel="stylesheet" href="fitting-overview.css?v=11">
+<link rel="stylesheet" href="fitting-overview.css?v=12">
 <style>
 :root{--bg:#0b0f14;--panel:#131a23;--line:#233041;--txt:#d7e1ec;--dim:#8aa0b4;--acc:#4cc2ff;--warn:#ffb454;--bad:#ff6b6b;--ok:#51d88a;--down:#5aa9ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,system-ui,"Noto Sans KR",sans-serif;font-size:14px}
@@ -524,7 +524,7 @@ body.cx-modal-open{overflow:hidden}
         </section>
       </div>
       <div class="ov-main">
-        <section class="ov-module" aria-labelledby="overviewFire"><h3 id="overviewFire">화력</h3><div id="stats"></div></section>
+        <section class="ov-module" aria-labelledby="overviewFire"><h3 id="overviewFire">화력</h3><div id="stats"></div><p id="firepowerPowerNote" class="ov-note ov-warning" role="status"></p></section>
         <section class="ov-module" aria-labelledby="overviewMobility"><h3 id="overviewMobility">기동 <small>스톡</small></h3><div id="mobilityPanel"></div></section>
       </div>
       <div class="ov-secondary">
@@ -665,7 +665,7 @@ body.cx-modal-open{overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=1"></script>
 <script src="auth.js?v=1"></script>
-<script src="app.js?v=172"></script>
+<script src="app.js?v=173"></script>
 <script src="fit.js?v=12"></script>
 <script src="cloud.js?v=6"></script>
 <script src="codex.js?v=23"></script>

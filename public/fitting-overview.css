@@ -29,6 +29,7 @@
 .ov-note a { color: var(--acc); }
 .ov-empty { margin: 14px 0 16px; font-size: 13px; }
 .ov-warning { color: var(--warn); }
+#firepowerPowerNote:empty { margin: 0; }
 .ov-lines { margin: 0; }
 .ov-line { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; column-gap: 8px; padding: 3px 0; }
 .ov-line dt { color: var(--dim); font-size: 11px; }

@@ -206,6 +206,28 @@ assert.equal(reduced.perGroup.weapon.units,0);
 const none = active(titan,null,{[replacedPlant.id]:''});
 assert.equal(none.avail,0); assert.equal(none.power,0); assert.equal(none.pwrMissing,true);
 assert.equal(none.hp,0); assert.equal(none.dps,0);
+// A displayed zero gets the reason from this fit, never a changed DPS value.
+const firepowerNote = f => {
+  ctx.__firepowerFit = f;
+  return vm.runInContext('firepowerPowerNote(__firepowerFit)',ctx);
+};
+assert.equal(automatic.dps,0);
+assert.equal(automatic.dpsBurst,0);
+assert.match(firepowerNote(automatic),/무기에 배분된 전력이 없어요/);
+assert.match(firepowerNote(none),/발전량이 0핍/);
+assert.equal(firepowerNote(manual),'');
+near(manual.dps,1167.3122562674093);
+near(manual.dpsBurst,2359.6);
+const weaponsOff = active(titan,saved);
+assert.equal(weaponsOff.dps,0);
+assert.equal(weaponsOff.dpsBurst || 0,0);
+assert.match(firepowerNote(weaponsOff),/무기 전원이 꺼져 있어요/);
+const unarmed = db.ships.find(hull => active(hull).perGroup.weapon.maxUnits === 0);
+assert.ok(unarmed);
+const unarmedFit = active(unarmed);
+assert.equal(unarmedFit.dps,0);
+assert.equal(firepowerNote(unarmedFit),'');
+assert.equal(firepowerNote(active(ship('AEGS_Javelin'))),'');
 const legacy = active(titan,{segOff:{shield:5},grpOff:{radar:true},coolerSegs:{},coolerOff:{},poolSel:2});
 assert.equal(legacy.pwrManual,true);
 assert.equal(legacy.perGroup.radar.units,0);
