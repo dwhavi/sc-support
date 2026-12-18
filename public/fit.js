@@ -42,6 +42,13 @@
   const WORD_KO = { turret: '터렛', side: '측면', front: '앞', back: '뒤', left: '좌', right: '우', top: '상단', bottom: '하단', rear: '후방', nose: '기수', wing: '날개', center: '중앙', centre: '중앙', gun: '주포', remote: '원격', manned: '유인', chin: '턱', belly: '하부', tail: '후미' };
   const pretty = n => String(n || '').split(/\s+/).map(w => WORD_KO[w.toLowerCase()] || w).join(' ');
   const okName = c => c && !/PLACEHOLDER/i.test(c.name || '');
+  // Sale records do not verify hardpoints. Until a source confirms a broader
+  // mount rule, keep special weapon classes on their original slot only.
+  const weaponStockOnly = cls => /Bespoke|^Bengal_|(?:^|_)Nova_/i.test(cls || '');
+  function eligibleComponent(s, c) {
+    return !!c && (c.class === s.stock || (s.kind !== 'radar' || !c.radarStockOnly)
+      && (s.kind !== 'weapon' || (!c.specialWeapon && !weaponStockOnly(c.class))));
+  }
   function enumSlots() {
     const out = [];
     const mk = (id, kind, size, label, src, stock) => {
@@ -77,7 +84,7 @@
     const sb = build, sp = pwr;
     build = Object.assign({}, baseBuild, asg); pwr = freshPwr();
     let f;
-    try { f = fitStats({ uncapped: true }); } finally { build = sb; pwr = sp; }
+    try { f = fitStats(); } finally { build = sb; pwr = sp; }
     let em = 0, ir = 0;
     for (const s of slots) {
       const c = findComp(s.kind, curOf(s, asg));
@@ -99,14 +106,23 @@
       dps: f.dps || 0, dpsEff, alpha: f.alpha || 0, hp: f.hp || 0, regen: f.regen || 0,
       D: (f.hp || 0) + 10 * (f.regen || 0), em, ir, short: f.short || 0,
       qdspeed: f.qdspeed || 0, t10, spool: qd && qd.spool != null ? qd.spool : null,
-      fuel: qd && qd.fuelReq != null ? qd.fuelReq : null, power: f.power || 0, avail: f.avail || 0
+      fuel: qd && qd.fuelReq != null ? qd.fuelReq : null, power: f.power || 0, avail: f.avail || 0,
+      powerMissing: !!f.pwrMissing,
+      essential: ['lifeSupport', 'engine'].filter(k => f.perGroup?.[k]?.maxUnits > 0 && !f.perGroup[k].units)
+        .concat((f.perCooler || []).flatMap((c, i) => {
+          const slot = slots.find(s => s.id === c.slotId);
+          const comp = slot && findComp('cooler', curOf(slot, asg));
+          const start = Math.max(1, Math.round(c.maxUnits * (comp?.pwMinFrac || 1 / c.maxUnits)));
+          return c.maxUnits > 0 && c.units < start ? ['cooler:' + (i + 1)] : [];
+        })),
+      demandGap: Math.max(0, (f.maxDemand || 0) - (f.avail || 0))
     };
   }
-  function costOf(slots, asg) {
+  function costOf(slots, asg, baseAsg) {
     let sum = 0, unknown = 0;
     for (const s of slots) {
       const cur = curOf(s, asg);
-      if (!cur || cur === s.stock) continue;
+      if (!cur || cur === s.stock || (baseAsg && cur === curOf(s, baseAsg))) continue;
       const p = minPrice(cur);
       if (p == null) unknown++; else sum += p;
     }
@@ -134,7 +150,9 @@
   const locked = k => (opt.lock || []).includes(k);
   const pinsOf = () => ((opt.pins = opt.pins || {})[curShip] = (opt.pins[curShip] || []));
   const pinned = s => pinsOf().includes(s.id);
-  const allowed = (s, cls) => cls === s.stock || !opt.onlyBuy || minPrice(cls) != null;
+  const allowed = (s, cls, baseAsg) => cls === curOf(s, baseAsg) ||
+    (eligibleComponent(s, s.opts.find(c => c.class === cls)) && (cls === s.stock || !opt.onlyBuy || minPrice(cls) != null));
+  const fixed = (s, preset) => locked(s.kind) || pinned(s);
 
   // Combat radar is a hard detection-tier constraint, not a weighted score.
   // Pareto dominance avoids inventing exchange rates between signature types.
@@ -169,7 +187,7 @@
     return slots.filter(s => s.kind === 'radar').map(s => {
       const rank = topRadars(s, baseAsg);
       const fixed = locked('radar') || pinned(s);
-      return { s, ...rank, fixed, candidates: fixed ? [] : rank.top.filter(c => allowed(s, c.class)) };
+      return { s, ...rank, fixed, candidates: fixed ? [] : rank.top.filter(c => allowed(s, c.class, baseAsg)) };
     });
   }
   function radarNoteHTML(slots, asg, baseAsg) {
@@ -192,35 +210,49 @@
     const ruleFor = s => radarRules.find(r => r.s.id === s.id);
     const eligible = (s, cls) => {
       const r = ruleFor(s);
-      if (!r) return allowed(s, cls);
+      if (fixed(s, preset)) return cls === curOf(s, baseAsg);
+      if (!r) return allowed(s, cls, baseAsg);
       if (r.fixed || !r.candidates.length) return cls === curOf(s, baseAsg);
       return r.candidates.some(c => c.class === cls);
     };
     const normalize = asg => {
       const n = Object.assign({}, asg);
+      for (const s of slots) if (!ruleFor(s) && !eligible(s, curOf(s, n))) n[s.id] = curOf(s, baseAsg);
       for (const r of radarRules) {
         if (r.fixed || !r.candidates.length) n[r.s.id] = curOf(r.s, baseAsg);
         else if (!eligible(r.s, curOf(r.s, n))) {
-          const best = r.candidates.slice().sort((a, b) => (a.em ?? Infinity) - (b.em ?? Infinity) || (minPrice(a.class) ?? 0) - (minPrice(b.class) ?? 0))[0];
+          const price = c => c.class === r.s.stock || c.class === curOf(r.s, baseAsg) ? 0 : (minPrice(c.class) ?? Infinity);
+          const best = r.candidates.slice().sort((a, b) => (opt.budget ? price(a) - price(b) : 0) || (a.em ?? Infinity) - (b.em ?? Infinity) || price(a) - price(b))[0];
           n[r.s.id] = best.class;
         }
       }
       return n;
     };
     const seed = normalize(baseAsg);
-    const free = slots.filter(s => !pinned(s));
+    const free = slots.filter(s => !fixed(s, preset));
     const groups = preset === 'combat' ? groupsOf(free.filter(s => s.kind !== 'radar')).concat(free.filter(s => s.kind === 'radar').map(s => [s])) : groupsOf(free);
-    const feasible = asg => { if (!opt.budget) return true; return costOf(slots, asg).sum <= opt.budget; };
+    const feasible = asg => {
+      if (!opt.budget) return true;
+      const c = costOf(slots, asg, baseAsg);
+      return !c.unknown && c.sum <= opt.budget;
+    };
     const memo = new Map();
     const score = asg => {
       const k = slots.map(s => curOf(s, asg)).join('|');
       let v = memo.get(k);
-      if (v === undefined) { const mm = evalAsg(slots, asg, baseBuild); v = PRESETS[preset].f(mm, base0) - TIE_EM * R(mm.em, base0.em); memo.set(k, v); }
+      if (v === undefined) {
+        const mm = evalAsg(slots, asg, baseBuild);
+        // Explore incomplete seeds, but a valid operating fit always outranks them.
+        // Use essential shortfalls only until all essential systems start.
+        v = PRESETS[preset].f(mm, base0) - TIE_EM * R(mm.em, base0.em)
+          - (mm.powerMissing ? 10000 + mm.essential.length * 20 + mm.demandGap : 0);
+        memo.set(k, v);
+      }
       return v;
     };
     const withGroup = (asg, g, cls) => { const n = Object.assign({}, asg); for (const s of g) n[s.id] = (cls === '__stock' ? s.stock : cls); return n; };
     const candsOf = g => {
-      if (locked(g[0].kind)) return [];
+      if (fixed(g[0], preset)) return [];
       const set = new Set();
       if (g.every(s => eligible(s, s.stock))) set.add('__stock');
       for (const c of g[0].opts) if (g.every(s => eligible(s, c.class))) set.add(c.class);
@@ -240,7 +272,7 @@
         }
         // 슬롯 단위 정제 (같은 그룹 안에서 개별 선택)
         if (!improved) for (const s of slots) {
-          if (locked(s.kind) || pinned(s)) continue;
+          if (fixed(s, preset)) continue;
           let bestA = null, bestS = curS;
           for (const c of s.opts) {
             if (!eligible(s, c.class)) continue;
@@ -274,7 +306,7 @@
       let a = Object.assign({}, seed);
       for (const g of groups) {
         const ok = g[0].opts.filter(c => g.every(s => eligible(s, c.class)));
-        if (!ok.length || locked(g[0].kind)) continue;
+        if (!ok.length || fixed(g[0], preset)) continue;
         const best = ok.reduce((x, y) => fn(g[0].kind, y) > fn(g[0].kind, x) ? y : x);
         a = withGroup(a, g, best.class);
       }
@@ -292,7 +324,7 @@
   }
 
   // ---------- 구매 계획 (스테이션별 묶음) ----------
-  function buildPlan(items) {
+  function buildPlan(items, budget = 0) {
     // items: [{cls,name,qty,kind}] -> stops 그리디 커버
     const left = items.filter(i => offers(i.cls).length);
     const missing = items.filter(i => !offers(i.cls).length);
@@ -315,13 +347,24 @@
     }
     const total = stops.reduce((a, s) => a + s.sub, 0);
     const minTotal = left.reduce((a, it) => a + offers(it.cls)[0][1] * it.qty, 0);
+    if (budget > 0 && !missing.length && total > budget && minTotal <= budget) {
+      const cheapest = new Map();
+      for (const it of left) {
+        const [t, price] = offers(it.cls)[0];
+        if (!cheapest.has(t)) cheapest.set(t, { t, lines: [], sub: 0 });
+        const stop = cheapest.get(t);
+        stop.lines.push({ ...it, price, min: price });
+        stop.sub += price * it.qty;
+      }
+      return { stops: [...cheapest.values()], missing, total: minTotal, minTotal, budgetRoute: true };
+    }
     return { stops, missing, total, minTotal };
   }
-  function itemsFromAsg(slots, asg) {
+  function itemsFromAsg(slots, asg, baseAsg) {
     const by = {};
     for (const s of slots) {
       const cur = curOf(s, asg);
-      if (!cur || cur === s.stock) continue;
+      if (!cur || cur === s.stock || (baseAsg && cur === curOf(s, baseAsg))) continue;
       const c = findComp(s.kind, cur);
       if (!c) continue;
       const e = by[cur] = by[cur] || { cls: cur, name: c.name, qty: 0, kind: s.kind, size: c.size };
@@ -343,6 +386,7 @@
       h += `<div class="fit-stop fit-miss"><div class="fit-stop-h">⚠️ 구매처 미확인 (선택 지역 ${opt.sys.map(sysLabel).join('/')} 기준)</div>`
         + plan.missing.slice().sort(lineSort).map(m => { const p = anyPrice(m.cls); const ns = SHOPS.notSold && SHOPS.notSold.includes(m.cls); return `<div class="fit-line"><span>${esc(m.name)}${m.qty > 1 ? ' ×' + m.qty : ''}</span><span class="fit-dim">${p != null ? '다른 지역에는 있음 (지역 칩 확인)' : (ns ? 'UEX·UIF 모두 등록된 판매처 없음 · 판매 여부 미확인' : '데이터 없음 · 인게임 확인 필요')}</span></div>`; }).join('') + '</div>';
     }
+    if (plan.budgetRoute) h += '<div class="fit-note">예산 안에 맞추기 위해 같은 정거장보다 품목별 최저가를 우선했어요.</div>';
     if (plan.stops.length) h += `<div class="fit-total">합계 ${nf(plan.total)} aUEC <span class="fit-dim">(스테이션 묶음 기준${plan.minTotal < plan.total ? ' · 품목별 최저가 합 ' + nf(plan.minTotal) : ''})</span></div>`;
     return h;
   }
@@ -404,7 +448,22 @@
   // ---------- 추천 모달 ----------
   let RES = null; // {slots, baseAsg, baseBuild, base0, results:{preset:{asg,m,cost,plan,changes}}, sel}
   const fitContextKey = () => JSON.stringify({ ship: curShip, build, sys: opt.sys, budget: opt.budget, range: opt.range, onlyBuy: opt.onlyBuy, lock: opt.lock, pins: pinsOf() });
-  const combatResultStale = () => !!RES && RES.contextKey !== fitContextKey();
+  const resultStale = () => !RES || RES.contextKey !== fitContextKey();
+  function auditFit(slots, asg, baseAsg, m, plan, preset) {
+    const issues = [];
+    if (slots.some(s => curOf(s, asg) !== curOf(s, baseAsg)
+      && (fixed(s, preset) || !allowed(s, curOf(s, asg), baseAsg)))) issues.push('장착·잠금·구매 조건과 충돌합니다.');
+    if (m.powerMissing) {
+      const labels = { engine: '엔진', lifeSupport: '생명유지장치' };
+      const names = m.essential.map(k => labels[k] || '쿨러 ' + k.split(':')[1]);
+      issues.push('적용 후 필수 계통 전력 부족' + (names.length ? ': ' + names.join(', ') : '') + '.');
+    }
+    if (preset === 'combat' && combatRadarRules(slots, baseAsg).some(r =>
+      r.unknown || !r.top.some(c => c.class === curOf(r.s, asg)))) issues.push('최상위 탐지 레이더 조건을 확인하거나 충족할 수 없습니다.');
+    if ((opt.onlyBuy || opt.budget > 0) && plan.missing.length) issues.push('신규 부품의 구매처 또는 가격을 확인할 수 없습니다.');
+    if (opt.budget > 0 && plan.total > opt.budget) issues.push('구매 경로 합계가 예산을 초과합니다.');
+    return issues;
+  }
   function updateFitBtn() {
     const b = $q('fitBtn'); if (!b) return;
     b.disabled = !curShip;
@@ -442,7 +501,7 @@
       <div class="chips" style="padding:8px 0 0"><span class="grp-lbl">교전 거리</span>${Object.keys(RANGE_KO).map(k => `<button class="chip${opt.range === k ? ' on' : ''}" data-r="${k}">${RANGE_KO[k]}</button>`).join('')}</div>
       <div class="fit-lock"><div class="fit-lock-h">🔒 이 부품은 그대로 두기</div><div class="fit-dim">누른 종류는 지금 장착한 부품을 바꾸지 않고, 나머지만 추천해요. (켜짐 = 🔒)</div><div class="chips" style="padding:6px 0 0">${['weapon', 'shield', 'power', 'cooler', 'qd', 'radar'].map(k => { const on = (opt.lock || []).includes(k); return `<button class="chip lk${on ? ' on' : ''}" data-lk="${k}">${on ? '🔒 ' : ''}${KIND_KO[k]}</button>`; }).join('')}</div>${pinListHTML()}</div>
       <label class="fit-chk"><input type="checkbox" id="fitBuy" ${opt.onlyBuy ? 'checked' : ''}> 선택한 지역에서 살 수 있는 부품만 (끄면 구매처 없는 부품도 후보)</label>
-      <div class="fit-dim" style="margin-top:4px">예산 = 현재 장착을 스톡으로 보고 새로 사야 하는 부품의 합계(품목별 최저가). 스톡 부품은 이미 보유한 걸로 계산.</div>
+      <div class="fit-dim" style="margin-top:4px">예산은 지금 장착한 부품과 스톡 복귀를 제외한 구매 경로 합계예요. 예산을 정하면 가격을 모르는 신규 부품은 제외해요.</div>
       <div style="margin-top:12px"><button id="fitGo" class="fit-go">🎯 추천 만들기</button></div>
       <div id="fitRes"></div>`;
     body.querySelectorAll('.fit-card').forEach(b => b.onclick = () => { opt.preset = b.dataset.p; saveOpt(); body.querySelectorAll('.fit-card').forEach(x => x.classList.toggle('on', x === b)); if (RES) { RES.sel = opt.preset; drawResult(); } });
@@ -460,7 +519,13 @@
     const go = $q('fitGo'); go.disabled = true; go.textContent = '계산 중…';
     await loadShops();
     await new Promise(r => setTimeout(r, 30));
-    if (!SHOPS) { $q('fitRes').innerHTML = '<div class="fit-dim">구매처 데이터를 불러오지 못해 구매 조건 없이 계산합니다.</div>'; opt.onlyBuy = false; }
+    if (go !== $q('fitGo')) return;
+    if (!SHOPS && (opt.onlyBuy || opt.budget > 0)) {
+      const msg = $q('fitRes');
+      if (msg) msg.textContent = '구매처 데이터를 불러오지 못해 예산·구매 조건을 확인할 수 없습니다.';
+      go.disabled = false; go.textContent = '🎯 다시 만들기';
+      return;
+    }
     const contextKey = fitContextKey();
     const slots = enumSlots();
     const baseBuild = Object.assign({}, build);
@@ -474,18 +539,20 @@
     for (const k of keys) {
       go.textContent = `계산 중… (${++done}/${keys.length * 2})`;
       await new Promise(r => setTimeout(r, 0));
+      if (go !== $q('fitGo') || contextKey !== fitContextKey()) { go.disabled = false; go.textContent = '🎯 다시 만들기'; return; }
       first[k] = optimize(slots, k, baseBuild, base0, baseAsg);
     }
     for (const k of keys) {
       go.textContent = `다듬는 중… (${++done}/${keys.length * 2})`;
       await new Promise(r => setTimeout(r, 0));
+      if (go !== $q('fitGo') || contextKey !== fitContextKey()) { go.disabled = false; go.textContent = '🎯 다시 만들기'; return; }
       // 다른 취향의 결과도 시작점으로 써서 지역 최적에서 벗어난다
       const asg = optimize(slots, k, baseBuild, base0, baseAsg, keys.filter(x => x !== k).map(x => first[x]));
       const m = evalAsg(slots, asg, baseBuild);
-      const items = itemsFromAsg(slots, asg);
-      const plan = SHOPS ? buildPlan(items) : { stops: [], missing: items, total: 0, minTotal: 0 };
+      const items = itemsFromAsg(slots, asg, baseAsg);
+      const plan = SHOPS ? buildPlan(items, opt.budget) : { stops: [], missing: items, total: 0, minTotal: 0 };
       const changes = slots.filter(s => curOf(s, asg) !== curOf(s, baseAsg)).map(s => ({ s, from: curOf(s, baseAsg), to: curOf(s, asg) }));
-      results[k] = { asg, m, plan, changes, cost: costOf(slots, asg) };
+      results[k] = { asg, m, plan, changes, cost: costOf(slots, asg, baseAsg), issues: auditFit(slots, asg, baseAsg, m, plan, k) };
     }
     RES = { ship: curShip, contextKey, slots, baseAsg, baseBuild, base0, results, sel: opt.preset, ms: performance.now() - t0 };
     go.disabled = false; go.textContent = '🎯 다시 만들기';
@@ -505,7 +572,8 @@
     const el = $q('fitRes'); if (!el || !RES) return;
     const { slots, base0, results, sel } = RES;
     const r = results[sel];
-    const stale = sel === 'combat' && combatResultStale();
+    const stale = resultStale();
+    const blocked = stale || r.issues.length > 0;
     const rows = [
       ['지속 DPS (시뮬 합계)', 'dps', m => m.dps, nf], ['거리 보정 DPS ★', 'dpsEff', m => m.dpsEff, nf], ['실드 HP', 'hp', m => m.hp, nf], ['실드 재생/s', 'regen', m => m.regen, nf],
       ['EM 지표', 'em', m => m.em, nf], ['IR 지표', 'ir', m => m.ir, nf],
@@ -527,36 +595,41 @@
     const qdp = (base0.t10 && r.m.t10) ? Math.round((base0.t10 - r.m.t10) / base0.t10 * 100) : null;
     let hl = [`DPS ${sg(pc(base0.dpsEff, r.m.dpsEff))}`, `실드 ${sg(pc(base0.D, r.m.D))}`, `EM ${sg(pc(base0.em, r.m.em))}`, `IR ${sg(pc(base0.ir, r.m.ir))}`];
     if (qdp != null) hl = sel === 'travel' ? [`퀀텀 ${qdp >= 0 ? sg(qdp) + ' 빠름' : sg(-qdp) + ' 느림'}`].concat(hl) : hl.concat([`퀀텀 ${qdp >= 0 ? sg(qdp) + ' 빠름' : sg(-qdp) + ' 느림'}`]);
-    const headline = `<div class="fit-head">${PRESETS[sel].ico} <b>${PRESETS[sel].t}</b> 추천 — 현재 대비 ${hl.slice(0, 5).join(' · ')} · 💰 ${nf(r.cost.sum)} aUEC${r.cost.unknown ? ` (+구매처 미확인 ${r.cost.unknown}개)` : ''}</div>`;
+    const heading = stale ? '다시 계산 필요' : blocked ? '조건을 통과한 추천 없음' : (r.changes.length ? '추천' : '현재 장착 유지');
+    const headline = `<div class="fit-head">${PRESETS[sel].ico} <b>${PRESETS[sel].t}</b> · ${heading}${blocked ? '' : ` · 현재 대비 ${hl.slice(0, 5).join(' · ')} · 💰 ${nf(r.plan.total)} aUEC${r.cost.unknown ? ` (+구매처 미확인 ${r.cost.unknown}개)` : ''}`}</div>`;
     el.innerHTML = `
       <div class="sec-h" style="margin-top:16px">3. 결과 <span class="fit-dim">(${Object.keys(PRESETS).length}개 취향 계산 ${Math.round(RES.ms)}ms)</span></div>
       <div class="chips" style="padding:0 0 8px">${tabs}</div>
       ${headline}
-      ${stale ? '<div class="fit-note warn">⚠️ 장착/잠금/구매 조건이 바뀌었습니다. 이전 전투 결과는 적용하거나 저장할 수 없습니다. 추천을 다시 만드세요.</div>' : ''}
-      ${sel === 'combat' ? radarNoteHTML(slots, r.asg, RES.baseAsg) : ''}
-      ${sel === 'combat' && opt.budget && r.cost.sum > opt.budget ? '<div class="fit-note warn">⚠️ 예산 조건 미충족. 최상위 레이더를 낮은 탐지군으로 바꾸지 않았습니다. 예산 또는 잠금 조건을 바꾼 뒤 다시 만드세요.</div>' : ''}
-      <table class="fit-cmp"><tr><th></th><th>현재</th><th>${PRESETS[sel].ico} ${PRESETS[sel].t} 추천</th></tr>${cmp}</table>
-      ${base0.short > 0.5 ? `<div class="fit-dim warn" style="margin:4px 0 0">현재 빌드는 전력이 ${(Math.round(base0.short * 10) / 10)}핍 부족해요(전 계통 100% 가동 기준). 그래서 DPS 증가율이 크게 나올 수 있어요.</div>` : ''}
+      ${stale ? '<div class="fit-note warn">장착·잠금·구매 조건이 바뀌었습니다. 추천을 다시 만드세요.</div>' : ''}
+      ${!stale && r.issues.length ? `<div class="fit-note warn">⚠️ ${r.issues.map(esc).join(' ')} 예산이나 잠금을 바꾸고 다시 시험해 볼 수 있어요.</div>` : ''}
+      ${!stale && sel === 'combat' ? radarNoteHTML(slots, r.asg, RES.baseAsg) : ''}
+      ${blocked ? '' : `<table class="fit-cmp"><tr><th></th><th>현재 부품</th><th>${PRESETS[sel].t} 결과</th></tr>${cmp}</table>`}
+      ${base0.powerMissing ? '<div class="fit-dim warn">현재 부품에도 자동 배분 기준 필수 계통 전력 부족이 있어요.</div>' : ''}
+      <div class="fit-dim">현재와 결과 모두 동일한 자동 전력 배분으로 비교해요. 적용하면 수동 핍 배분은 자동으로 초기화돼요.</div>
       <div class="fit-dim" style="margin:4px 0 0">EM·IR 지표는 장착 부품 정격값의 합(상대 비교용, 게임 내 실제 탐지 거리가 아님). ★ 최적화 기준 DPS: 파일럿 무기 + 터렛 절반 가중, 선택한 교전 거리보다 사거리가 짧은 무기는 깎아서 계산.</div>
-      <div class="sec-h">바뀌는 부품 ${r.changes.length}개</div>
+      ${blocked ? '' : `<div class="sec-h">바뀌는 부품 ${r.changes.length}개</div>
       <div class="fit-list">${chg}</div>
       <div class="sec-h">🛒 어디서 살까</div>
-      <div class="fit-list">${r.plan.stops.length || r.plan.missing.length ? planHTML(r.plan) : '<div class="fit-dim">새로 살 부품 없음.</div>'}</div>
-      <div class="fit-note">${shopNote()}${opt.budget && r.plan.minTotal > opt.budget ? '<br><span class="warn">⚠️ 묶음 구매 합계가 예산을 넘을 수 있어요 (최적화는 품목별 최저가 기준).</span>' : ''}</div>
+      <div class="fit-list">${SHOPS && (r.plan.stops.length || r.plan.missing.length) ? planHTML(r.plan) : (r.plan.missing.length ? '<div class="warn">구매처 데이터를 불러오지 못했습니다.</div>' : '<div class="fit-dim">새로 살 부품 없음.</div>')}</div>
+      <div class="fit-note">${shopNote()}</div>`}
       <div class="fit-foot"><button id="fitApply" class="fit-go">✅ 이 빌드 적용</button><button id="fitCopy">📋 쇼핑 리스트 복사</button><button id="fitTpl">💾 템플릿 저장</button></div>`;
     el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { RES.sel = b.dataset.t; opt.preset = b.dataset.t; saveOpt(); drawResult(); document.querySelectorAll('.fit-card').forEach(x => x.classList.toggle('on', x.dataset.p === opt.preset)); });
-    $q('fitApply').disabled = stale || !!(sel === 'combat' && opt.budget && r.cost.sum > opt.budget);
-    $q('fitTpl').disabled = stale;
-    $q('fitCopy').disabled = stale;
+    $q('fitApply').disabled = blocked || !r.changes.length;
+    $q('fitTpl').disabled = blocked;
+    $q('fitCopy').disabled = blocked || !(r.plan.stops.length || r.plan.missing.length);
     $q('fitApply').onclick = () => applyFit(r);
     $q('fitCopy').onclick = () => copyList(r);
     $q('fitTpl').onclick = () => {
+      if (resultStale() || r.issues.length) return;
       const n = prompt('템플릿 이름', `${(DB.ships.find(x => x.slug === curShip) || {}).name || curShip} ${PRESETS[RES.sel].t}`);
       if (n !== null) { saveTpl(n, Object.assign({}, RES.baseBuild, r.asg)); $q('fitTpl').textContent = '✅ 저장됨'; }
     };
   }
   function applyFit(r) {
-    if (RES.sel === 'combat' && (combatResultStale() || (opt.budget && r.cost.sum > opt.budget))) return;
+    if (resultStale() || r.issues.length || !r.changes.length) return;
+    const m = evalAsg(RES.slots, r.asg, RES.baseBuild);
+    if (auditFit(RES.slots, r.asg, RES.baseAsg, m, r.plan, RES.sel).length) return;
     window._fitUndo = { ship: curShip, build: Object.assign({}, build), pwr: JSON.parse(JSON.stringify(pwr)) };
     build = Object.assign({}, RES.baseBuild, r.asg);
     pwr = freshPwr();
@@ -571,11 +644,12 @@
   }
   function copyList(r) {
     const ship = (DB.ships.find(s => s.slug === curShip) || {}).name || curShip;
+    if (resultStale() || r.issues.length) return;
     const L = [`[${ship}] ${PRESETS[RES.sel].t} 피팅 — 구매 목록`];
     const ls = (a, b) => (((a.size || 0) - (b.size || 0)) || String(a.name || '').localeCompare(b.name || '', 'ko'));
     r.plan.stops.forEach((st, i) => { const T = SHOPS.terms[st.t]; L.push(`${i + 1}) ${T.n} (${T.sys} · ${T.loc}) ${nf(st.sub)} aUEC`); st.lines.slice().sort(ls).forEach(l => L.push(`   - ${l.name}${l.qty > 1 ? ' x' + l.qty : ''} ${nf(l.price * l.qty)}`)); });
     r.plan.missing.slice().sort(ls).forEach(m => L.push(`? ${m.name} x${m.qty} (구매처 미확인)`));
-    L.push(`합계 ${nf(r.plan.total)} aUEC · 출처 UEX(${SHOPS.meta.newestReport})`);
+    L.push(`합계 ${nf(r.plan.total)} aUEC · ${SHOPS ? 'UEX·Cornerstone 제보 ' + SHOPS.meta.newestReport : '구매처 데이터 없음'}`);
     const txt = L.join('\n');
     const done = () => { $q('fitCopy').textContent = '✅ 복사됨'; };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => { prompt('복사하세요', txt); });
@@ -616,6 +690,6 @@
     loadShops().then(() => { renderShopPanel(); });
     updateFitBtn();
   }
-  window.SCFIT = { enumSlots, evalAsg, optimize, fitContextKey, radarVector, topRadars, combatRadarRules, radarNoteHTML, PRESETS, opt, loadShops, offers, buildPlan, openFitModal, get RES() { return RES; } };
+  window.SCFIT = { enumSlots, evalAsg, optimize, auditFit, eligibleComponent, itemsFromAsg, fitContextKey, radarVector, topRadars, combatRadarRules, radarNoteHTML, PRESETS, opt, loadShops, offers, buildPlan, openFitModal, get RES() { return RES; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
