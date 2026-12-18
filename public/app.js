@@ -632,12 +632,55 @@ function optionsFor(kind, size) {
   return f;
 }
 
-// 시스템 슬롯 표시명: 계통 한글명 + 같은 계통 다수면 번호 (파워플랜트 / 쿨러 1 / 쿨러 2 / 쉴드 1 / 쉴드 2 / 퀀텀 드라이브 / 레이더).
-// 생명유지(life)는 실제 게임 전력분배·탑재 대상이 아니라 표시 제외한다.
-const SYS_LABEL = { power: '파워플랜트', cooler: '쿨러', shield: '쉴드', qd: '퀀텀 드라이브', radar: '레이더' };
-function sysLabel(h, kind) {
-  const base = SYS_LABEL[kind] || kind;
-  return base;
+// 피팅 화면의 표시 순서만 정한다. 실제 PWR 자동 배분 순서와는 별개다.
+const SYSTEM_GROUPS = [
+  { kind: 'cooler', label: '쿨러', icon: 'coolers', stats: ['rate', 'pw', 'em', 'ir'] },
+  { kind: 'shield', label: '실드', icon: 'shield', stats: ['hp', 'pw', 'em', 'ir'] },
+  { kind: 'power', label: '파워', slotLabel: '파워플랜트', icon: 'em', stats: ['pwGen', 'em', 'ir'] },
+  { kind: 'radar', label: '레이더', icon: 'radar', stats: ['pw', 'em'] },
+  { kind: 'qd', label: '퀀텀', slotLabel: '퀀텀 드라이브', icon: 'quantum', stats: ['speed', 'pw', 'em', 'ir'] },
+];
+const SYS_LABEL = Object.fromEntries(SYSTEM_GROUPS.map(({ kind, label, slotLabel }) => [kind, slotLabel || label]));
+
+function renderSystemGroups(slots) {
+  const groups = new Map(SYSTEM_GROUPS.map(group => [group.kind, []]));
+  for (const slot of slots) groups.get(slotKind(slot))?.push(slot);
+  const html = SYSTEM_GROUPS.map(group => {
+    const matching = groups.get(group.kind);
+    if (!matching.length) return '';
+    const id = `system-group-${group.kind}`;
+    const cards = matching.map((slot, i) => {
+      const label = SYS_LABEL[group.kind];
+      slot._disp = matching.length > 1 ? `${label} ${i + 1}` : label;
+      return systemSlotHTML(slot, group);
+    }).join('');
+    return `<section class="sys-group" data-system="${group.kind}" aria-labelledby="${id}">
+      <header class="sys-group-head"><h3 id="${id}">${pwrIcon(group.icon)}${group.label}</h3><span>${matching.length} 슬롯</span></header>
+      <ul class="sys-group-slots">${cards}</ul></section>`;
+  }).join('');
+  return html ? `<div class="sys-groups">${html}</div>` : '<p class="sys-empty">이 함선에는 표시할 시스템 컴포넌트 슬롯이 없습니다.</p>';
+}
+
+function systemSlotHTML(slot, { kind, stats }) {
+  const esc = compTableEscape;
+  const label = esc(slot._disp);
+  const size = `S${esc(slot.maxSize)}`;
+  const defName = slot.component?.name;
+  const opts = optionsFor(kind, slot.maxSize);
+  const cur = slot.id in build ? build[slot.id] : matchDefault(kind, slot.component);
+  const fitted = cur ? opts.find(c => c.class === cur) : null;
+  const readouts = fitted ? stats.map(key => {
+    const col = COMP_STATS[kind].find(c => c.key === key);
+    const value = col.read(fitted);
+    if (compValueMissing(value)) return '';
+    return `<span>${esc(col.label)} <b>${compTableCell(col, fitted)}${col.unit ? ` ${esc(col.unit)}` : ''}</b></span>`;
+  }).join('') : '';
+  const card = opts.length ? `<button class="comp-btn sys-pick" type="button" data-cslot="${esc(slot.id)}">
+    <span class="sys-pick-main"><b>${fitted ? esc(fitted.name) : '미장착'}</b>${fitted?.cls ? clsBadge(fitted.cls) : ''}<span class="sys-pick-action" aria-hidden="true">${fitted ? '교체' : '장착'} <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m6 3 5 5-5 5"/></svg></span></span>
+    ${readouts ? `<span class="sys-stats">${readouts}</span>` : ''}
+    <span class="sys-sr">${label} ${fitted ? '교체' : '장착'}</span>
+  </button>` : `<div class="sys-fixed"><b>${defName ? esc(defName) : '고정 부품'}</b><span>고정 · DB 미지원</span></div>`;
+  return `<li class="sys-slot"><div class="sys-slot-meta"><span class="sys-size">${size}</span><b>${label}</b>${defName && opts.length ? `<span class="sys-stock">기본: ${esc(defName)}</span>` : ''}</div>${card}</li>`;
 }
 function shortName(n) {
   return (n || '').replace(/^hardpoint_/, '').replace(/_/g, ' ').replace(/^(weapon|controller|missile|power|cooler|shield|quantum|radar|fuel)\s+/, '');
@@ -715,19 +758,6 @@ function renderSlots() {
   const tslots = FY.filter(h => slotKind(h) === 'turret');
   const tbase = FY.filter(h => slotKind(h) === 'turretbase');
   const mslots = FY.filter(h => slotKind(h) === 'missile');
-  const sysOrder = ['power', 'cooler', 'shield', 'qd', 'radar'];
-  const sysRaw = FY.filter(h => sysOrder.includes(slotKind(h)))
-    .sort((a, b) => sysOrder.indexOf(slotKind(a)) - sysOrder.indexOf(slotKind(b)));
-  // 같은 계통 다수 슬롯에 번호 부여 (쿨러 1/2, 쉴드 1/2 …)
-  const sysCount = {};
-  const sys = sysRaw.map(h => {
-    const kind = slotKind(h);
-    sysCount[kind] = (sysCount[kind] || 0) + 1;
-    const total = sysRaw.filter(x => slotKind(x) === kind).length;
-    const label = SYS_LABEL[kind] || kind;
-    h._disp = total > 1 ? `${label} ${sysCount[kind]}` : label;
-    return h;
-  });
   $('weaponSlots').innerHTML =
     (mounts.length ? '<div class="sec-h">마운트·짐벌 (카드 교체 → 무기 하위 선택)</div>' + mounts.map(h => cardSlotHTML(h, 'mount')).join('') : '')
     + (wslots.length ? '<div class="sec-h">주포 직결 (3.23+ 동일 사이즈)</div><div class="slots-grid">' + wslots.map(h => slotHTML(h, 'weapon')).join('') + '</div>' : '')
@@ -742,10 +772,9 @@ function renderSlots() {
   }).join('');
   $('weaponSlots').innerHTML = specialNote + $('weaponSlots').innerHTML;
   const engSlots = FY.filter(h => slotKind(h) === 'engine');
-  $('sysSlots').innerHTML = `<div class="slots-grid">${sys.map(h => slotHTML(h, slotKind(h))).join('')}</div>`
-    + (engSlots.length ? `<div class="sec-h">추진부 (고정 슬롯 · 전력은 전력 관리의 추진 아이콘 참조)</div><div style="font-size:11px;color:var(--dim)">${engSummary(engSlots)}</div>` : '')
-    || '<p>시스템 슬롯 없음</p>';
-  $('sysSlots').innerHTML = '<div style="padding:10px;border:1px solid var(--warn);margin-bottom:10px;font-size:12px">실드 HP·재생 및 파일럿/터렛 분류 일부는 덤프 집계와 차이가 남아 있습니다. <a style="color:var(--warn)" href="validation.html" target="_blank" rel="noopener">함선별 검증 차이 보고서</a>. 인게임 실측 검증은 하지 않았습니다.</div>' + $('sysSlots').innerHTML;
+  $('sysSlots').innerHTML = renderSystemGroups(FY)
+    + (engSlots.length ? `<details class="sys-engines"><summary><span>${pwrIcon('engine')}추진부 <small>고정 슬롯 · ${engSlots.length}개</small></span></summary><p>${compTableEscape(engSummary(engSlots))}</p><small>전력은 PWR의 추진 아이콘에서 조절할 수 있어요.</small></details>` : '');
+  $('sysValidation').hidden = false;
   document.querySelectorAll('button.comp-btn[data-cslot]').forEach(btn => {
     btn.addEventListener('click', () => {
       const slot = btn.dataset.cslot;
@@ -1347,6 +1376,7 @@ const PWR_ICON_PATH = {
   lifeSupport: '<path d="M20.8 4.6a5.2 5.2 0 0 0-7.4 0L12 6l-1.4-1.4a5.2 5.2 0 0 0-7.4 7.4L12 21l8.8-9A5.2 5.2 0 0 0 20.8 4.6Z"/><path d="M3 11h5l2-3 3 7 2-4h6"/>',
   utility: '<path d="M4 7h16M4 12h16M4 17h16M8 4v6m8-1v6m-6-1v6"/>',
   coolers: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M11 10C8 6 11 4 14 5m0 7c5-1 6 2 4 4m-7-2c-1 5-4 5-6 2"/>',
+  quantum: '<circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-45 12 12)"/><path d="M3 21l2-2m14-14 2-2"/>',
   assist: '<path d="M9 3H3v6m12-6h6v6m0 6v6h-6m-6 0H3v-6"/><path d="M12 8v8m-4-4h8"/>',
 };
 const pwrIcon = id => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PWR_ICON_PATH[id]}</svg>`;

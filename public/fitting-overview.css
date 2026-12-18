@@ -1,4 +1,4 @@
-/* Fitting overview only. Use shared SC Support colors and one surface, not metric cards. */
+/* Fitting overview and system picker. Use shared SC Support colors. */
 #fittingView #summaryPanel {
   padding: 16px 18px 0;
   border-top: 2px solid #4083a7;
@@ -181,4 +181,47 @@
   #shipPanel.ov-ship-selected .ship-btn { grid-column: 2; grid-row: 1; padding: 5px 8px; font-size: 12px; width: auto; min-height: 36px; }
   #shipPanel.ov-ship-selected :is(#patchPanel,#status) { grid-column: 1 / -1; }
   #shipPanel.ov-ship-selected #patchPanel:not([open]) { padding: 0; margin-top: 2px; border: 0; }
+}
+
+/* The systems picker is distinct from the summary and PWR table. */
+#systemsPanel { container-type: inline-size; padding: 16px; }
+#systemsPanel #systemsTitle { color: var(--txt); font-size: 18px; letter-spacing: -.025em; margin: 0 0 14px; }
+.sys-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+@container (min-width: 760px) {
+  .sys-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .sys-group:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+.sys-group, .sys-engines { min-width: 0; background: #0f151e; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.sys-group-head { padding: 0 0 10px; margin-bottom: 10px; gap: 4px 12px; justify-content: space-between; align-items: center; }
+.sys-group-head h3, .sys-engines summary > span { display: flex; gap: 8px; align-items: center; margin: 0; color: var(--txt); font-size: 14px; }
+.sys-group-head svg, .sys-engines svg { width: 17px; height: 17px; flex: none; color: var(--acc); }
+.sys-group-head > span, .sys-engines small { color: var(--dim); font-size: 11px; font-weight: 500; }
+.sys-group-slots { display: grid; gap: 10px; list-style: none; padding: 0; margin: 0; }
+.sys-slot { display: grid; gap: 6px; min-width: 0; }
+.sys-slot-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; padding-inline: 1px; min-width: 0; font-size: 11px; }
+.sys-size { display: inline-block; border-radius: 4px; background: #183047; color: #8dd9ff; font-weight: 700; padding: 2px 5px; }
+.sys-stock { margin-inline-start: auto; color: var(--dim); overflow-wrap: anywhere; }
+.sys-pick.comp-btn, .sys-fixed { width: 100%; min-width: 0; min-height: 48px; padding: 9px 10px; border: 1px solid #2b3c4f; border-radius: 7px; background: #151f2b; }
+.sys-pick.comp-btn:hover { background: #192c3e; border-color: var(--acc); }
+.sys-pick.comp-btn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.sys-pick-main { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; }
+.sys-pick-main > b, .sys-fixed > b { font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+.sys-pick-main .badge { white-space: nowrap; }
+.sys-pick-action { display: inline-flex; align-items: center; gap: 2px; margin-inline-start: auto; color: var(--acc); font-size: 11px; white-space: nowrap; }
+.sys-pick-action svg { width: 12px; height: 12px; }
+.sys-stats { display: flex; gap: 2px 12px; flex-wrap: wrap; margin-top: 3px; color: var(--dim); font-size: 11px; }
+.sys-stats b { color: var(--txt); font-variant-numeric: tabular-nums; }
+.sys-fixed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.sys-fixed > span { color: var(--dim); font-size: 11px; }
+.sys-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sys-engines { margin-top: 14px; }
+.sys-engines summary { cursor: pointer; min-height: 24px; line-height: 24px; }
+.sys-engines summary > span { display: inline-flex; vertical-align: middle; margin-inline-start: 4px; }
+.sys-engines p { margin: 8px 0 4px; overflow-wrap: anywhere; color: var(--dim); font-size: 12px; }
+.sys-empty, .sys-validation { color: var(--dim); font-size: 12px; line-height: 1.55; }
+.sys-validation { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.sys-validation a { color: var(--warn); }
+@media (max-width: 480px) {
+  #systemsPanel { padding: 12px; }
+  .sys-group, .sys-engines { padding: 10px; }
 }
