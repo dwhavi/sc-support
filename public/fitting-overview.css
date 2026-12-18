@@ -33,10 +33,13 @@
 .ov-line { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; column-gap: 8px; padding: 3px 0; }
 .ov-line dt { color: var(--dim); font-size: 11px; }
 .ov-line dd { margin: 0 0 0 auto; text-align: right; font-size: 12px; font-weight: 600; display: flex; align-items: baseline; justify-content: flex-end; flex-wrap: wrap; gap: 0 4px; overflow-wrap: anywhere; min-width: 0; }
-.ov-chart { display: grid; grid-template-columns: 42px minmax(10px,1fr) auto; gap: 5px 6px; margin: 8px 0; }
-.ov-chart-row { display: grid; grid-column: 1 / -1; grid-template-columns: 42px minmax(10px,1fr) 8ch; align-items: center; gap: 6px; color: var(--dim); font-size: 11px; }
-@supports (grid-template-columns: subgrid) { .ov-chart-row { grid-template-columns: subgrid; } }
-.ov-chart-row b { min-width: 5.2ch; text-align: right; color: var(--txt); font-weight: 600; }
+.ov-chart { display: grid; row-gap: 5px; margin: 8px 0; }
+/* Keep the DPS readouts in a fixed-width column. Only the graph uses leftover space. */
+.ov-chart-row { display: grid; grid-template-columns: 42px minmax(0,1fr) 12ch; column-gap: 6px; align-items: start; color: var(--dim); font-size: 11px; line-height: 16px; }
+.ov-chart-row > .ov-track { margin-top: 5px; }
+.ov-chart-row b { text-align: right; color: var(--txt); font-weight: 600; white-space: nowrap; }
+.ov-chart-row .dlt { display: block; margin-left: 0; }
+.ov-chart-row .dlt:empty { display: none; }
 .ov-track { display: block; position: relative; height: 5px; background: #29394b; }
 .ov-track > i { position: absolute; inset: 0 auto 0 0; background: #58bae9; }
 .ov-track > .ov-burst { background: #85a1b8; }
@@ -158,7 +161,9 @@
   .ov-main > .ov-module + .ov-module { padding-left: 8px; }
   .ov-main > .ov-module:first-child { padding-right: 8px; }
   .ov-big strong { font-size: 23px; }
-  .ov-chart, .ov-chart-row { gap: 3px; grid-template-columns: auto minmax(4px,1fr) auto; }
+  .ov-chart { row-gap: 3px; }
+  .ov-chart-row { grid-template-columns: 37px minmax(0,1fr) 11ch; column-gap: 2px; }
+  .ov-chart-row .dlt { font-size: 10px; }
   .ov-secondary { grid-template-columns: 1fr; }
   .ov-secondary > .ov-module { padding: 9px 0; border-left: 0; }
   .ov-secondary > .ov-module + .ov-module { border-top: 1px solid var(--line); }
