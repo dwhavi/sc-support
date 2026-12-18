@@ -273,89 +273,182 @@ function susFmt(c){
   if (c.sustain == null) return '';
   return ` (지속 ${fmt(c.sustain)})`;
 }
-function openCompModal(slotId, kind, opts){
-  opts=opts||{};
-  const h=(FY||[]).find(x=>x.id===slotId);
-  const maxSize=opts.gunSize||(h?h.maxSize:0);
-  let list, cur;
-  if(opts.card){ const narrowed=h?compatCards(h,kind):null; list=narrowed||optionsFor(kind,maxSize); cur=(slotId in build)?build[slotId]:matchDefault(kind,h?h.component:null); }
-  else if(opts.gunSize){ list=optionsFor('weapon',opts.gunSize); cur=build[slotId]||stockGunFor(slotId)||''; }
-  else { list=optionsFor(kind,maxSize); cur=(slotId in build)?build[slotId]:(h&&h.component?matchDefault(kind,h.component):''); }
-  const title=opts.title||(h?shortName(h.name):slotId);
-  const defName=h&&h.component?h.component.name:'';
-  $('modalRoot').innerHTML=`<div class="modal-ov" id="mov"><div class="modal">
-    <div class="modal-h"><b>${title}</b><span class="sub">S${maxSize}${defName?' · 기본: '+defName:''} · ${list.length}종</span><button class="modal-x" id="mx">✕</button></div>
-    <div class="modal-search"><input id="mCompQ" placeholder="부품 검색 (이름·제조사·계열…)"><select id="mCompSort" class="modal-sort"></select></div>
+// Each picker column uses the same raw value for display and sorting. Missing values are not zero.
+const COMP_NAME_SORT = [{ key: 'name', dir: 1 }];
+const compNumber = (key, label, unit, read = c => c[key], digits = 1) => ({ key, label, unit, read, digits, dir: -1 });
+const COMP_PIPS = compNumber('pw', '소모 전력', '핍', c => Number.isFinite(c.pw) ? Math.ceil(c.pw) : null, 0);
+const COMP_EM = compNumber('em', 'EM', '');
+const COMP_IR = compNumber('ir', 'IR', '');
+const COMP_CARD_STATS = [
+  compNumber('slots', '무기 슬롯 수', '개', c => cardGuns(c).length, 0),
+  { key: 'layout', label: '무기 슬롯 구성', read: c => cardGuns(c).map(s => `S${s}`).join(' + '), dir: 1 },
+];
+const COMP_STATS = {
+  qd: [compNumber('speed', '최고 속도', 'km/s', c => Number.isFinite(c.driveSpeed ?? c.speed) ? (c.driveSpeed ?? c.speed) / 1000 : null),
+    compNumber('t10gm', '10 Gm 이동', '초'), compNumber('fuelReq', '연료 소비', 'SCU/Gm', c => c.fuelReq, 8),
+    compNumber('spool', '스풀', '초'), compNumber('cooldown', '쿨다운', '초'), COMP_PIPS, COMP_EM, COMP_IR],
+  shield: [compNumber('hp', '실드 HP', ''), compNumber('regen', '재생량', 'HP/s'),
+    compNumber('damagedDelay', '피격 후 지연', '초'), compNumber('downedDelay', '파괴 후 지연', '초'), COMP_PIPS, COMP_EM, COMP_IR],
+  power: [compNumber('pwGen', '발전량', '핍', c => c.pwGen ?? c.output), COMP_EM, COMP_IR],
+  cooler: [compNumber('rate', '냉각량', ''), COMP_PIPS, COMP_EM, COMP_IR],
+  weapon: [compNumber('dps', 'DPS', ''), compNumber('sustain', '지속 DPS', ''), compNumber('alpha', '발당 피해', ''),
+    compNumber('range', '사거리', 'm'), compNumber('speed', '탄속', 'm/s'), compNumber('rpm', '연사 속도', 'RPM'),
+    COMP_PIPS, COMP_EM, COMP_IR],
+  radar: ['EM', 'IR', 'CS'].map(sig => compNumber(`sense${sig}`, `${sig} 감도`, '', c => c.detection?.Sensitivity?.[sig], 3))
+    .concat(compNumber('radarCooldown', '쿨다운', '초', c => c.detection?.Cooldown), COMP_PIPS, COMP_EM),
+  missile: [compNumber('capacity', '미사일 수', '발', c => c.capacity ?? c.missiles, 0),
+    compNumber('msize', '미사일 크기', '', c => c.msize, 0)],
+  mount: COMP_CARD_STATS, turret: COMP_CARD_STATS, turretbase: COMP_CARD_STATS,
+};
+const COMP_NAME = { key: 'name', label: '부품명', read: c => c.name, dir: 1 };
+const compValueMissing = value => value == null || value === '' || (typeof value === 'number' && !Number.isFinite(value));
+const compTableEscape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const compTableCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+function compTableColumns(kind, list) {
+  const price = compNumber('price', '최저가', 'aUEC', c => window.SCFIT?.offers?.(c.class)?.[0]?.[1], 0);
+  return [COMP_NAME, ...(COMP_STATS[kind] || []).concat(price)
+    .filter(col => list.some(c => !compValueMissing(col.read(c))))];
+}
+function compTableNextSort(sort, column, append) {
+  const current = sort.find(entry => entry.key === column.key);
+  const next = { key: column.key, dir: current ? -current.dir : column.dir };
+  if (!append) return [next];
+  return current ? sort.map(entry => entry.key === column.key ? next : entry) : sort.concat(next);
+}
+function compTableSort(list, columns, sort) {
+  const get = new Map(columns.map(c => [c.key, c.read]));
+  return [...list].sort((a, b) => {
+    for (const { key, dir } of sort) {
+      const av = get.get(key)(a), bv = get.get(key)(b);
+      if (compValueMissing(av)) { if (!compValueMissing(bv)) return 1; continue; }
+      if (compValueMissing(bv)) return -1;
+      const cmp = typeof av === 'number' && typeof bv === 'number' ? av - bv : compTableCollator.compare(av, bv);
+      if (cmp) return cmp * dir;
+    }
+    return compTableCollator.compare(a.name ?? '', b.name ?? '') || compTableCollator.compare(a.class ?? '', b.class ?? '');
+  });
+}
+function compTableCell(column, component) {
+  const value = column.read(component);
+  if (compValueMissing(value)) return '—';
+  if (column.key === 'msize') return `S${value}`;
+  return typeof value === 'number'
+    ? value.toLocaleString('en-US', { maximumFractionDigits: column.digits ?? 1 }) : compTableEscape(value);
+}
+function compTableMeta(c) {
+  const size = c.size == null ? '' : `<span class="comp-table-size">S${compTableEscape(c.size)}</span>`;
+  const grade = compValueMissing(c.grade) ? '' : `<span class="comp-table-grade" aria-label="등급 ${compTableEscape(c.grade)}">${compTableEscape(c.grade)}</span>`;
+  const meta = [c.mfr, CLS_META[c.cls]?.[1] || c.cls, c.family, c.dmgtype?.join(' + ')].filter(Boolean).join(' · ');
+  return `<span class="comp-table-meta">${size}${grade}<span>${compTableEscape(meta)}</span></span>`;
+}
+
+function openCompModal(slotId, kind, opts = {}) {
+  const h = (FY || []).find(x => x.id === slotId);
+  const maxSize = opts.gunSize || (h ? h.maxSize : 0);
+  const list = (opts.card && h ? compatCards(h, kind) : null) || optionsFor(kind, maxSize);
+  const cur = slotId in build ? build[slotId] : opts.gunSize ? stockGunFor(slotId) : matchDefault(kind, h?.component);
+  const category = { ...SYS_LABEL, weapon: '무기', mount: '마운트·짐벌', turret: '터렛', turretbase: '터렛 베이스', missile: '미사일 랙' }[kind];
+  const title = `${category || opts.title || (h ? shortName(h.name) : slotId)} 교체`;
+  const defName = h?.component?.name;
+  const slotName = h?._disp || (!SYS_LABEL[kind] && opts.title);
+  const detail = slotName && slotName !== category ? ` · ${slotName}` : '';
+  const cols = compTableColumns(kind, list);
+  $('modalRoot').innerHTML = `<div class="modal-ov" id="mov"><div class="modal comp-modal" role="dialog" aria-modal="true" aria-labelledby="mCompTitle">
+    <div class="modal-h"><b id="mCompTitle">${compTableEscape(title)}</b><span class="sub">S${maxSize}${compTableEscape(detail)}${defName ? ' · 기본: ' + compTableEscape(defName) : ''}</span><button class="modal-x" id="mx" type="button" aria-label="닫기">✕</button></div>
+    <div class="modal-search"><input id="mCompQ" type="search" aria-label="부품 검색" placeholder="부품 검색 (이름·제조사·계열…)"></div>
     <div class="chips" id="mCompChips"></div>
-    <div class="modal-count" id="mCompCount"></div>
-    <div class="modal-list" id="mCompList"></div></div></div>`;
-  $('mx').onclick=closeModal;
-  let compFCls='ALL', compFSz='ALL', compFGr='ALL', compSort='';
-  const SORTS={
-    '':['이름 순',(a,b)=>(a.name||'').localeCompare(b.name||'')],
-    perf:['성능 높은 순',(a,b)=>{
-      const pv={weapon:c=>c.dps||0,shield:c=>c.hp||0,power:c=>(c.pwGen!=null?c.pwGen:c.output)||0,cooler:c=>c.rate||0,qd:c=>c.speed||0,missile:c=>(c.missiles||0)*10+(c.msize||0),radar:()=>0}[opts.gunSize?'weapon':kind]||(()=>0);
-      return (pv(b)-pv(a))||((a.name||'').localeCompare(b.name||''));
-    }],
-    pipAsc:['핍 적은 순',(a,b)=>(((a.pw==null?1e9:a.pw))-((b.pw==null?1e9:b.pw)))],
-    emAsc:['EM 낮은 순',(a,b)=>(((a.em==null?1e9:a.em))-((b.em==null?1e9:b.em)))],
-    irAsc:['IR 낮은 순',(a,b)=>(((a.ir==null?1e9:a.ir))-((b.ir==null?1e9:b.ir)))]
-  };
-  $('mCompSort').innerHTML=Object.entries(SORTS).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join('');
-  $('mCompSort').addEventListener('change',e=>{ compSort=e.target.value; redraw(); });
+    <div class="comp-table-wrap" role="region" aria-label="부품 성능 비교" tabindex="0">
+      <table class="comp-table" aria-labelledby="mCompTitle"><thead><tr>${cols.map(col => `<th scope="col"><button class="comp-sort-btn" type="button" data-sort="${col.key}">${col.label}${col.unit ? `<span class="comp-unit">${col.unit}</span>` : ''}<span class="comp-sort-arrow" aria-hidden="true"></span></button></th>`).join('')}</tr></thead><tbody id="mCompList"></tbody></table>
+    </div>
+    <div class="comp-table-footer"><div><div id="mCompCount" role="status"></div><small class="comp-table-hint"><span>↔ 밀어서 더 보기 · </span>열 제목을 눌러 정렬</small><small class="comp-secondary-hint">Ctrl/⌘ + 클릭으로 정렬 기준 추가</small></div>
+    <div class="comp-table-actions">${cur ? '<button id="mCompRemove" type="button">장착 해제</button>' : '<span>미장착</span>'}<button id="mCompCancel" type="button">닫기</button></div></div>
+    </div></div>`;
+  const overlay = $('mov');
+  const opener = document.activeElement;
+  const closePicker = () => { closeModal(); opener?.focus({ preventScroll: true }); };
+  $('mx').onclick = $('mCompCancel').onclick = closePicker;
+  overlay.onclick = e => { if (e.target === overlay) closePicker(); };
+  let compFCls = 'ALL', compFSz = 'ALL', compFGr = 'ALL', compSort = COMP_NAME_SORT;
   const hasCls=list.some(c=>c.cls);
   const sizes=[...new Set(list.map(c=>c.size).filter(v=>v!=null))].sort((a,b)=>a-b);
   const grades=[...new Set(list.map(c=>String(c.grade??'')).filter(v=>v))].sort();
   const drawChips=()=>{
     let html='';
     if(hasCls){
-      const keys=['ALL','Military','Civilian','Industrial','Competition','Stealth'];
-      const lbl={ALL:'전체',Military:'⚔️ 군사',Civilian:'🛸 민간',Industrial:'⛏️ 산업',Competition:'🏁 경기',Stealth:'👤 스텔스'};
+      const keys=['ALL', ...Object.keys(CLS_META)];
+      const lbl=k=>k==='ALL'?'전체':CLS_META[k][1];
       html+=`<span class="grp-lbl">분류</span>`+keys.map(k=>{
         const n=k==='ALL'?list.length:list.filter(c=>(c.cls||'')===k).length;
-        return n?`<button class="chip${compFCls===k?' on':''}" data-g="cls" data-c="${k}">${lbl[k]} ${n}</button>`:'';
+        return n?`<button class="chip${compFCls===k?' on':''}" data-g="cls" data-c="${k}">${lbl(k)} ${n}</button>`:'';
       }).join('');
     }
     if(sizes.length>1){
       html+=`<span class="grp-lbl">사이즈</span><button class="chip sz${compFSz==='ALL'?' on':''}" data-g="sz" data-c="ALL">전체</button>`+sizes.map(s=>`<button class="chip sz${String(compFSz)===String(s)?' on':''}" data-g="sz" data-c="${s}">S${s}</button>`).join('');
     }
     if(grades.length>1){
-      html+=`<span class="grp-lbl">등급</span><button class="chip gr${compFGr==='ALL'?' on':''}" data-g="gr" data-c="ALL">전체</button>`+grades.map(g=>`<button class="chip gr${compFGr===g?' on':''}" data-g="gr" data-c="${g}">${g}</button>`).join('');
+      html+=`<span class="grp-lbl">등급</span><button class="chip gr${compFGr==='ALL'?' on':''}" data-g="gr" data-c="ALL">전체</button>`+grades.map(g=>`<button class="chip gr${compFGr===g?' on':''}" data-g="gr" data-c="${compTableEscape(g)}">${compTableEscape(g)}</button>`).join('');
     }
     $('mCompChips').innerHTML=html;
     document.querySelectorAll('#mCompChips .chip').forEach(b=>b.onclick=()=>{ const g=b.dataset.g; if(g==='cls')compFCls=b.dataset.c; else if(g==='sz')compFSz=b.dataset.c; else compFGr=b.dataset.c; drawChips(); redraw(); });
   };
-  drawChips();
-  const redraw=()=>draw(($('mCompQ').value||'').toLowerCase().trim());
-  const specMini=(kk,c)=>{
-    if(kk==='weapon') return `<span class="spec-mini">${fmt(c.dps)} DPS${c.sustain!=null?` (지속 ${fmt(c.sustain)})`:''}</span><span class="spec-mini">${c.speed!=null?`탄속 ${fmt(c.speed)}m/s`:'탄속 —'}</span><span class="spec-mini">${pipFmt(c)||'—'}</span>${c.em!=null?`<span class="spec-mini">EM ${fmt(c.em)}</span>`:''}${c.ir!=null?`<span class="spec-mini">IR ${fmt(c.ir)}</span>`:''}`;
-    if(kk==='shield') return `<span class="spec-mini">HP ${fmt(c.hp)}</span><span class="spec-mini">${pipFmt(c)||'—'}</span>${c.em!=null?`<span class="spec-mini">EM ${fmt(c.em)}</span>`:''}${c.ir!=null?`<span class="spec-mini">IR ${fmt(c.ir)}</span>`:''}`;
-    if(kk==='power') return `<span class="spec-mini">${fmt(c.pwGen!=null?c.pwGen:c.output)}p</span>${c.em!=null?`<span class="spec-mini">EM ${fmt(c.em)}</span>`:''}${c.ir!=null?`<span class="spec-mini">IR ${fmt(c.ir)}</span>`:''}`;
-    if(kk==='cooler') return `<span class="spec-mini">${fmt(c.rate)}</span><span class="spec-mini">${pipFmt(c)||'—'}</span>${c.em!=null?`<span class="spec-mini">EM ${fmt(c.em)}</span>`:''}${c.ir!=null?`<span class="spec-mini">IR ${fmt(c.ir)}</span>`:''}`;
-    if(kk==='qd') return `<span class="spec-mini">${(c.speed/1e6).toFixed(0)}M m/s</span><span class="spec-mini">${pipFmt(c)||'—'}</span>${c.em!=null?`<span class="spec-mini">EM ${fmt(c.em)}</span>`:''}${c.ir!=null?`<span class="spec-mini">IR ${fmt(c.ir)}</span>`:''}`;
-    if(kk==='missile') return `<span class="spec-mini">${c.missiles}xS${c.msize}</span>`;
-    return '';
+  const search = $('mCompQ'), body = $('mCompList'), viewport = body.closest('.comp-table-wrap');
+  const headers = [...viewport.querySelectorAll('[data-sort]')];
+  const choose = value => {
+    build[slotId] = value;
+    if (opts.card) Object.keys(build).filter(k => k.startsWith(slotId + ':')).forEach(k => delete build[k]);
+    closeModal(); renderSlots(); updateStats();
+    [...document.querySelectorAll('button.comp-btn[data-cslot]')]
+      .find(button => button.dataset.cslot === slotId)?.focus({ preventScroll: true });
   };
-  const draw=q=>{
-    let flt=list.filter(c=>(compFCls==='ALL'||(c.cls||'')===compFCls)&&(compFSz==='ALL'||String(c.size)===String(compFSz))&&(compFGr==='ALL'||String(c.grade??'')===String(compFGr))&&((labelFor(opts.gunSize?'weapon':kind,c)+' '+(c.mfr||'')).toLowerCase().includes(q)));
-    // 기본 정렬: 이름 오름차순 (드롭다운에서 성능·핍·EM 순으로 바꿀 수 있음)
-    flt=[...flt].sort((SORTS[compSort]||SORTS[''])[1]);
-    const rows=[{empty:true}].concat(flt);
-    $('mCompCount').textContent=`${flt.length} / ${list.length}종 표시중`;
-    $('mCompList').innerHTML=rows.map(r=>{
-      if(r.empty) return `<button class="comp-row${!cur?' sel':''}" data-cls=""><span><span class="nm">— 미장착</span><div class="mt">슬롯 비우기</div></span></button>`;
-      const c=r, cc=c.class, kk=opts.gunSize?'weapon':kind;
-      return `<button class="comp-row${cc===cur?' sel':''}" data-cls="${cc}"><span><span class="nm">${compShort(kk,c)}</span><div class="mt">${specMini(kk,c)}${labelFor(kk,c)}${c.mfr?' · '+c.mfr:''}</div></span></button>`;
-    }).join('');
-    document.querySelectorAll('#mCompList .comp-row').forEach(b=>b.onclick=()=>{
-      const v=b.dataset.cls||null;
-      build[slotId]=v;
-      if(opts.card) Object.keys(build).filter(k=>k.startsWith(slotId+':')).forEach(k=>delete build[k]);
-      closeModal(); renderSlots(); updateStats();
+  if (cur) $('mCompRemove').onclick = () => choose(null);
+  const redraw = () => {
+    const q = search.value.toLowerCase().trim();
+    const matches = list.filter(c => (compFCls === 'ALL' || c.cls === compFCls)
+      && (compFSz === 'ALL' || String(c.size) === String(compFSz))
+      && (compFGr === 'ALL' || String(c.grade ?? '') === String(compFGr))
+      && [c.name, c.class, c.mfr, c.cls, CLS_META[c.cls]?.[1], c.family, ...(c.dmgtype || [])].join(' ').toLowerCase().includes(q));
+    const rows = compTableSort(matches, cols, compSort);
+    $('mCompCount').textContent = `${rows.length} / ${list.length}종 표시 중`;
+    headers.forEach((button, i) => {
+      const rank = compSort.findIndex(entry => entry.key === button.dataset.sort);
+      const dir = compSort[rank]?.dir;
+      const th = button.closest('th');
+      if (rank === 0) th.setAttribute('aria-sort', dir === 1 ? 'ascending' : 'descending');
+      else th.removeAttribute('aria-sort');
+      button.classList.toggle('is-sorted', rank >= 0);
+      button.querySelector('.comp-sort-arrow').textContent = rank < 0 ? '↕' : `${dir === 1 ? '▲' : '▼'}${compSort.length > 1 ? rank + 1 : ''}`;
+      const col = cols[i];
+      button.setAttribute('aria-label', `${col.label}${col.unit ? ` (${col.unit})` : ''}${rank < 0 ? '' : `, 정렬 ${rank + 1}순위 ${dir === 1 ? '오름차순' : '내림차순'}`}`);
     });
+    body.innerHTML = rows.length ? rows.map(c => {
+      const selected = c.class === cur;
+      return `<tr data-cls="${compTableEscape(c.class)}"${selected ? ' class="is-equipped"' : ''}>
+        <th scope="row"><button class="comp-table-pick" type="button"><span class="comp-table-name">${compTableEscape(c.name)}${selected ? '<span class="comp-equipped">장착 중</span>' : ''}</span>${compTableMeta(c)}</button></th>
+        ${cols.slice(1).map(col => `<td>${compTableCell(col, c)}</td>`).join('')}</tr>`;
+    }).join('') : `<tr><td class="comp-table-empty" colspan="${cols.length}">검색 결과 없음</td></tr>`;
+    viewport.scrollTop = 0;
   };
-  $('mCompQ').addEventListener('input',e=>draw(e.target.value.toLowerCase().trim()));
-  draw('');
+  headers.forEach((button, i) => button.onclick = e => {
+    compSort = compTableNextSort(compSort, cols[i], e.ctrlKey || e.metaKey);
+    redraw();
+  });
+  body.onclick = e => {
+    const row = e.target.closest('tr[data-cls]');
+    if (row) choose(row.dataset.cls);
+  };
+  search.addEventListener('input', redraw);
+  overlay.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { closePicker(); return; }
+    if (e.key !== 'Tab') return;
+    const stops = [...overlay.querySelectorAll('button, input, [tabindex="0"]')];
+    const first = stops[0], last = stops.at(-1);
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+  drawChips();
+  redraw();
+  $('mx').focus({ preventScroll: true });
 }
 function renderShipList(ships) {
   // shortcut: ships param unused — modal renders from DB.ships directly. Keep signature (called from init).
@@ -445,25 +538,6 @@ function optionsFor(kind, size) {
   return f;
 }
 
-function labelFor(kind, c) {
-  if (kind === 'weapon') {
-    const fam = c.family ? ` · ${c.family}` : '';
-    const dt = (c.dmgtype && c.dmgtype.length) ? ` [${c.dmgtype.join('+')}]` : '';
-    return `${c.name} [S${c.size}·${c.grade}]${fam} — α ${fmt(c.alpha)} / ${fmt(c.dps)} DPS${dt}`;
-  }
-  if (kind === 'mount' || kind === 'turret' || kind === 'turretbase') {
-    const layout = isGimbalCard(c) ? ('S' + c.size + ' 짐벌 (3.23+ 동일 사이즈)') : (c.guns ? '무기 ' + c.guns : '무기 없음');
-    return `${c.name} [S${c.size}] ${c.mfr || ''} — ${layout}`;
-  }
-  if (kind === 'shield') return `${c.name} [S${c.size}·${c.grade}] ${c.mfr} — HP ${fmt(c.hp)} / ${fmt(c.regen)}/s`;
-  if (kind === 'power') return `${c.name} [S${c.size}·${c.grade}] ${c.mfr} — ${fmt(c.output)} 출력`;
-  if (kind === 'cooler') return `${c.name} [S${c.size}·${c.grade}] ${c.mfr} — ${fmt(c.rate)} 냉각`;
-  if (kind === 'qd') return `${c.name} [S${c.size}·${c.grade}] ${c.mfr} — ${(c.speed / 1e6).toFixed(0)}M m/s`;
-  if (kind === 'missile') return `${c.name} [S${c.size}] ${c.mfr} — ${c.missiles}xS${c.msize}`;
-  if (kind === 'radar') return `${c.name} [S${c.size}] ${c.mfr || '—'} — 탐지장비`;
-  return c.name;
-}
-
 // 시스템 슬롯 표시명: 계통 한글명 + 같은 계통 다수면 번호 (파워플랜트 / 쿨러 1 / 쿨러 2 / 쉴드 1 / 쉴드 2 / 퀀텀 드라이브 / 레이더).
 // 생명유지(life)는 실제 게임 전력분배·탑재 대상이 아니라 표시 제외한다.
 const SYS_LABEL = { power: '파워플랜트', cooler: '쿨러', shield: '쉴드', qd: '퀀텀 드라이브', radar: '레이더' };
@@ -489,7 +563,7 @@ function engSummary(slots) {
 function subWeaponHTML(subId, gunSize, idx) {
   // turret/mount guns[i] -> same-size weapon button + modal
   const opts = optionsFor('weapon', gunSize);
-  const cur = build[subId] || stockGunFor(subId) || '';
+  const cur = subId in build ? build[subId] : stockGunFor(subId);
   const c = cur ? findComp('weapon', cur) : null;
   const disp = c ? compShort('weapon', c) : `<span class="ph">— 미장착 (${opts.length}) — 선택</span>`;
   if (!opts.length)
