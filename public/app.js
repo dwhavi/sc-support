@@ -923,17 +923,25 @@ function planPwr(rows, budget, manual) {
   for (const cooler of coolers) {
     if (manual || cooler.target >= cooler.steps[0]) put(cooler, cooler.steps[0]);
   }
-  if (engine) put(engine, 1);
+  // Keep the old fallback for over-budget saved manual allocations only.
+  if (manual && engine) put(engine, 1);
   // Give every cooler its startup allocation before spending extra on any one.
   for (let n = 1, max = Math.max(0, ...coolers.map(r => r.target)); n <= max; n++) {
     for (const cooler of coolers) {
       if (n >= cooler.steps[0] && units[cooler.key] > 0) put(cooler, n);
     }
   }
-  fill(installed.get('shield'));
-  fill(installed.get('weapon'));
-  fill(installed.get('radar'));
-  fill(engine);
+  if (manual) {
+    fill(installed.get('shield'));
+    fill(installed.get('weapon'));
+    fill(installed.get('radar'));
+    fill(engine);
+  } else {
+    fill(installed.get('radar'));
+    fill(installed.get('shield'));
+    fill(engine);
+    fill(installed.get('weapon'));
+  }
   fill(installed.get('utility'));
   return { units, requested };
 }
@@ -1354,7 +1362,7 @@ function renderPwrBlocks(f, ship) {
   $('pwrSignature').innerHTML = sig('ir', ship.irTotal, '순정 적외선') + sig('em', ship.emTotal, '순정 전자기') + sig('cs', cs, '순정 단면적 최대', axis);
   const overLimit = f.short > 0;
   const demandShort = f.maxDemand > f.avail + PWR_EPSILON;
-  const mode = f.pwrManual ? '수동 배분' : '균형 자동 배분';
+  const mode = f.pwrManual ? '수동 배분' : '우선순위 자동 배분';
   const limitNotice = f.pwrManual && f.requestedPower > f.avail + PWR_EPSILON ? ' · 수동 배분 일부 제한' : '';
   const reserveNotice = f.pwrMissing ? ' · 필수 계통 전력 부족' : '';
   $('pwrTotalBar').innerHTML = `<div class="${overLimit ? 'bad' : 'ok'}" title="실제 배분 / 발전 출력">실배분 <strong>${fmt(f.power)} / ${fmt(f.avail)}</strong> 핍</div><div class="pwr-balance" title="장착 계통을 모두 최대로 쓸 때의 요구 전력"><span class="${demandShort ? 'bad' : ''}">최대 요구 ${fmt(f.maxDemand)}핍</span> · ${mode}</div>`;
