@@ -283,6 +283,11 @@ main>*{min-width:0}.stat{min-width:0;overflow-wrap:anywhere}
 .mm-ref-table th,.mm-ref-table td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:right;font-variant-numeric:tabular-nums}
 .mm-ref-table th:first-child,.mm-ref-table td:first-child{text-align:left}
 .mm-ref-table .best{color:var(--ok);font-weight:700}
+.mm-sell-live5{margin:8px 0}
+.uex-price-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 0;overflow-wrap:anywhere}
+.uex-price-row small{display:block;color:var(--muted)}
+.uex-price-row a,[data-shop-live5] a{color:var(--acc)}
+.uex-price-row strong{flex-shrink:0;text-align:right;font-variant-numeric:tabular-nums}
 .mm-sell{display:flex;flex-direction:column;gap:4px;margin-top:8px}
 .mm-sell div{display:flex;justify-content:space-between;gap:8px;background:#0e141c;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px}
 #msBody{display:block;gap:12px;padding:12px;align-items:start}
@@ -668,7 +673,7 @@ body.cx-modal-open{overflow:hidden}
   </div>
   <div class="panel" id="mmSubSell" style="margin:0 12px 12px" hidden>
     <h2>판매 — 어디서 팔지</h2>
-    <div class="cx-sub" style="margin-bottom:8px">아래에서 광물을 체크하면 체크한 광물의 판매처 상위 가격만 보여줍니다. 가격은 변동될 수 있습니다.</div>
+    <div class="cx-sub" style="margin-bottom:8px">광물을 체크하면 5.0.0으로 표시된 UEX 판매 제보를 볼 수 있습니다. 이전 가격은 별도로 열어 볼 수 있습니다.</div>
     <div class="sec-h">광물 (판매 전용 · 기본 해제)</div>
     <div class="cx-filters" id="mmSellMineralChecks" style="margin-top:4px"></div>
     <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
@@ -695,11 +700,11 @@ body.cx-modal-open{overflow:hidden}
 <script src="app.js?v=176"></script>
 <script src="fit.js?v=13"></script>
 <script src="cloud.js?v=6"></script>
-<script src="codex.js?v=26"></script>
+<script src="codex.js?v=27"></script>
 <script src="mission_bp.js?v=1"></script>
 <script src="missions.js?v=7"></script>
 <script src="crafting_categories.js?v=3"></script>
 <script src="crafting_codex.js?v=7"></script>
-<script src="mining.js?v=7"></script>
+<script src="mining.js?v=8"></script>
 </body>
 </html>
