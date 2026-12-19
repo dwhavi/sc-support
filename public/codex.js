@@ -29,7 +29,7 @@
     ['lmg-b', 'LMG', '실탄'], ['lmg-e', 'LMG', '에너지'],
     ['shotgun-b', '샷건', '실탄'], ['shotgun-e', '샷건', '에너지'],
   ];
-  let PERS = null;
+  let PERS = null, PERS5 = null, personal5Task = null;
   const KO_SUB = { 'Pistol': '권총', 'SMG': '기관단총', 'Assault Rifle': '돌격소총', 'Rifle': '라이플', 'Sniper Rifle': '저격소총', 'LMG': 'LMG', 'Shotgun': '샷건', 'HMG': 'HMG', 'Railgun': '레일건', 'Grenade Launcher': '유탄발사기', 'Missile Launcher': '미사일 발사기', 'Launcher': '발사기', 'Crossbow': '석궁', 'Frag Pistol': '파편 권총' };
   const PF_TABS = [['all', '전체'], ['pistol', '권총'], ['smg', '기관단총'], ['rifle', '라이플'], ['sniper', '저격소총'], ['lmg', 'LMG'], ['shotgun', '샷건'], ['knife', '나이프'], ['other', '기타']];
   let pfTab = 'all', pfSort = 'name';
@@ -37,14 +37,54 @@
   const PF_KO = { pistol: '권총', smg: '기관단총', rifle: '라이플', sniper: '저격소총', lmg: 'LMG', shotgun: '샷건', knife: '나이프', other: '기타 (HMG·발사기 등)' };
   const pfNum = n => n == null ? '–' : (Math.round(n * 10) / 10).toLocaleString('en-US');
   const pfNum2 = n => n == null ? '–' : (Math.round(n * 100) / 100).toLocaleString('en-US');
+  const precise = n => n.toLocaleString('en-US', {maximumFractionDigits:6});
+  const PF_DAMAGE_KO = {physical:'물리',energy:'에너지',distortion:'디스토션',thermal:'열',biochemical:'생화학',stun:'스턴'};
+  function pfUse5(newBuild, oldBuild) {
+    const parse = s => /^(\d+)\.(\d+)\.(\d+)-LIVE\.(\d+)$/.exec(s ?? '')?.slice(1).map(Number);
+    const n = parse(newBuild), o = parse(oldBuild);
+    const i = n && o ? n.findIndex((v,k) => v !== o[k]) : -1;
+    return i >= 0 && n[i] > o[i];
+  }
+  function pfItems(base, overlay) {
+    if (!overlay) return base;
+    const norm = v => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const aliases = new Set(base.flatMap(r => [r.cn, r.n, ...(r.vn || [])].map(norm)));
+    return base.concat(overlay.added.filter(r => !aliases.has(norm(r.cn)) && !aliases.has(norm(r.n))));
+  }
+  function pf5Stats(it, overlay) {
+    if (!overlay) return '';
+    const stats = it.live || overlay.matched[it.cn?.toLowerCase()];
+    if (!stats) return '';
+    const cells = [];
+    if (Number.isFinite(stats.rpm)) cells.push(`원본 연사 ${pfNum(stats.rpm)} rpm`);
+    if (Number.isFinite(stats.mag)) cells.push(`탄창 ${pfNum(stats.mag)}발`);
+    if (Number.isFinite(stats.speed)) cells.push(`탄속 ${pfNum(stats.speed)} m/s`);
+    const damage = Object.entries(stats.damage || {}).map(([t,n])=>`${esc(PF_DAMAGE_KO[t] || t)} ${precise(n)}`).join(' · ');
+    return `<details class="pf-var pf-modes" data-personal-live5${it.live ? ' open' : ''}>
+      <summary>5.0 LIVE 원본 · 기본 발사체</summary>
+      <div>${cells.join(' · ')}</div>${damage ? `<div>기본 발사체 피해: ${damage}</div>` : ''}
+      <div class="cx-sub">기본 발사체 값입니다. 모드별·펠릿 합산·지속 피해, 특수 효과 및 DPS 순위에는 반영하지 않습니다.</div>
+      ${it.note ? `<div>${esc(it.note)}</div>` : ''}
+      <div class="cx-sub">${esc(overlay.meta.build)} · <a style="color:var(--acc)" href="${esc(overlay.meta.url)}" target="_blank" rel="noopener noreferrer">5.0 원본 ↗</a>${it.url ? ` · <a style="color:var(--acc)" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">CIG 발표 ↗</a>` : ''}</div>
+    </details>`;
+  }
+  function pfLoad5() {
+    if (personal5Task) return;
+    personal5Task = fetch('personal_alpha5.json?v=1').then(r => r.ok ? r.json() : null).then(overlay => {
+      if (!overlay?.matched || !Array.isArray(overlay.added) || !pfUse5(overlay.meta?.build, PERS.meta.version)) return;
+      PERS5 = overlay;
+      if (cat === 'personal') renderPersonal();
+    }).catch(() => {});
+  }
   function pfBar() {
-    return `<div class="pf-tabs" id="pfTabs">${PF_TABS.map(([k, n]) => `<button class="chip${k === pfTab ? ' on' : ''}" data-pf="${k}">${n}${PERS ? ' <span class="pf-n">' + PERS.items.filter(it => k === 'all' || it.k === k).length + '</span>' : ''}</button>`).join('')}</div>`;
+    return `<div class="pf-tabs" id="pfTabs">${PF_TABS.map(([k, n]) => `<button class="chip${k === pfTab ? ' on' : ''}" data-pf="${k}">${n}${PERS ? ' <span class="pf-n">' + pfItems(PERS.items, PERS5).filter(it => k === 'all' || it.k === k).length + '</span>' : ''}</button>`).join('')}</div>`;
   }
   function renderPersonal() {
     const g = $('cxGrid');
     if (!PERS) { g.innerHTML = '<div class="cx-empty">불러오는 중…</div>'; return; }
+    pfLoad5();
     const tb = $('pfTabsHost'); if (tb) { tb.innerHTML = pfBar(); tb.querySelectorAll('[data-pf]').forEach(b => b.onclick = () => { pfTab = b.dataset.pf; renderPersonal(); }); }
-    const items = PERS.items.filter(it => (pfTab === 'all' || it.k === pfTab) && (!q || (it.n + ' ' + it.m + ' ' + (it.vn || []).join(' ')).toLowerCase().includes(q)));
+    const items = pfItems(PERS.items, PERS5).filter(it => (pfTab === 'all' || it.k === pfTab) && (!q || (it.n + ' ' + it.m + ' ' + (it.vn || []).join(' ')).toLowerCase().includes(q)));
     const cmp = pfSort === 'name' ? (a, b) => a.n.localeCompare(b.n) : (a, b) => (b[pfSort] || 0) - (a[pfSort] || 0) || a.n.localeCompare(b.n);
     const groups = pfTab === 'all' ? ['pistol', 'smg', 'rifle', 'sniper', 'lmg', 'shotgun', 'knife', 'other'] : [pfTab];
     let h = '';
@@ -60,7 +100,7 @@
       }
     }
     if (!h) h = '<div class="cx-empty">조건에 맞는 무기가 없습니다.</div>';
-    h += `<div class="cx-sub pf-note" style="grid-column:1/-1;margin-top:4px">닉네임·스킨만 다른 변형은 대표 모델 하나로 묶었습니다(제조사·분류·피해·rpm·탄창과 제작 보정이 모두 같을 때만). 아이콘은 분류별 대표 도식이며 실제 모델의 외형이 아닙니다(저격소총은 라이플 도식 사용). 출처: star-citizen.wiki API (${esc(PERS.meta.version)}). 발당=소스 damage_per_shot(샷건은 펠릿 합산값), 탄창당=발당×탄창 수, 분당=발당×rpm. 분당 피해는 <b>재장전·반동·명중률을 뺀 이론값</b>이며(재장전 시간은 소스에 없음), rpm은 소스 최상위 값(점사·연사 모드가 있으면 빠른 쪽일 수 있음)입니다. 게임 내 측정값이 아닙니다.</div>`;
+    h += `<div class="cx-sub pf-note" style="grid-column:1/-1;margin-top:4px">닉네임·스킨만 다른 변형은 대표 모델 하나로 묶었습니다(제조사·분류·피해·rpm·탄창과 제작 보정이 모두 같을 때만). 아이콘은 분류별 대표 도식이며 실제 모델의 외형이 아닙니다(저격소총은 라이플 도식 사용). 기존 비교·정렬 출처: star-citizen.wiki API (${esc(PERS.meta.version)}). 발당=소스 damage_per_shot(샷건은 펠릿 합산값), 탄창당=발당×탄창 수, 분당=발당×rpm. 분당 피해는 <b>재장전·반동·명중률을 뺀 이론값</b>이며(재장전 시간은 소스에 없음), rpm은 소스 최상위 값(점사·연사 모드가 있으면 빠른 쪽일 수 있음)입니다. 게임 내 측정값이 아닙니다.</div>`;
     g.innerHTML = h;
     if (CRAFT) bindCraft(g); else if (!craftLoading) { craftLoading = true; fetch('crafting.json?v=1').then(r => r.json()).then(d => { CRAFT = d; if (cat === 'personal') renderPersonal(); }).catch(() => {}); }
   }
@@ -132,11 +172,11 @@
     let st = '';
     if (it.d != null) {
       st = `<div class="pf-stats"><div><span>발당 피해</span><b>${pfNum(it.d)}</b></div><div><span>탄창당 피해</span><b>${pfNum(it.mag)}</b></div><div><span>분당 피해</span><b>${it.dpm != null ? pfNum(it.dpm) : '–'}</b></div></div><div class="cx-sub">${it.r ? pfNum(it.r) + ' rpm' : 'rpm 없음'} · 탄창 ${it.c != null ? it.c : '없음'}${it.c === 1 ? ' (1발 장전식, 분당 생략)' : ''}${it.t ? ' · 소진 ' + pfNum(it.t) + '초' : ''}</div>`;
-    } else if (it.k !== 'knife') st = '<div class="cx-sub">피해 수치 소스에 없음</div>';
+    } else if (it.k !== 'knife' && !it.live) st = '<div class="cx-sub">피해 수치 소스에 없음</div>';
     const vr = it.vn && it.vn.length ? `<details class="pf-var"><summary>닉네임·스킨 변형 ${it.vn.length}종 포함 (성능 동일)</summary><div class="cx-sub">${it.vn.map(esc).join('<br>')}</div></details>` : '';
     const has = CRAFT && it.cn && CRAFT.items[it.cn];
     const cb = has ? `<button class="chip pf-craft" data-cqtoggle="${esc(it.cn)}">🛠 제작 품질 보기</button>` : '';
-    return `<div class="cx-card pf-card" style="cursor:default">${ico}<div class="cx-name">${esc(it.n)}</div><div class="cx-sub">${sub}</div>${st}${pfModes(it)}${cb}${vr}</div>`;
+    return `<div class="cx-card pf-card" style="cursor:default${it.live ? ';grid-column:1/-1;max-width:52rem' : ''}">${ico}<div class="cx-name">${esc(it.n)}</div><div class="cx-sub">${sub}</div>${st && PERS5 ? `<div class="cx-sub">기존 비교: ${esc(PERS.meta.version)}</div>` : ''}${st}${pf5Stats(it, PERS5)}${pfModes(it)}${cb}${vr}</div>`;
   }
   const SORTS = { name: '이름순', size: '사이즈순', perf: '주요 수치순' };
   const CAREER_ICON = { 'Combat': '⚔️', 'Ground': '🛞', 'Industrial': '⛏️', 'Competition': '🏁', 'Transporter': '🚚', 'Exploration': '🔭', 'Support': '🛟', 'Multi-Role': '🔀', 'Personal Transport': '🚐', 'Starter': '🌱' };
@@ -190,7 +230,7 @@
   let SHOPS = null, shopsTried = false;
   let cat = 'ships', q = '', fSize = '', fGrade = '', fMfr = '', sort = 'name';
   let fCat = '', fType = '', fCls = '', group = 'auto', equipmentSort = COMP_NAME_SORT;
-  let SMETA = null, MMETA = null;
+  let SMETA = null, MMETA = null, EQUIP5 = null;
   // 함선 이미지는 RSI 공식 스토어 공개 URL(ship_meta.json의 img)을 원본 그대로 연결. 매칭 없는 함선은 자리표시자.
   const SHOW_SHIP_IMAGES = true;
   // 이미지 URL이 깨지면 깨진 아이콘 대신 자리표시자로 교체
@@ -285,7 +325,7 @@
   function buildHead() {
     $('cxTabs').innerHTML = CATS.map(c => `<button class="chip${c.id === cat ? ' on' : ''}" data-cat="${c.id}">${c.label}</button>`).join('');
     $('cxTabs').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { cat = b.dataset.cat; selKey = null; fSize = cat === 'weapons' ? '3' : ''; fGrade = ''; fMfr = ''; fCat = ''; fType = ''; fCls = ''; group = cat === 'ships' ? 'auto' : 'none'; sort = 'name'; equipmentSort = COMP_NAME_SORT; buildHead(); renderGrid(); closeModal(); });
-    if (cat === 'personal') { $('cxFilters').innerHTML = `<div id="pfTabsHost" style="flex:1 1 100%"></div><input id="cxQ" placeholder="검색 (이름·제조사)" value="${esc(q)}"><select id="pfSort"><option value="name">이름순</option><option value="dpm">분당 피해순</option><option value="mag">탄창당 피해순</option><option value="d">발당 피해순</option></select>`; $('pfSort').value = pfSort; $('pfSort').onchange = e => { pfSort = e.target.value; renderPersonal(); }; $('cxQ').addEventListener('input', e => { q = e.target.value.toLowerCase().trim(); renderGrid(); }); if (!PERS) fetch('personal.json?v=5').then(r => r.json()).then(d => { PERS = d; if (cat === 'personal') renderGrid(); }).catch(() => { $('cxGrid').innerHTML = '<div class="cx-empty">목록을 불러오지 못했습니다.</div>'; }); else renderPersonal(); return; }
+    if (cat === 'personal') { $('cxFilters').innerHTML = `<div id="pfTabsHost" style="flex:1 1 100%"></div><input id="cxQ" placeholder="검색 (이름·제조사)" value="${esc(q)}"><select id="pfSort"><option value="name">이름순</option><option value="dpm">분당 피해순</option><option value="mag">탄창당 피해순</option><option value="d">발당 피해순</option></select>`; $('pfSort').value = pfSort; $('pfSort').onchange = e => { pfSort = e.target.value; renderPersonal(); }; $('cxQ').addEventListener('input', e => { q = e.target.value.toLowerCase().trim(); renderGrid(); }); if (!PERS) fetch('personal.json?v=5').then(r => r.json()).then(d => { PERS = d; pfLoad5(); if (cat === 'personal') renderGrid(); }).catch(() => { $('cxGrid').innerHTML = '<div class="cx-empty">목록을 불러오지 못했습니다.</div>'; }); else renderPersonal(); return; }
     const arr = itemsOf(cat);
     const sizes = [...new Set(arr.filter(it => it.size != null).map(it => String(it.size)))].sort((a, b) => Number(a) - Number(b));
     const grades = [...new Set(arr.map(it => it.grade).filter(g => g && g.length <= 2))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
@@ -583,6 +623,20 @@
   const GV_ONLY = new Set(['BEHR_Nova_BallisticGatling_S5', 'HRST_Nova_BallisticCannon_S5']);
   const isGV = it => it.kind === 'weapon' && GV_ONLY.has(it.raw.class);
   const GV_BADGE = ' <span class="badge" style="color:var(--warn)">🛞 지상차량전용</span>';
+  const EQ_GROUP = {weapon:'weapons',shield:'shields',power:'powerplants',cooler:'coolers',qd:'qds',radar:'radars',missile:'missiles'};
+  const EQ_LABELS = {dps:'버스트 DPS',alpha:'발당 피해',rpm:'연사 RPM',speed:'속도 m/s',hp:'실드 HP',regen:'실드 재생',downed:'실드 소진 후 지연(초)',damaged:'피격 후 지연(초)',generation:'기본 출력',cooling:'냉각 출력',cooldown:'쿨다운(초)',spool:'스풀(초)',em:'EM 방출',ir:'IR 방출',lock:'조준 잠금(초)',arm:'무장 대기(초)',life:'수명(초)'};
+  function equipment5Details(it, overlay, baseline) {
+    const vals = overlay?.groups[EQ_GROUP[it.kind]]?.[it.raw.class.toLowerCase()];
+    if (!vals) return '';
+    const rows = Object.entries(vals).filter(([k,n]) => EQ_LABELS[k] && Number.isFinite(n));
+    if (!rows.length) return '';
+    return `<section class="panel" data-equipment-live5 style="margin:8px 0">
+      <h4>5.0 LIVE 원본 수치</h4>
+      <table class="cx-d-table">${rows.map(([k,v])=>`<tr><td>${esc(EQ_LABELS[k])}</td><td>${precise(v)}</td></tr>`).join('')}</table>
+      <p class="cx-sub">아래 기존 상세와 피팅 계산은 ${esc(baseline)} 기준입니다. 새 원본 수치를 피팅·추천·호환성 판단에 적용하지 않았습니다.</p>
+      <div class="cx-sub">${esc(overlay.meta.build)} · <a style="color:var(--acc)" href="${esc(overlay.meta.url)}" target="_blank" rel="noopener noreferrer">원본 ↗</a></div>
+    </section>`;
+  }
   function renderDetail(it, opener = null) {
     detailOpener = opener;
     const old = $('cxModal'); if (old) old.remove();
@@ -596,7 +650,7 @@
       : `<div class="cx-d-sub">${esc(it.sub || '')}${it.mfr ? ` · <b style="color:${mfrColor(it.mfr)}">${esc(it.mfr)}</b>` : ''}</div>`;
     const m = document.createElement('div');
     m.id = 'cxModal'; m.className = 'cx-modal-back';
-    m.innerHTML = `<div class="cx-modal panel" role="dialog" aria-modal="true" aria-labelledby="cxModalTitle"><h3><span id="cxModalTitle">${esc(it.name)}${badge}${gvB}</span><button class="modal-x cx-close" id="cxClose" aria-label="닫기">✕</button></h3>${img}${head}${extra}<table class="cx-d-table">${detailRows(it)}</table>`
+    m.innerHTML = `<div class="cx-modal panel" role="dialog" aria-modal="true" aria-labelledby="cxModalTitle"><h3><span id="cxModalTitle">${esc(it.name)}${badge}${gvB}</span><button class="modal-x cx-close" id="cxClose" aria-label="닫기">✕</button></h3>${img}${head}${equipment5Details(it, EQUIP5, DB.meta.gameVersion)}${extra}<table class="cx-d-table">${detailRows(it)}</table>`
       + (it.kind === 'ship' ? `<button class="cx-fit-btn" id="cxFit">🛠️ 이 함선으로 피팅하기</button>` : shopHTML(it.raw.class)) + '</div>';
     document.body.appendChild(m); document.body.classList.add('cx-modal-open');
     $('cxClose').onclick = closeModal;
@@ -604,7 +658,12 @@
       $('cxClose').focus();
       m.addEventListener('keydown', e => {
         if (e.key === 'Escape') { e.stopPropagation(); closeModal(); }
-        if (e.key === 'Tab') e.preventDefault(); // 장비 상세의 유일한 조작은 닫기 버튼.
+        if (e.key === 'Tab') {
+          const focusable = [...m.querySelectorAll('button:not([disabled]), a[href]')];
+          if (!focusable.length) return;
+          const edge = e.shiftKey ? focusable[0] : focusable.at(-1);
+          if (document.activeElement === edge) { e.preventDefault(); (e.shiftKey ? focusable.at(-1) : focusable[0]).focus(); }
+        }
       });
     }
     const fb = $('cxFit');
@@ -616,8 +675,10 @@
   }
 
   async function ensureMeta() {
-    try { const r = await fetch('ship_meta.json?v=9'); if (r.ok) SMETA = await r.json(); } catch (e) { /* 이미지·제조사 없음 */ }
-    try { const r = await fetch('missile_meta.json?v=1'); if (r.ok) MMETA = await r.json(); } catch (e) { /* */ }
+    const load = url => fetch(url).then(r => r.ok ? r.json() : null).catch(() => null);
+    const [ship, missile, eq] = await Promise.all([load('ship_meta.json?v=9'),load('missile_meta.json?v=1'),load('equipment_alpha5.json?v=1')]);
+    SMETA = ship; MMETA = missile;
+    if (eq?.groups && pfUse5(eq.meta?.build, DB.meta.gameVersion)) EQUIP5 = eq;
   }
   async function build() {
     await ensureMeta();
