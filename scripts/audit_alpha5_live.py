@@ -135,6 +135,63 @@ def audit(db, stock, data):
 
 
 
+
+PORT_KIND = {
+    'powerplant': 'powerPlants', 'cooler': 'coolers', 'shieldgenerator': 'shields',
+    'radar': 'radars', 'quantumdrive': 'quantumDrives', 'missile_racks': 'missileRacks',
+    'lifesupport': 'lifeSupport',
+}
+
+
+def install_signature(ports, loadout):
+    """Comparable stock slot names only. No implication of swap compatibility."""
+    old = {}
+    for r in ports:
+        port = r['port']
+        kind = PORT_KIND.get(port.get('category'))
+        if kind and port.get('name'):
+            key = (kind, port['name'].casefold())
+            cls = (port.get('component') or {}).get('scKey')
+            if key in old:
+                old[key] = None  # ambiguous repeated stock mount name
+            else:
+                old[key] = cls.casefold() if cls else None
+    new = {}
+    for kind in PORT_KIND.values():
+        entries = loadout.get(kind, [])
+        if not isinstance(entries, list):
+            continue  # e.g. missileRacks is a count, not a mount map
+        for item in entries:
+            for port in item.get('ports') or []:
+                if not port.get('name') or not item.get('item'):
+                    continue
+                key = (kind, port['name'].casefold())
+                new[key] = None if key in new else item['item'].casefold()
+    shared = sorted(k for k in old.keys() & new.keys() if old[k] and new[k])
+    changed = [{'kind': k[0], 'port': k[1], 'old': old[k], 'live': new[k]}
+               for k in shared if old[k] != new[k]]
+    return {'baselineSlots': len(old), 'livePopulatedSlots': len(new), 'matched': len(shared),
+            'changed': changed, 'baselineUnmatched': len(old) - len(shared),
+            'liveUnmatched': len(new) - len(shared)}
+
+
+def fitting_readiness(db, stock, slots, source):
+    exact, aliases, missing = overlap(db['ships'], source['vehicles'], stock)
+    slots_by_ship = {}
+    for entry in slots['slots']:
+        slots_by_ship.setdefault(entry['slug'], []).append(entry)
+    rows = []
+    for old, live in sorted(exact + aliases, key=lambda p:p[0]['slug']):
+        loadout = live.get('loadout') or {}
+        x = install_signature(slots_by_ship.get(old['slug'], []), loadout)
+        x.update({'slug': old['slug'], 'name': old['name'], 'record': live['recordName'],
+                  'weaponStations': sum(len(w.get('stations') or []) for w in loadout.get('weapons', []))})
+        rows.append(x)
+    return {'source': SOURCE, 'build': LIVE, 'baseline': db['meta']['gameVersion'],
+            'ships': len(rows), 'missing': missing, 'rows': rows,
+            'warning': 'Stock assignments only. Does not validate empty/hierarchical slots, port size/type or swaps.'}
+
+
 def nyx_terrain(source):
     matches = [r for r in source['locations'] if r.get('starmapRecord') == 'StarMapObject.Nyx1']
     if len(matches) != 1 or matches[0].get('source') != 'planetFile':
@@ -160,7 +217,7 @@ def nyx_terrain(source):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source-dir', type=Path, help='Pinned export checkout with build.json and data/')
-    parser.add_argument('--format', choices=('audit', 'nyx-terrain'), default='audit')
+    parser.add_argument('--format', choices=('audit', 'nyx-terrain', 'fitting-readiness'), default='audit')
     args = parser.parse_args()
     def read(name, limit):
         if args.source_dir:
@@ -173,7 +230,12 @@ def main():
         return
     db = json.loads((ROOT / 'public/db.json').read_text())
     stock = json.loads((ROOT / 'tests/source_stock.json').read_text())['ships']
-    print(json.dumps(audit(db, stock, load_domains(read)), ensure_ascii=False, indent=2))
+    if args.format == 'fitting-readiness':
+        slots = json.loads((ROOT / 'public/ship_slots.json').read_text())
+        result = fitting_readiness(db, stock, slots, load_domains(read, {'ships'})['ships'])
+    else:
+        result = audit(db, stock, load_domains(read))
+    print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 if __name__ == '__main__':
