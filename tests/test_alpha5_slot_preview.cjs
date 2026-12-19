@@ -1,0 +1,17 @@
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
+const root = path.join(__dirname,'../public'), read = p => fs.readFileSync(path.join(root,p),'utf8');
+const ctx = vm.createContext({window:{}, document:{addEventListener(){},getElementById(){return null;}}});
+vm.runInContext(read('app.js').replace(/\binit\(\);\s*$/, ''), ctx);
+vm.runInContext(read('codex.js').replace(/\}\)\(\);\s*$/, 'window.fixture={slotPreview5HTML};})();'),ctx);
+const t=ctx.window.fixture, data=JSON.parse(read('slots_alpha5_preview.json'));
+const prior='4.10.3-LIVE.13165946';
+assert.equal(data.meta.shipCount,8);
+assert.equal(Object.values(data.ships).reduce((n,r)=>n+r.ports.length,0),113);
+assert.equal(t.slotPreview5HTML({kind:'ship',raw:{class:'other'}},data,prior),'');
+assert.equal(t.slotPreview5HTML({kind:'ship',raw:{class:'ORIG_m60'}},data,data.meta.build),'');
+const f7=t.slotPreview5HTML({kind:'ship',raw:{class:'ANVL_Hornet_F7A_Mk2'}},data,prior);
+assert.match(f7,/타입 확인 14개 · 미확인 14개/);
+assert.match(f7,/Omnisky IX Cannon[\s\S]*hardpoint_weapon_s1_left · 타입 미확인/);
+assert.match(f7,/4\.10\.3-LIVE\.13165946.*에는 적용하지 않습니다/);
+assert.doesNotMatch(f7,/cxFit|53[\d,]{2} DPS/);
+for(const r of Object.values(data.ships)) for(const p of r.ports) assert(!('id' in p) && !('stockDps' in p));

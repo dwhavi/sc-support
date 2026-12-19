@@ -68,3 +68,11 @@ CIG의 [5.0 LIVE 출시 노트](https://robertsspaceindustries.com/en/comm-link/
 - 판매는 최근 변경된 원료·산출물 후보를 품목당 최대 두 단말에서 골라 총 64쌍을 확인했습니다. 개별 이력 API가 5.0.0으로 표시하고 최신 집계와 가격이 맞는 63행(34품목, NPC 단말 4곳)만 저장했습니다. Gold/CBD Lorville의 최신 집계는 이력 확인이 없어 제외했습니다.
 - 제보 시점을 KST로 표시합니다. 현재 단말의 가격·재고·매입 여부 및 전체 지역 최고/최저가를 확인한 자료는 아닙니다. 이전 구매/판매는 별도 접이식 참고표에서 계속 볼 수 있으며 피팅 데이터와 예산 계산에는 변경이 없습니다.
 - `scripts/build_alpha5_market.py`는 날짜가 표시된 UEX 응답 캡처와 SHA 고정 게임 데이터에서 뷰어용 JSON을 생성합니다. `/game_versions`, `/terminals`, `/items?id_category=…`, `/items_prices?id_category=…`, `/commodities`, `/commodities_prices_all`, `/commodities_prices_history?id_terminal=…&id_commodity=…&game_version=5.0.0`를 분리해 받습니다. 응답 날짜와 UEX 행 ID를 유지합니다. `--help`에 파일명 입력 형식을 적었습니다.
+
+### FleetYards LIVE 순정 슬롯 대조와 제한 미리보기
+
+- FleetYards의 `/sc-data/sources`에서 명시적 기본 LIVE `5.0.0-live.13468618`을 확인한 뒤 `/models/.../hardpoints/?scDataSource=live`를 수집했습니다. 개별 슬롯에는 빌드 번호가 없으므로 레지스트리, 요청 채널 및 별도 고정 LIVE 원본을 함께 사용합니다. `ship_matrix` 행은 도감 피팅 근거에서 제외합니다.
+- 212개 대상 중 206개에 게임 파일 트리가 있었으며, 모델 카탈로그 클래스까지 확인한 202개에서 피팅 관련 5,635개 포트의 크기 범위를 확인했습니다. 이전 피팅 ID와 전체 경로가 모두 같은 2,599/2,696개만 일치로 셌습니다. 순정품 종류별 1,435/1,475건이 독립 원본과 일치했습니다. 10개 함체, 97개 기존 포트 ID 및 40개의 순정 구성 차이는 전체 이관 대상에서 보류합니다. 편집 가능으로 표시되나 원본 타입이 빈 포트 2,963개는 호환으로 보지 않습니다.
+- Titan, F7A Mk II, Razor EX 및 신형 5종의 스타도감 상세에서 113개 순정 슬롯만 먼저 표시합니다. 선정 기준은 동명이 아닌 클래스 일치, 순정품 그룹 전부 일치, 크기 범위·계층 검증, 기존 대상의 ID/경로 전부 일치입니다. 타입이 비어 있는 42개는 미확인으로 표시합니다. 패널은 읽기 전용이고 장착 가능 목록, 저장 피팅, 전력·DPS·추천 및 시장 값에는 적용하지 않습니다.
+- FleetYards가 같은 Bulwark 품목과 같은 업데이트 시각에서 2,160 HP/410 regen과 2,527 HP/533 regen을 반환했습니다. 전체 전력/실드·무기 모드/장착 규칙은 이 대조만으로 전환하지 않습니다.
+- `scripts/audit_alpha5_fleetyards.py`는 FleetYards 수집 파일의 개별 SHA와 원본 LIVE 레지스트리를 확인해 로컬 감사 보고서를 생성합니다. `scripts/build_alpha5_slot_preview.py`는 통과한 8종만 도감용으로 변환합니다. 게임 원본 또는 기존 슬롯 ID는 도감 파일에 포함하지 않습니다.
