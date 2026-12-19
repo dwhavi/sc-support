@@ -235,7 +235,7 @@
   let SHOPS = null, shopsTried = false;
   let cat = 'ships', q = '', fSize = '', fGrade = '', fMfr = '', sort = 'name';
   let fCat = '', fType = '', fCls = '', group = 'auto', equipmentSort = COMP_NAME_SORT;
-  let SMETA = null, MMETA = null, EQUIP5 = null, VEHICLES5 = null, MARKET5 = null;
+  let SMETA = null, MMETA = null, EQUIP5 = null, VEHICLES5 = null, MARKET5 = null, SLOT_PREVIEW5 = null;
   // 함선 이미지는 RSI 공식 스토어 공개 URL(ship_meta.json의 img)을 원본 그대로 연결. 매칭 없는 함선은 자리표시자.
   const SHOW_SHIP_IMAGES = true;
   // 이미지 URL이 깨지면 깨진 아이콘 대신 자리표시자로 교체
@@ -674,6 +674,26 @@
       <div class="cx-sub">${esc(overlay.meta.build)} · <a style="color:var(--acc)" href="${esc(overlay.meta.url)}" target="_blank" rel="noopener noreferrer">5.0 원본 ↗</a> · <a style="color:var(--acc)" href="${esc(r.official)}" target="_blank" rel="noopener noreferrer">CIG 자료 ↗</a></div>
     </section>`;
   }
+  function slotPreview5HTML(it, overlay, baseline) {
+    if (it.kind !== 'ship' || !overlay || !pfUse5(overlay.meta?.build, baseline)) return '';
+    const ship = overlay.ships[it.raw.class.toLowerCase()];
+    if (!ship) return '';
+    const ports = ship.ports.map(p => {
+      const s = p.min === p.max ? `S${p.max}` : `S${p.min}–S${p.max}`;
+      const typed = p.types.length ? `원본 타입: ${p.types.join(' · ')}` : '타입 미확인 (교체 가능 여부를 뜻하지 않음)';
+      const label = p.path.at(-1);
+      return `<li class="cx-slot-source-row${p.path.length > 1 ? ' cx-slot-source-child' : ''}">
+        <div><b>${esc(p.stock || '순정 장착품 기록 없음')}</b> <span class="cx-sz">${esc(s)}</span></div>
+        <div class="cx-sub">${p.path.length > 1 ? '하위 · ' : ''}${esc(label)} · ${esc(typed)}</div></li>`;
+    }).join('');
+    return `<details class="pf-var cx-slot-source" data-slot-preview-live5>
+      <summary>5.0 LIVE 순정 슬롯 근거 · ${ship.ports.length}개</summary>
+      <p class="cx-sub">FleetYards의 게임 파일 슬롯을 순정 장착품과 대조한 읽기 전용 자료입니다. 크기·원본 타입만으로 교체 가능 여부를 판단할 수 없습니다. 저장된 피팅과 기존 피팅 계산(${esc(baseline)})에는 적용하지 않습니다.</p>
+      <p class="cx-sub">타입 확인 ${ship.typed}개 · 미확인 ${ship.ports.length - ship.typed}개</p>
+      <ul>${ports}</ul>
+      <p class="cx-sub">${esc(overlay.meta.build)} · <a href="${esc(ship.source)}" target="_blank" rel="noopener noreferrer">슬롯 원본 ↗</a> · <a href="${esc(overlay.meta.registry)}" target="_blank" rel="noopener noreferrer">LIVE 버전 ↗</a></p>
+    </details>`;
+  }
   function renderDetail(it, opener = null) {
     detailOpener = opener;
     const old = $('cxModal'); if (old) old.remove();
@@ -687,7 +707,7 @@
       : `<div class="cx-d-sub">${esc(it.sub || '')}${it.mfr ? ` · <b style="color:${mfrColor(it.mfr)}">${esc(it.mfr)}</b>` : ''}</div>`;
     const m = document.createElement('div');
     m.id = 'cxModal'; m.className = 'cx-modal-back';
-    m.innerHTML = `<div class="cx-modal panel" role="dialog" aria-modal="true" aria-labelledby="cxModalTitle"><h3><span id="cxModalTitle">${esc(it.name)}${badge}${gvB}</span><button class="modal-x cx-close" id="cxClose" aria-label="닫기">✕</button></h3>${img}${head}${it.liveVehicle ? vehicle5Details(it, VEHICLES5) : equipment5Details(it, EQUIP5, DB.meta.gameVersion) + extra + `<table class="cx-d-table">${detailRows(it)}</table>`}`
+    m.innerHTML = `<div class="cx-modal panel" role="dialog" aria-modal="true" aria-labelledby="cxModalTitle"><h3><span id="cxModalTitle">${esc(it.name)}${badge}${gvB}</span><button class="modal-x cx-close" id="cxClose" aria-label="닫기">✕</button></h3>${img}${head}${slotPreview5HTML(it, SLOT_PREVIEW5, DB.meta.gameVersion)}${it.liveVehicle ? vehicle5Details(it, VEHICLES5) : equipment5Details(it, EQUIP5, DB.meta.gameVersion) + extra + `<table class="cx-d-table">${detailRows(it)}</table>`}`
       + (it.liveVehicle ? '' : it.kind === 'ship' ? `<button class="cx-fit-btn" id="cxFit">🛠️ 이 함선으로 피팅하기</button>` : shopHTML(it.raw.class)) + '</div>';
     document.body.appendChild(m); document.body.classList.add('cx-modal-open');
     $('cxClose').onclick = closeModal;
@@ -713,8 +733,9 @@
 
   async function ensureMeta() {
     const load = url => fetch(url).then(r => r.ok ? r.json() : null).catch(() => null);
-    const [ship, missile, eq, vehicles, market] = await Promise.all([load('ship_meta.json?v=9'),load('missile_meta.json?v=1'),load('equipment_alpha5.json?v=1'),load('vehicles_alpha5.json?v=1'),load('market_alpha5.json?v=1')]);
+    const [ship, missile, eq, vehicles, market, slotPreview] = await Promise.all([load('ship_meta.json?v=9'),load('missile_meta.json?v=1'),load('equipment_alpha5.json?v=1'),load('vehicles_alpha5.json?v=1'),load('market_alpha5.json?v=1'),load('slots_alpha5_preview.json?v=1')]);
     SMETA = ship; MMETA = missile;
+    if (slotPreview?.ships && pfUse5(slotPreview.meta?.build, DB.meta.gameVersion)) SLOT_PREVIEW5 = slotPreview;
     if (market?.shops && market.meta?.version === '5.0.0') MARKET5 = market;
     if (eq?.groups && pfUse5(eq.meta?.build, DB.meta.gameVersion)) EQUIP5 = eq;
     if (Array.isArray(vehicles?.added) && pfUse5(vehicles.meta?.build, DB.meta.gameVersion)) VEHICLES5 = vehicles;
