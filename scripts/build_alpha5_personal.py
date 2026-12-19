@@ -23,6 +23,10 @@ RELEASED = {
 }
 
 
+VERDICT = 'ksar_lmg_energy_01_store01'
+VERDICT_OFFICIAL = 'https://robertsspaceindustries.com/spectrum/community/SC/forum/4/thread/5-0-live-feedback-kastak-arms-verdict-lmg/9310535'
+
+
 def number(v):
     return type(v) in (int, float) and math.isfinite(v) and v >= 0
 
@@ -62,7 +66,10 @@ def project(base, weapon_rows, registry_rows):
     if not matched:
         raise ValueError('No baseline personal weapons matched')
     return {'meta': {'build':LIVE, 'sourceBuild':BUILD, 'commit':COMMIT, 'url':SOURCE,
-                     'matched':len(matched), 'added':len(added)}, 'matched':matched, 'added':added}
+                     'matched':len(matched), 'added':len(added)}, 'matched':matched, 'added':added,
+            'notes': {VERDICT: {'url':VERDICT_OFFICIAL,
+                                'note':'CIG 발표: 75발 경기관총으로 발사 전 예열이 필요합니다. 기존 모드 조합은 5.0에서 확인되지 않아 숨겼습니다.'}}
+            if VERDICT in matched else {}}
 
 
 def main():
