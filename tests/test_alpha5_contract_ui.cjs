@@ -1,0 +1,15 @@
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
+const scope=vm.createContext({window:{}});
+const js=fs.readFileSync(path.join(__dirname,'../public/missions.js'),'utf8');
+vm.runInContext(js.replace(/\}\)\(\);\s*$/, 'window.fixt={contractEvidence,set:x=>{CONTRACTS5=x;}};})();'),scope);
+const t=scope.window.fixt;
+assert.equal(t.contractEvidence({id:'x'}),'');
+t.set({meta:{build:'5.0.0-LIVE.13468618',url:'https://example.com/'},groups:{x:{matched:2,baselineVariants:4,handlers:['Career'],amounts:{MER:[3000]},dynamic:1,poolCount:1,blueprintExamples:['Safe <item>']}}});
+const out=t.contractEvidence({id:'x'});
+assert.match(out,/변형 4개 중 2개/);
+assert.match(out,/3,000 MER/);
+assert.match(out,/획득률을 뜻하지 않습니다/);
+assert.match(out,/&lt;item&gt;/);
+assert.doesNotMatch(out,/aUEC|100%/);
+assert.equal(t.contractEvidence({id:'different'}),'');
+console.log('LIVE5 contract evidence remains scoped, versioned, escaped, and uses native currency');

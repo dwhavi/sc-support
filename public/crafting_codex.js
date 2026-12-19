@@ -16,6 +16,7 @@
   const typeOf = b => (b.t === 'DockingCollar' && b.s === 'Fuel' ? '급유 노즐' : koTypes[b.t]) || b.t || MISSING;
   const fmt = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 12 });
   const statFmt = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
+  let recipes5 = null;
   let data, byId, searchIndex, results, limit = PAGE_SIZE, loadTask, wired = false;
   let missionData, missionError, currentId;
   let categoryCounts, ammoCounts, group = 'all', chip = 'all', ammo = 'all', shipSelected = {};
@@ -140,7 +141,7 @@
         <span class="cx-sub">${b.m?.length ? `보상 미션 ${b.m.length}개` : b.d ? '기본 해금' : '보상 미션 데이터 없음'}</span>
       </button>`).join(''));
     $('crMore').hidden = shown >= results.length;
-    $('crMeta').textContent = `청사진 ${results.length.toLocaleString('ko-KR')}개${shown < results.length ? ` 중 ${shown}개 표시` : ''} · 게임 데이터 ${data.meta.gameVersion}`;
+    $('crMeta').textContent = `청사진 ${results.length.toLocaleString('ko-KR')}개${shown < results.length ? ` 중 ${shown}개 표시` : ''} · 도감·보상 ${data.meta.gameVersion}${recipes5 ? ` · 5.0 재료 ${recipes5.meta.count}건 확인` : ''}`;
   }
 
   function requirementRows(node) {
@@ -153,14 +154,26 @@
     if (node.unknown) return `<li>재료 상세 정보: ${MISSING}</li>`;
     const amount = Number.isFinite(node.scu) ? `${fmt.format(node.scu)} SCU` : Number.isFinite(node.qty) ? `${fmt.format(node.qty)}개` : `수량 ${MISSING}`;
     const quality = Number.isFinite(node.q) ? ` <small>· 최소 품질 ${fmt.format(node.q)}</small>` : '';
-    return `<li>${esc(node.n || MISSING)} <b>× ${amount}</b>${quality}</li>`;
+    const mul = Number.isFinite(node.mul) ? ` <small>· 원본 수량 배율 ×${fmt.format(node.mul)}</small>` : '';
+    return `<li>${esc(node.n || MISSING)} <b>× ${amount}</b>${quality}${mul}</li>`;
+  }
+  function newerLive(candidate, current) {
+    const version = s => /^(\d+)\.(\d+)\.(\d+)-LIVE\.(\d+)$/.exec(s ?? '')?.slice(1).map(Number);
+    const a = version(candidate), b = version(current);
+    if (!a || !b) return false;
+    const idx = a.findIndex((v, i) => v !== b[i]);
+    return idx >= 0 && a[idx] > b[idx];
   }
   function materialList(b) {
-    if (!b.r?.length) return `<p class="cx-sub">${MISSING}</p>`;
-    return b.r.map(({ i, r }) => {
-      const heading = b.r.length > 1 && Number.isInteger(i) ? `<p><b>제작 단계 ${i + 1}</b></p>` : '';
+    const updated = recipes5?.recipes[b.id];
+    const layers = updated || b.r;
+    if (!layers?.length) return `<p class="cx-sub">${MISSING}</p>`;
+    const label = updated ? `<p class="cx-sub" data-cr-recipe-live>제작 재료: ${esc(recipes5.meta.gameVersion)} · <a style="color:var(--acc)" href="${esc(recipes5.meta.sourceUrl)}" target="_blank" rel="noopener noreferrer">5.0 LIVE 원본 ↗</a></p>` : `<p class="cx-sub">제작 재료: ${esc(data.meta.gameVersion)}${recipes5 ? ' · 5.0 자료 미확인' : ''}</p>`;
+    return label + layers.map(({ i, r, seconds }) => {
+      const heading = layers.length > 1 && Number.isInteger(i) ? `<p><b>제작 단계 ${i + 1}</b></p>` : '';
+      const time = Number.isFinite(seconds) ? `<p class="cx-sub">제작 시간 ${fmt.format(seconds)}초</p>` : '';
       const rows = requirementRows(r);
-      return heading + (rows ? `<ul class="cr-req">${rows}</ul>` : `<p class="cx-sub">${MISSING}</p>`);
+      return heading + time + (rows ? `<ul class="cr-req">${rows}</ul>` : `<p class="cx-sub">${MISSING}</p>`);
     }).join('');
   }
 
@@ -198,8 +211,8 @@
     currentId = b.id;
     $('crTitle').textContent = titleOf(b);
     $('crDetail').innerHTML = `<div class="cx-sub">${esc(typeOf(b))}${b.d ? ' · 기본 해금' : ''}${b.k ? ` · ${esc(b.k)}` : ''}</div>
-      <h4>제작 재료</h4>${materialList(b)}<h4>보상으로 주는 미션</h4><div id="crMissions">${missionList(b)}</div>
-      <div class="cx-sub cr-source">게임 데이터 ${esc(data.meta.gameVersion)} · 출처: <a href="https://github.com/StarCitizenWiki/scunpacked-data" target="_blank" rel="noopener noreferrer">StarCitizenWiki / scunpacked-data</a></div>`;
+      <h4>제작 재료</h4><div id="crMaterials">${materialList(b)}</div><h4>보상으로 주는 미션</h4><p class="cx-sub" id="crRewardVersion">미션 보상: ${esc(data.meta.gameVersion)}</p><div id="crMissions">${missionList(b)}</div>
+      <div class="cx-sub cr-source">장비·보상 데이터 ${esc(data.meta.gameVersion)} · 출처: <a href="https://github.com/StarCitizenWiki/scunpacked-data" target="_blank" rel="noopener noreferrer">StarCitizenWiki / scunpacked-data</a></div>`;
     const dialog = $('crDialog');
     dialog.showModal();
     dialog.scrollTop = 0;
@@ -211,6 +224,14 @@
     const response = await fetch('crafting_blueprints.json?v=3', { cache: 'no-store' });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     data = await response.json();
+    // Secondary data does not block the existing crafting and mission catalogs.
+    fetch('crafting_recipes_alpha5.json?v=1').then(r => r.ok ? r.json() : null).then(snapshot => {
+      if (!snapshot?.recipes || !newerLive(snapshot.meta?.gameVersion, data.meta.gameVersion)) return;
+      recipes5 = snapshot;
+      if (searchIndex) renderMore();
+      const area = $('crMaterials');
+      if (area && $('crDialog')?.open && currentId && byId.has(currentId)) area.innerHTML = materialList(byId.get(currentId));
+    }).catch(() => {});
     byId = new Map(data.items.map(b => [b.id, b]));
     const norm = window.MissionBp.norm;
     const { classify, labelFor, ammoOf, ammoLabel, shipFields, gunForms, gunAmmo, shipRoles, shipGrades, miningModes } = window.CraftingCategories;

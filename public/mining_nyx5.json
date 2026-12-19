@@ -1,0 +1,142 @@
+{
+  "build": "5.0.0-LIVE.13468618",
+  "sourceBuild": "5.0.205.33738",
+  "sourceCommit": "05acfaa2defcbd29b984939bed91d561bf0e68f5",
+  "source": "https://github.com/voidput/sc-gamedata-dumps/releases/tag/5.0.205.33738",
+  "system": "Nyx",
+  "body": "Nyx I",
+  "entries": [
+    {
+      "kind": "hand",
+      "ground": "Grass_High",
+      "deposit": "Dolivine",
+      "density": 0.0206312
+    },
+    {
+      "kind": "hand",
+      "ground": "Grass_Low",
+      "deposit": "Dolivine",
+      "density": 0.0206312
+    },
+    {
+      "kind": "hand",
+      "ground": "LooseRock",
+      "deposit": "Aphorite",
+      "density": 0.00795775
+    },
+    {
+      "kind": "hand",
+      "ground": "Water_Stagnant",
+      "deposit": "Sadaryx",
+      "density": 0.01591549
+    },
+    {
+      "kind": "ship",
+      "ground": "LooseRock",
+      "deposit": "Beryl (Raw)",
+      "density": 0.0063662
+    },
+    {
+      "kind": "ship",
+      "ground": "arid_01",
+      "deposit": "Aluminum (Ore)",
+      "density": 0.141
+    },
+    {
+      "kind": "ship",
+      "ground": "arid_01",
+      "deposit": "Copper (Ore)",
+      "density": 0.145
+    },
+    {
+      "kind": "ship",
+      "ground": "balanced_01",
+      "deposit": "Savrilium (Ore)",
+      "density": 0.00832
+    },
+    {
+      "kind": "ship",
+      "ground": "balanced_01",
+      "deposit": "Tin (Ore)",
+      "density": 0.0424
+    },
+    {
+      "kind": "ship",
+      "ground": "granite_01",
+      "deposit": "Bexalite (Raw)",
+      "density": 0.0322
+    },
+    {
+      "kind": "ship",
+      "ground": "granite_01",
+      "deposit": "Gold (Ore)",
+      "density": 0.0351
+    },
+    {
+      "kind": "ship",
+      "ground": "granite_01",
+      "deposit": "Hephaestanite (R)",
+      "density": 0.0898
+    },
+    {
+      "kind": "ship",
+      "ground": "granite_01",
+      "deposit": "Torite (Ore)",
+      "density": 0.0471
+    },
+    {
+      "kind": "ship",
+      "ground": "granite_02",
+      "deposit": "Bexalite (Raw)",
+      "density": 0.0322
+    },
+    {
+      "kind": "ship",
+      "ground": "granite_02",
+      "deposit": "Gold (Ore)",
+      "density": 0.0351
+    },
+    {
+      "kind": "ship",
+      "ground": "granite_02",
+      "deposit": "Quartz (Raw)",
+      "density": 0.0647
+    },
+    {
+      "kind": "ship",
+      "ground": "limestone_02",
+      "deposit": "Aslarite (Raw)",
+      "density": 0.033
+    },
+    {
+      "kind": "ship",
+      "ground": "semi_arid_01",
+      "deposit": "Agricium (Ore)",
+      "density": 0.0642
+    },
+    {
+      "kind": "ship",
+      "ground": "semi_arid_01",
+      "deposit": "Laranite (Raw)",
+      "density": 0.0642
+    },
+    {
+      "kind": "ship",
+      "ground": "semi_arid_01",
+      "deposit": "Titanium (Ore)",
+      "density": 0.0622
+    },
+    {
+      "kind": "vehicle",
+      "ground": "LooseRock",
+      "deposit": "Feynmaline",
+      "density": 0.5
+    },
+    {
+      "kind": "vehicle",
+      "ground": "LooseRock",
+      "deposit": "Glacosite",
+      "density": 0.5
+    }
+  ]
+}
