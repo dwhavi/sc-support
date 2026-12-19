@@ -20,7 +20,7 @@
   const sysKo = id => (SYS.find(s => s[0] === id) || [id, id])[1];
 
   let DATA = null, KO = {}, TITLE_KO = {}, buildTask = null, infoTask = null, detailTask = null, routed = null;
-  let BPX = null, bpSel = null;
+  let BPX = null, bpSel = null, CONTRACTS5 = null;
   let sys = 'Stanton', cat = 'all', q = '', onlyBp = false, giver = 'all';
 
   const CAT_ORDER = ['용병', '현상금 사냥', '배달', '커리어', '운송', '운송 (로컬)', '운송 (행성 내)', '운송 (항성계 내)', '운송 (항성계간)', '조사', '우선 임무', '샐비지', '함선 채광', '지상 차량 채광', '수동 채광', '채광', '급유', '정비', '수집', '수색', '레이싱', '서비스 비컨', '약속', '위켈로 (탈것)', '위켈로 (기타 아이템)', '바탈리아', 'RSI 디스커버리 이벤트', 'PvP', '연구', 'ECN 경보', '기타'];
@@ -211,6 +211,21 @@
   }
   window.msCloseModal = closeModal; // 사이트 공통: 바깥 영역 클릭 닫기 훅
   window.msDismissRoute = () => { if (routed) closeModal(); };
+  function contractEvidence(m) {
+    const entry = CONTRACTS5?.groups[m.id];
+    if (!entry) return '';
+    const types = entry.handlers.map(esc).join(' · ') || '유형 데이터 없음';
+    const pay = Object.entries(entry.amounts).map(([unit, values]) => `${values.map(fmt0).join(' / ')} ${esc(unit)}`).join(' · ');
+    const parts = [];
+    if (pay) parts.push(`<div>확인된 기본 보상: ${pay}</div>`);
+    if (entry.dynamic) parts.push(`<div>동적 보상 변형: ${entry.dynamic}개 (고정값 없음)</div>`);
+    if (entry.poolCount) parts.push(`<div>청사진 보상 묶음: ${entry.poolCount}개${entry.blueprintExamples.length ? ` · 예: ${entry.blueprintExamples.map(esc).join(', ')}` : ''}</div>`);
+    return `<section class="panel" data-contract-live5 style="margin:8px 0">
+      <h4>5.0 LIVE 계약 대조</h4><p class="cx-sub">기존 계약 변형 ${entry.baselineVariants}개 중 ${entry.matched}개가 일치했습니다. 게임 안에서 수락할 수 있다는 뜻은 아닙니다.</p>
+      <div>계약 유형(원본): ${types}</div>${parts.join('')}
+      <div class="cx-sub">청사진은 묶음 예시이며 개별 획득률을 뜻하지 않습니다. ${esc(CONTRACTS5.meta.build)} · <a href="${esc(CONTRACTS5.meta.url)}" style="color:var(--acc)" target="_blank" rel="noopener noreferrer">원본 ↗</a></div>
+    </section>`;
+  }
   function missionDetail(m) {
     const rows = [];
     const row = (k, v) => { if (v) rows.push(`<tr><td>${k}</td><td>${v}</td></tr>`); };
@@ -229,6 +244,8 @@
     if (m.fl && m.fl.length) row('특이사항', esc(m.fl.join(' · ')));
     if (m.tm) row('소요 시간(데이터 기준)', m.tm[0] === m.tm[1] ? m.tm[0] + '분' : m.tm[0] + ' ~ ' + m.tm[1] + '분');
     return `<div class="cx-d-sub"><b>${esc(m.c)}</b> · ${esc((m.g || []).join(', ') || '발주처 데이터 없음')}</div>
+      ${contractEvidence(m)}
+      <p class="cx-sub" data-contract-legacy>기존 미션 상세: ${esc(DATA.meta.gameVersion)}</p>
       ${descBlock(m)}
       <table class="cx-d-table">${rows.join('')}</table>
       <div class="cx-sub ms-note">출처: ${esc(DATA.meta.source)} · 게임 버전 ${esc(DATA.meta.gameVersion)}. 게임 파일 추출 값이라 실제 패치·서버 상태에 따라 다를 수 있습니다. 값이 없는 항목은 '데이터 없음'이며 추정값이 아닙니다.</div>`;
@@ -272,11 +289,13 @@
   };
   function loadMissionDetail() {
     if (!detailTask) detailTask = Promise.all([
-      window.missionInfo(), getJSON('missions_ko.json?v=1').catch(() => ({}))
-    ]).then(([info, descriptions]) => {
+      window.missionInfo(), getJSON('missions_ko.json?v=1').catch(() => ({})),
+      getJSON('mission_contracts_alpha5.json?v=1').catch(() => null),
+    ]).then(([info, descriptions, coverage]) => {
       DATA = info.data;
       TITLE_KO = info.titles;
       KO = descriptions.ko || {};
+      CONTRACTS5 = coverage?.meta?.legacyCommit === DATA.meta.sourceCommit ? coverage : null;
     }).catch(error => { detailTask = null; throw error; });
     return detailTask;
   }
@@ -328,7 +347,7 @@
     BPX = window.MissionBp.buildIndex(DATA.items);
     $('msBpSearch').oninput = () => { bpSel = null; renderBpPanel(); };
     $('msBp').onchange = () => { onlyBp = $('msBp').checked; render(); };
-    $('msMeta').textContent = `미션 ${DATA.meta.missionGroups}개 (계약 ${DATA.meta.contractsReleased.toLocaleString('en-US')}개 묶음) · 출처: scunpacked-data · 게임 버전 ${DATA.meta.gameVersion}`;
+    $('msMeta').textContent = `미션 ${DATA.meta.missionGroups}개 (계약 ${DATA.meta.contractsReleased.toLocaleString('en-US')}개 묶음) · 출처: scunpacked-data · 게임 버전 ${DATA.meta.gameVersion}${CONTRACTS5 ? ` · ${CONTRACTS5.meta.groups}개 그룹에 5.0 계약 비교` : ''}`;
     render();
   }
 
