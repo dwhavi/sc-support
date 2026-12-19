@@ -56,6 +56,21 @@ class Alpha5LiveAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Ambiguous'):
             a.index(new + new[:1])
 
+    def test_stock_ports_comparison_does_not_claim_compatibility(self):
+        def slot(kind, name, item=None):
+            return {'port': {'category':kind, 'name':name, 'component': {'scKey':item}}}
+        before = [slot('cooler','left','OLD'),slot('cooler','right','SAME'),slot('radar','r'),
+                  slot('missile_racks','rack','MRCK')]
+        after = {'coolers':[{'item':'new','ports':[{'name':'left'}]},
+                             {'item':'same','ports':[{'name':'right'}]}],
+                 'radars':[{'item':'new_radar','ports':[{'name':'r'}]}], 'missileRacks':1}
+        got = a.install_signature(before, after)
+        self.assertEqual(got['baselineSlots'], 4)
+        self.assertEqual(got['matched'], 2)
+        self.assertEqual(got['baselineUnmatched'], 2)
+        self.assertEqual(got['liveUnmatched'], 1)
+        self.assertEqual(got['changed'], [{'kind':'coolers','port':'left','old':'old','live':'new'}])
+
     def test_nyx_projection_separate_from_probability(self):
         good = dict(kind='ship', ground='granite', deposit='Gold', density=0.0351, ores=[{}], probability=0.9)
         data = {'locations':[dict(starmapRecord='StarMapObject.Nyx1', source='planetFile',
