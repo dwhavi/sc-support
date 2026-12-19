@@ -40,6 +40,35 @@
   function pfBar() {
     return `<div class="pf-tabs" id="pfTabs">${PF_TABS.map(([k, n]) => `<button class="chip${k === pfTab ? ' on' : ''}" data-pf="${k}">${n}${PERS ? ' <span class="pf-n">' + PERS.items.filter(it => k === 'all' || it.k === k).length + '</span>' : ''}</button>`).join('')}</div>`;
   }
+  // 발표에서 확인된 내용만 따로 표시. 게임 데이터, 순위 및 제작 계산에는 합치지 않는다.
+  const PF_K2_ANNOUNCEMENT = {
+    name: 'Model-K2 Rifle',
+    manufacturer: 'Associated Science and Development',
+    source: 'https://robertsspaceindustries.com/spectrum/community/SC/forum/4/thread/5-0-live-feedback-asd-model-k2-rifle/9310517',
+    roundCapacity: 55,
+    automaticRpm: 560,
+    alternateRoundCost: 5,
+    falloffStartsAfterM: 40,
+  };
+  function pfReleaseCard(items, tab, query) {
+    const k2 = PF_K2_ANNOUNCEMENT;
+    if (tab !== 'all' && tab !== 'rifle') return '';
+    const normalize = v => String(v ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    if (items.some(it => [it.n, ...(it.vn || [])].some(n => normalize(n).includes('modelk2')))) return '';
+    const needle = normalize(query);
+    if (query && (!needle || !normalize(`${k2.name} ASD ${k2.manufacturer} 모델 K2`).includes(needle))) return '';
+    return `<div class="cx-group-h" style="grid-column:1/-1">5.0 LIVE 공식 안내 <span>별도 표기</span></div>
+      <article class="cx-card pf-card" style="grid-column:1/-1;max-width:52rem;cursor:default" data-pf-live-announcement="model-k2">
+        <div class="cx-name">${esc(k2.name)}</div>
+        <div class="cx-sub">${esc(k2.manufacturer)} · 레이저 돌격소총</div>
+        <div>자동 사격 ${k2.automaticRpm} rpm · 탄창 ${k2.roundCapacity}발</div>
+        <div>자동 사격 시 열이 쌓이며, 최대치에 도달하면 식을 때까지 발사가 막힙니다.</div>
+        <div>장거리 단발 모드는 축적된 열과 일반 탄약 ${k2.alternateRoundCost}발을 소모합니다.</div>
+        <div>피해 감소 시작: ${k2.falloffStartsAfterM} m 초과</div>
+        <div class="cx-sub">발당 피해·DPS는 미확인으로 비교 순위에 넣지 않았습니다. 다른 무기 수치는 아래 비교 데이터 버전을 따릅니다.</div>
+        <div><a href="${esc(k2.source)}" style="color:var(--acc)" target="_blank" rel="noopener noreferrer">CIG 공식 5.0 LIVE 안내 ↗</a></div>
+      </article>`;
+  }
   function renderPersonal() {
     const g = $('cxGrid');
     if (!PERS) { g.innerHTML = '<div class="cx-empty">불러오는 중…</div>'; return; }
@@ -47,7 +76,7 @@
     const items = PERS.items.filter(it => (pfTab === 'all' || it.k === pfTab) && (!q || (it.n + ' ' + it.m + ' ' + (it.vn || []).join(' ')).toLowerCase().includes(q)));
     const cmp = pfSort === 'name' ? (a, b) => a.n.localeCompare(b.n) : (a, b) => (b[pfSort] || 0) - (a[pfSort] || 0) || a.n.localeCompare(b.n);
     const groups = pfTab === 'all' ? ['pistol', 'smg', 'rifle', 'sniper', 'lmg', 'shotgun', 'knife', 'other'] : [pfTab];
-    let h = '';
+    let h = pfReleaseCard(PERS.items, pfTab, q);
     for (const k of groups) {
       const ks = items.filter(it => it.k === k);
       if (!ks.length) continue;
@@ -60,7 +89,7 @@
       }
     }
     if (!h) h = '<div class="cx-empty">조건에 맞는 무기가 없습니다.</div>';
-    h += `<div class="cx-sub pf-note" style="grid-column:1/-1;margin-top:4px">닉네임·스킨만 다른 변형은 대표 모델 하나로 묶었습니다(제조사·분류·피해·rpm·탄창과 제작 보정이 모두 같을 때만). 아이콘은 분류별 대표 도식이며 실제 모델의 외형이 아닙니다(저격소총은 라이플 도식 사용). 출처: star-citizen.wiki API (${esc(PERS.meta.version)}). 발당=소스 damage_per_shot(샷건은 펠릿 합산값), 탄창당=발당×탄창 수, 분당=발당×rpm. 분당 피해는 <b>재장전·반동·명중률을 뺀 이론값</b>이며(재장전 시간은 소스에 없음), rpm은 소스 최상위 값(점사·연사 모드가 있으면 빠른 쪽일 수 있음)입니다. 게임 내 측정값이 아닙니다.</div>`;
+    h += `<div class="cx-sub pf-note" style="grid-column:1/-1;margin-top:4px">닉네임·스킨만 다른 변형은 대표 모델 하나로 묶었습니다(제조사·분류·피해·rpm·탄창과 제작 보정이 모두 같을 때만). 아이콘은 분류별 대표 도식이며 실제 모델의 외형이 아닙니다(저격소총은 라이플 도식 사용). 비교 데이터 출처: star-citizen.wiki API (${esc(PERS.meta.version)}). 발당=소스 damage_per_shot(샷건은 펠릿 합산값), 탄창당=발당×탄창 수, 분당=발당×rpm. 분당 피해는 <b>재장전·반동·명중률을 뺀 이론값</b>이며(재장전 시간은 소스에 없음), rpm은 소스 최상위 값(점사·연사 모드가 있으면 빠른 쪽일 수 있음)입니다. 게임 내 측정값이 아닙니다.</div>`;
     g.innerHTML = h;
     if (CRAFT) bindCraft(g); else if (!craftLoading) { craftLoading = true; fetch('crafting.json?v=1').then(r => r.json()).then(d => { CRAFT = d; if (cat === 'personal') renderPersonal(); }).catch(() => {}); }
   }
