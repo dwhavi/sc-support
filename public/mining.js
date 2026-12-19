@@ -9,6 +9,7 @@
   let DATA = null, built = false;
   let NYX = null, nyxLoading = false;
   let REFINE5 = null, refine5Loading = false;
+  let MARKET5 = null, market5Task = null;
   let subTab = 'mining';
 
   function checkedValues(boxId) {
@@ -209,6 +210,26 @@
       list.appendChild(card);
     });
   }
+  const marketDate = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+  const marketNum = new Intl.NumberFormat('en-US', {maximumFractionDigits:6});
+  function sell5HTML(mineral, overlay) {
+    if (overlay?.meta?.version !== '5.0.0') return '';
+    const rows = overlay.sales[mineral] || [];
+    const url = overlay.meta.url;
+    return `<section class="mm-sell-live5" data-sell-live5><b>5.0.0 판매 제보 · UEX</b>
+      ${rows.length ? rows.map(o => `<div class="uex-price-row"><span>${esc(o.terminal)}${o.system ? ` · ${esc(o.system)}` : ''}
+        <small>${esc(marketDate.format(o.at * 1000))} KST · <a href="${esc(url)}/commodities_prices_history?id_terminal=${o.terminalId}&amp;id_commodity=${o.commodityId}&amp;game_version=5.0.0" target="_blank" rel="noopener noreferrer">제보 원본 ↗</a></small></span><strong>${marketNum.format(o.price)} aUEC/SCU</strong></div>`).join('') : '<div>이 자원의 5.0.0 제보는 이 스냅샷에 없습니다.</div>'}
+      <p class="cx-sub">선별한 판매 제보입니다. 현재 매입 여부, 재고 및 전체 지역 최고가는 확인하지 않았습니다.</p>
+    </section>`;
+  }
+  function loadMarket5() {
+    if (market5Task) return;
+    market5Task = fetch('market_alpha5.json?v=1').then(r => r.ok ? r.json() : null).then(data => {
+      if (!data?.sales || data.meta?.version !== '5.0.0') return;
+      MARKET5 = data;
+      if (subTab === 'sell') drawSell();
+    }).catch(() => {});
+  }
   function drawSell() {
     const list = $('mmSellList');
     if (!list || !DATA) return;
@@ -216,14 +237,17 @@
     if (!minerals) { list.innerHTML = '<p class="cx-sub">위에서 광물을 체크하세요. 체크한 광물의 판매처를 보여줍니다.</p>'; return; }
     if (!minerals.length) { list.innerHTML = '<p class="cx-sub">선택한 광물의 판매 정보가 없습니다.</p>'; return; }
     list.replaceChildren();
-    minerals.forEach(m => {
+    minerals.sort((a,b) => a.name.localeCompare(b.name)).forEach(m => {
       const card = document.createElement('article');
       card.className = 'mm-loc';
       card.style.marginBottom = '10px';
       const h = document.createElement('h3');
       h.style.margin = '0';
-      h.innerHTML = esc(m.name) + ' <span class="cx-sub">기준 판매가 ' + (m.price ? fmtInt(m.price) + ' aUEC/SCU' : '정보 없음') + '</span>';
+      h.textContent = m.name;
       card.appendChild(h);
+      card.insertAdjacentHTML('beforeend', sell5HTML(m.name, MARKET5));
+      const archived = document.createElement('details'); archived.className = 'pf-var';
+      archived.innerHTML = '<summary>이전 판매처 참고 · 5.0 미확인</summary><p class="cx-sub">이전 기준 판매가 ' + (m.price ? fmtInt(m.price) + ' aUEC/SCU' : '정보 없음') + '</p>';
       const sellBox = document.createElement('div'); sellBox.className = 'mm-sell';
       const spots = (m.sell_spots || []).slice(0, 5);
       if (spots.length) {
@@ -236,11 +260,12 @@
       } else {
         sellBox.innerHTML = '<div><span>판매처 정보 없음</span></div>';
       }
-      card.appendChild(sellBox);
+      archived.appendChild(sellBox);
+      card.appendChild(archived);
       list.appendChild(card);
     });
     const src = document.createElement('p'); src.className = 'cx-sub';
-    src.textContent = '판매처 출처: ' + (DATA.sell_source || 'UEX') + (DATA.sell_collected_at ? (' · 수집 ' + String(DATA.sell_collected_at).slice(0, 19).replace('T', ' ')) : '') + '. 가격은 실시간으로 변동됩니다. 위치 데이터 패치 ' + (DATA.version || '없음') + '.';
+    src.textContent = '이전 판매처 출처: ' + (DATA.sell_source || 'UEX') + (DATA.sell_collected_at ? (' · 수집 ' + String(DATA.sell_collected_at).slice(0, 19).replace('T', ' ')) : '') + '. 가격은 실시간으로 변동됩니다. 위치 데이터 패치 ' + (DATA.version || '없음') + '.';
     list.appendChild(src);
   }
   const NYX_METHODS = {ship:'함선', vehicle:'차량', hand:'손채굴'};
@@ -285,6 +310,7 @@
     const refine = subTab === 'refine';
     if (refine) loadRefine5();
     const sell = subTab === 'sell';
+    if (sell) loadMarket5();
     const nyx = $('mmSubNyx'); if (nyx) nyx.hidden = subTab !== 'nyx';
     if (subTab === 'nyx') loadNyx();
     const a = $('mmSubMining'); if (a) a.hidden = !mining;

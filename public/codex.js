@@ -235,7 +235,7 @@
   let SHOPS = null, shopsTried = false;
   let cat = 'ships', q = '', fSize = '', fGrade = '', fMfr = '', sort = 'name';
   let fCat = '', fType = '', fCls = '', group = 'auto', equipmentSort = COMP_NAME_SORT;
-  let SMETA = null, MMETA = null, EQUIP5 = null, VEHICLES5 = null;
+  let SMETA = null, MMETA = null, EQUIP5 = null, VEHICLES5 = null, MARKET5 = null;
   // 함선 이미지는 RSI 공식 스토어 공개 URL(ship_meta.json의 img)을 원본 그대로 연결. 매칭 없는 함선은 자리표시자.
   const SHOW_SHIP_IMAGES = true;
   // 이미지 URL이 깨지면 깨진 아이콘 대신 자리표시자로 교체
@@ -498,16 +498,28 @@
     shopsTried = true;
     try { const r = await fetch('shops.json?v=11', { cache: 'no-store' }); if (r.ok) SHOPS = await r.json(); } catch (e) { /* 없으면 구매처 미확인 */ }
   }
+  const marketDate = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+  const marketNum = new Intl.NumberFormat('en-US', {maximumFractionDigits:6});
+  function shop5HTML(cls, overlay) {
+    if (overlay?.meta?.version !== '5.0.0') return '';
+    const offers = overlay.shops[cls.toLowerCase()] || [];
+    const source = overlay.meta.url;
+    return `<section class="cx-shop" data-shop-live5><b>5.0.0 구매 제보 · UEX</b>
+      ${offers.length ? offers.slice(0,5).map(o => `<div class="uex-price-row"><span>${esc(o.terminal)}${o.system ? ` · ${esc(o.system)}` : ''}<small>${esc(marketDate.format(o.at * 1000))} KST</small></span><strong>${marketNum.format(o.price)} aUEC</strong></div>`).join('') : '<div>이 품목의 5.0.0 제보는 이 스냅샷에 없습니다.</div>'}
+      <p class="cx-sub">전체 스냅샷은 ${overlay.meta.shopTerminals}곳의 일부 제보입니다. 현재 재고나 최저가를 보장하지 않으며 피팅 예산에 반영하지 않습니다.${offers.length ? ` <a href="${esc(source)}/items_prices?id_category=${offers[0].category}" target="_blank" rel="noopener noreferrer">UEX 원본 ↗</a>` : ''}</p>
+    </section>`;
+  }
   function shopHTML(cls) {
-    if (!SHOPS || !SHOPS.items || !SHOPS.items[cls] || !SHOPS.items[cls].length)
-      return '<div class="cx-shop fit-dim">구매처 미확인 (UEX 매칭 없음)</div>';
+    const latest = shop5HTML(cls, MARKET5);
+    if (!SHOPS?.items?.[cls]?.length)
+      return latest || '<div class="cx-shop fit-dim">이전 구매처 정보 없음</div>';
     const offers = SHOPS.items[cls].slice().sort((a, b) => a[1] - b[1]);
     const terms = SHOPS.terms || [];
     const rows = offers.slice(0, 5).map(([t, p]) => {
       const st = terms[t] || {};
       return `<div>· ${esc(st.n || '판매점 ' + t)} <span class="pr">${fmt0(p)} aUEC</span></div>`;
     }).join('');
-    return `<div class="cx-shop"><b>구매처 (UEX ${esc((SHOPS.meta || {}).fetched || '')} 기준, 최저가 순 ${offers.length}곳 중 상위)</b>${rows}</div>`;
+    return `${latest}<details class="cx-shop"><summary>이전 구매처 참고 · 5.0 미확인</summary><p class="cx-sub">UEX·Cornerstone · 수집 ${esc((SHOPS.meta || {}).fetched || '')}</p>${rows}</details>`;
   }
 
   const row = (k, v) => `<tr><td>${esc(k)}</td><td>${v == null || v === '' ? '없음' : v}</td></tr>`;
@@ -701,8 +713,9 @@
 
   async function ensureMeta() {
     const load = url => fetch(url).then(r => r.ok ? r.json() : null).catch(() => null);
-    const [ship, missile, eq, vehicles] = await Promise.all([load('ship_meta.json?v=9'),load('missile_meta.json?v=1'),load('equipment_alpha5.json?v=1'),load('vehicles_alpha5.json?v=1')]);
+    const [ship, missile, eq, vehicles, market] = await Promise.all([load('ship_meta.json?v=9'),load('missile_meta.json?v=1'),load('equipment_alpha5.json?v=1'),load('vehicles_alpha5.json?v=1'),load('market_alpha5.json?v=1')]);
     SMETA = ship; MMETA = missile;
+    if (market?.shops && market.meta?.version === '5.0.0') MARKET5 = market;
     if (eq?.groups && pfUse5(eq.meta?.build, DB.meta.gameVersion)) EQUIP5 = eq;
     if (Array.isArray(vehicles?.added) && pfUse5(vehicles.meta?.build, DB.meta.gameVersion)) VEHICLES5 = vehicles;
   }
