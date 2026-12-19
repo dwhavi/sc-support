@@ -1,0 +1,15 @@
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
+const root = path.join(__dirname,'../public'), read = p => fs.readFileSync(path.join(root,p),'utf8');
+const ctx = vm.createContext({window:{}, document:{addEventListener(){},getElementById(){return null;}}});
+vm.runInContext(read('mining.js').replace(/\}\)\(\);\s*$/, 'window.fixt={refine5HTML,refine5Pairs};})();'),ctx);
+const t=ctx.window.fixt, d=JSON.parse(read('refining_alpha5.json'));
+assert.equal(d.processes.length,9);
+assert.equal(d.pairs.length,30);
+assert.deepEqual(d.processes.map(r=>r.speedRank),[9,8,7,6,5,4,3,2,1]);
+assert.deepEqual(Object.keys(d.processes[0]).sort(), ['cost','id','ko','name','speedRank','yield']);
+assert.equal(t.refine5Pairs(d.pairs,' Quantanium ').length,1);
+assert.equal(t.refine5Pairs(d.pairs,'raw_quantainium').length,1);
+assert.equal(t.refine5Pairs(d.pairs,'totally missing').length,0);
+assert.match(t.refine5HTML(d),/XCR Reaction.*1위/);
+assert.match(t.refine5HTML(d),/실제 수율·시간·수수료·시설별 할증은 확인되지 않았습니다/);
+assert.doesNotMatch(t.refine5HTML(d),/45%|3,840|0\.8h/);

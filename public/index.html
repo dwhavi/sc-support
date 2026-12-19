@@ -275,6 +275,10 @@ main>*{min-width:0}.stat{min-width:0;overflow-wrap:anywhere}
 .mm-parts{display:flex;flex-direction:column;gap:4px;margin-top:8px}
 .mm-part{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#0e141c;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px}
 .mm-tag{background:#12314a;color:#ffa726;border:1px solid #6e5a1e;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:700;white-space:nowrap}
+.mm-ref-archive-body{margin-top:10px;min-width:0}
+.mm-ref-overflow{overflow-x:auto}
+.mm-ref-live-table{table-layout:fixed;overflow-wrap:anywhere}
+.mm-ref-live-table :is(td,th):first-child{width:43%}
 .mm-ref-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
 .mm-ref-table th,.mm-ref-table td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:right;font-variant-numeric:tabular-nums}
 .mm-ref-table th:first-child,.mm-ref-table td:first-child{text-align:left}
@@ -647,14 +651,20 @@ body.cx-modal-open{overflow:hidden}
   </section>
   <div class="panel" id="mmSubRefine" style="margin:0 12px 12px" hidden>
     <h2>정제 — 모든 방식 비교</h2>
-    <div class="cx-sub" style="margin-bottom:8px">아래에서 광물을 체크하면 체크한 광물의 모든 정제 방식을 수율 높은 순으로 보여줍니다. ★ 최고 수율과 ⚡ 가장 빠름을 표시합니다. 시간당 가치는 쓰지 않습니다 — 정제는 맡겨 두고 나중에 판매하므로 판매가와 분리해서 봅니다. 정제 산출량은 32 SCU 원광 기준입니다. 산출량 옆 효율량은 시간당 정제 산출량(SCU/h)으로, 공식은 각 표 아래에 표시합니다.</div>
-    <div class="sec-h">광물 (정제 전용 · 기본 해제)</div>
-    <div class="cx-filters" id="mmRefineMineralChecks" style="margin-top:4px"></div>
-    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
-      <button id="mmRefineSelectAll" type="button">광물 전체 선택</button>
-      <button id="mmRefineClearAll" type="button">광물 선택 해제</button>
-    </div>
-    <div id="mmRefineList" style="margin-top:10px"></div>
+    <section id="mmRefine5" aria-label="5.0 LIVE 정제 비교"><p class="cx-sub" role="status">5.0 LIVE 정제 자료 불러오는 중…</p></section>
+    <details class="pf-var" id="mmRefineArchive" style="margin-top:12px">
+      <summary>이전 참고표 · 32 SCU 예시 (5.0 미확인)</summary>
+      <div class="mm-ref-archive-body">
+        <p class="cx-sub">이 표의 수율, 시간, 수수료는 이전 참고값입니다. 5.0 LIVE의 요금이나 작업 시간을 뜻하지 않습니다.</p>
+        <div class="sec-h">이전 참고표 광물 선택</div>
+        <div class="cx-filters" id="mmRefineMineralChecks" style="margin-top:4px"></div>
+        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+          <button id="mmRefineSelectAll" type="button">광물 전체 선택</button>
+          <button id="mmRefineClearAll" type="button">광물 선택 해제</button>
+        </div>
+        <div id="mmRefineList" class="mm-ref-overflow" style="margin-top:10px"></div>
+      </div>
+    </details>
   </div>
   <div class="panel" id="mmSubSell" style="margin:0 12px 12px" hidden>
     <h2>판매 — 어디서 팔지</h2>
@@ -690,6 +700,6 @@ body.cx-modal-open{overflow:hidden}
 <script src="missions.js?v=7"></script>
 <script src="crafting_categories.js?v=3"></script>
 <script src="crafting_codex.js?v=7"></script>
-<script src="mining.js?v=6"></script>
+<script src="mining.js?v=7"></script>
 </body>
 </html>
