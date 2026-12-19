@@ -1,0 +1,49 @@
+/* Only the read-only 5.0 catalog uses these rules. */
+#cxGrid.cx-grid-alpha5 {display:block}
+.a5c-wrap {max-width:1350px;margin:0 auto;min-width:0}
+.a5c-hero {display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:14px;padding:18px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(128deg,#112737,#141b25 76%)}
+.a5c-hero h2 {color:var(--txt);font-size:clamp(22px,3vw,30px);line-height:1.15;margin:0 0 7px;letter-spacing:-.035em}
+.a5c-eyebrow {color:var(--acc);font-size:12px;letter-spacing:.025em;font-weight:700;margin:0 0 6px}
+.a5c-dek,.a5c-scope {color:#a9bac9;margin:0;line-height:1.55;overflow-wrap:anywhere}
+.a5c-source {flex:0 1 auto;min-width:0;display:grid;gap:4px;border:1px solid #29475b;background:#0c1823;padding:8px 10px;border-radius:7px;font-size:12px;overflow-wrap:anywhere}
+.a5c-source strong {color:var(--txt);font-variant-numeric:tabular-nums}
+.a5c-source a {color:var(--acc);text-underline-offset:3px}
+.a5c-tools {margin:13px 0 10px;display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+.a5c-sections,.a5c-controls {display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.a5c-controls {align-items:end;flex:1 1 420px;justify-content:end}
+.a5c-controls label {display:grid;gap:4px;color:var(--txt);font-size:12px;font-weight:700;min-width:0}
+.a5c-controls label:first-child {flex:0 1 290px}
+.a5c-controls label:nth-child(2) {min-width:132px}
+.a5c-controls input,.a5c-controls select {width:100%;min-width:0;font-size:16px;box-sizing:border-box}
+.a5c-sections .chip,.a5c-pagination .chip {min-height:36px}
+.a5c-status {margin:0 0 8px;font-size:13px;color:var(--txt);font-weight:700}
+.a5c-scope {max-width:75ch;font-size:12px;margin:0 0 10px}
+.a5c-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:8px;align-items:start}
+.a5c-card {min-width:0;background:#101721;border:1px solid var(--line);border-radius:8px}
+.a5c-card[open] {border-color:#356282}
+.a5c-card summary {position:relative;min-height:65px;display:grid;align-content:center;gap:4px;padding:10px 27px 10px 11px;cursor:pointer;overflow-wrap:anywhere;list-style:none}
+.a5c-card summary::-webkit-details-marker {display:none}
+.a5c-card summary::after {content:'+';position:absolute;right:11px;top:11px;color:var(--acc);font-size:16px;font-weight:700}
+.a5c-card[open] summary::after {content:'−'}
+.a5c-card summary:hover {background:#172b3b;border-radius:7px}
+.a5c-card summary strong {font-size:14px;color:var(--txt);line-height:1.3}
+.a5c-card summary span {font-size:12px;color:#a9bac9;line-height:1.3}
+.a5c-card summary .a5c-disambiguate {color:#91aabf;font-family:monospace;font-size:11px}
+.a5c-dl {border-top:1px solid var(--line);padding:8px 11px;margin:0;overflow-wrap:anywhere}
+.a5c-dl div {display:grid;grid-template-columns:minmax(78px,1fr) minmax(0,1.35fr);gap:6px;padding:4px 0;font-size:12px;line-height:1.4}
+.a5c-dl dt {color:#a9bac9}.a5c-dl dd {color:var(--txt);margin:0}
+.a5c-pagination {display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;color:var(--txt);font-size:13px}
+.a5c-pagination[hidden] {display:none}
+.a5c-pagination button:disabled {opacity:.45;cursor:default}
+.a5c-wrap :focus-visible {outline:2px solid var(--acc);outline-offset:2px}
+@media(max-width:600px) {
+  .a5c-hero {padding:12px;gap:9px}
+  .a5c-dek {font-size:13px}
+  .a5c-tools {gap:8px}
+  .a5c-controls {justify-content:start;flex:1 1 100%}
+  .a5c-controls label:first-child {flex:1 1 160px}
+  .a5c-controls label:nth-child(2) {flex:1 1 100px;min-width:0}
+  .a5c-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .a5c-grid:has(.a5c-card[open]) .a5c-card[open] {grid-column:1 / -1}
+}
+@media(max-width:350px) { .a5c-grid {grid-template-columns:minmax(0,1fr)} }
