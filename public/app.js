@@ -179,26 +179,31 @@ async function loadPatchStatus() {
     const response = await fetch('patch-status.json?v=1', {cache:'no-store'});
     if (!response.ok) throw new Error('patch status HTTP ' + response.status);
     const patch = await response.json();
-    summary.textContent = `LIVE ${patch.liveVersion} · 패치 확인 ${patch.checkedAt}`;
+    const dataBuild = DB.meta.gameVersion || '버전 미확인';
+    const dataMatches = patch.liveClientBuild === dataBuild;
+    summary.classList.toggle('patch-version-mismatch', !dataMatches);
+    summary.textContent = `LIVE ${patch.liveVersion} · ${dataMatches ? '피팅 데이터 일치' : '피팅 데이터 버전 다름'}`;
     const lines = [
-      `최신 LIVE 클라이언트: ${patch.liveClientBuild}`,
-      `계산 데이터: ${DB.meta.gameVersion || '버전 미확인'}`,
+      `공식 LIVE 출시 빌드: ${patch.liveClientBuild} (${patch.checkedAt})`,
+      `현재 피팅 데이터: ${dataBuild}`,
       patch.summary,
-      patch.ptuNote,
-      '11/21 계산 검증: 지속 DPS는 탄수·연사 시간·재충전 주기로 계산합니다. 실제 게임에서 측정한 결과는 아닙니다.',
-      '전력은 선택 배분의 요구량입니다. 공급 부족 시 게임의 자동 배분·열화·손상까지 재현하지는 않습니다. 차량 11종의 덤프 합계에는 실드가 빠져 있어 부품 합계와 다릅니다.',
-      '이번 개선: 무기 캐패시터 주기·부분 전력·실드 재생·쿨러 최소 전력, Sukoran과 누락 무장 체인 복구. LIVE 부품 원본 수치는 바꾸지 않았습니다.',
+      '피팅 수치는 게임에서 직접 잰 값이 아닙니다. 지속 DPS는 탄수·연사 시간·재충전 주기로 계산합니다.',
+      '전력 배분은 게임의 공급 부족, 열화 및 손상을 모두 재현하지는 않습니다.',
     ];
-    if (patch.dataVersion !== DB.meta.gameVersion) {
-      lines.unshift('주의: 패치 확인 기록과 현재 DB 버전이 다릅니다. 계산 데이터 버전을 확인하세요.');
+    if (!dataMatches) {
+      lines.unshift('아래 피팅 수치와 추천은 현재 불러온 DB 기준입니다. 공식 출시 데이터와 버전이 일치하지 않으니 최신 LIVE 밸런스로 보지 마세요.');
     }
     info.replaceChildren();
     for (const line of lines) {
       const p = document.createElement('p'); p.textContent = line; info.append(p);
     }
-    const a = document.createElement('a');
-    a.href = patch.sourceUrl; a.textContent = '공식 핫픽스 내역 ↗';
-    a.target = '_blank'; a.rel = 'noopener noreferrer'; info.append(a);
+    for (const [href, label] of [[patch.sourceUrl, '공식 LIVE 패치 노트 ↗'], [patch.spectrumUrl, 'Spectrum 요약 ↗']]) {
+      if (!href) continue;
+      const a = document.createElement('a');
+      a.href = href; a.textContent = label;
+      a.target = '_blank'; a.rel = 'noopener noreferrer';
+      const p = document.createElement('p'); p.append(a); info.append(p);
+    }
   } catch (error) {
     summary.textContent = `계산 데이터: ${DB.meta.gameVersion || '버전 미확인'}`;
     info.textContent = '패치 확인 기록을 불러오지 못했습니다. 피팅 계산은 표시된 DB 버전을 사용합니다.';
