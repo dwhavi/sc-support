@@ -8,6 +8,7 @@
 
   let DATA = null, built = false;
   let NYX = null, nyxLoading = false;
+  let REFINE5 = null, refine5Loading = false;
   let subTab = 'mining';
 
   function checkedValues(boxId) {
@@ -134,6 +135,41 @@
     return (DATA.minerals || []).filter(m => selected.has(m.name))
       .sort((a, b) => (b.price || 0) - (a.price || 0) || a.name.localeCompare(b.name));
   }
+  const REFINE5_RATING = {Low:'낮음', Moderate:'중간', High:'높음'};
+  function refine5HTML(data) {
+    const rows = data.processes.map((r, i) => `<tr><td><b>${esc(r.ko)}</b><br><span class="cx-sub">${esc(r.name)}</span></td><td>${esc(REFINE5_RATING[r.yield])}</td><td>${esc(REFINE5_RATING[r.cost])}</td><td>${i+1}위</td></tr>`).join('');
+    return `<h3>5.0 LIVE 정제 방식 ${data.processes.length}종</h3>
+      <p class="cx-sub">원본의 상대 등급입니다. 속도는 빠른 순입니다. 실제 수율·시간·수수료·시설별 할증은 확인되지 않았습니다.</p>
+      <table class="mm-ref-table mm-ref-live-table" aria-label="정제 수율, 비용, 속도 상대 등급"><thead><tr><th scope="col">정제 방식</th><th scope="col">수율</th><th scope="col">비용</th><th scope="col">속도</th></tr></thead><tbody>${rows}</tbody></table>
+      <details class="pf-var" style="margin-top:12px"><summary>원료 → 산출물 ${data.pairs.length}쌍</summary>
+        <label for="mmRefine5Query">원료·산출물 검색</label><input id="mmRefine5Query" type="search" placeholder="예: Quantanium" style="display:block;width:100%;margin:6px 0">
+        <div id="mmRefine5Pairs" aria-live="polite"></div>
+      </details>
+      <p class="cx-sub">${esc(data.meta.build)} · <a style="color:var(--acc)" href="${esc(data.meta.url)}" target="_blank" rel="noopener noreferrer">5.0 원본 ↗</a></p>`;
+  }
+  function refine5Pairs(pairs, query = '') {
+    const norm = v => v.toLowerCase().replaceAll('quantainium', 'quantanium');
+    const q = norm(query.trim());
+    return pairs.filter(r => norm(`${r.id} ${r.raw} ${r.refined}`).includes(q));
+  }
+  function loadRefine5() {
+    const box = $('mmRefine5');
+    if (!box || REFINE5 || refine5Loading) return;
+    refine5Loading = true;
+    fetch('refining_alpha5.json?v=1').then(r => { if (!r.ok) throw new Error('Refining data missing'); return r.json(); })
+      .then(data => {
+        if (!Array.isArray(data.processes) || !data.processes.length || !Array.isArray(data.pairs) || !data.meta?.build) throw new Error('Refining format invalid');
+        REFINE5 = data;
+        box.innerHTML = refine5HTML(data);
+        const query = $('mmRefine5Query'), list = $('mmRefine5Pairs');
+        const draw = () => { const rows = refine5Pairs(data.pairs, query.value); list.innerHTML = rows.length
+          ? `<ul>${rows.map(r => `<li>${esc(r.raw)} → ${esc(r.refined)}</li>`).join('')}</ul>`
+          : '<p>일치하는 원료 또는 산출물이 없습니다.</p>'; };
+        query.addEventListener('input', draw);
+        draw();
+      }).catch(() => { box.innerHTML = '<p class="cx-sub">5.0 LIVE 정제 자료를 불러오지 못했습니다. 아래 이전 참고표는 계속 볼 수 있습니다.</p>'; })
+      .finally(() => { refine5Loading = false; });
+  }
   function drawRefine() {
     const list = $('mmRefineList');
     if (!list || !DATA) return;
@@ -247,6 +283,7 @@
   function applySubTab() {
     const mining = subTab === 'mining';
     const refine = subTab === 'refine';
+    if (refine) loadRefine5();
     const sell = subTab === 'sell';
     const nyx = $('mmSubNyx'); if (nyx) nyx.hidden = subTab !== 'nyx';
     if (subTab === 'nyx') loadNyx();
