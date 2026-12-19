@@ -49,7 +49,11 @@
     if (!overlay) return base;
     const norm = v => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const aliases = new Set(base.flatMap(r => [r.cn, r.n, ...(r.vn || [])].map(norm)));
-    return base.concat(overlay.added.filter(r => !aliases.has(norm(r.cn)) && !aliases.has(norm(r.n))));
+    return base.map(r => {
+      const key = r.cn?.toLowerCase();
+      const note = overlay.notes?.[key];
+      return note && overlay.matched[key] ? {n:r.n, cn:r.cn, k:r.k, a:r.a, m:r.m, sub:r.sub, live:overlay.matched[key], ...note} : r;
+    }).concat(overlay.added.filter(r => !aliases.has(norm(r.cn)) && !aliases.has(norm(r.n))));
   }
   function pf5Stats(it, overlay) {
     if (!overlay) return '';
@@ -70,7 +74,7 @@
   }
   function pfLoad5() {
     if (personal5Task) return;
-    personal5Task = fetch('personal_alpha5.json?v=1').then(r => r.ok ? r.json() : null).then(overlay => {
+    personal5Task = fetch('personal_alpha5.json?v=2').then(r => r.ok ? r.json() : null).then(overlay => {
       if (!overlay?.matched || !Array.isArray(overlay.added) || !pfUse5(overlay.meta?.build, PERS.meta.version)) return;
       PERS5 = overlay;
       if (cat === 'personal') renderPersonal();
@@ -174,7 +178,7 @@
       st = `<div class="pf-stats"><div><span>발당 피해</span><b>${pfNum(it.d)}</b></div><div><span>탄창당 피해</span><b>${pfNum(it.mag)}</b></div><div><span>분당 피해</span><b>${it.dpm != null ? pfNum(it.dpm) : '–'}</b></div></div><div class="cx-sub">${it.r ? pfNum(it.r) + ' rpm' : 'rpm 없음'} · 탄창 ${it.c != null ? it.c : '없음'}${it.c === 1 ? ' (1발 장전식, 분당 생략)' : ''}${it.t ? ' · 소진 ' + pfNum(it.t) + '초' : ''}</div>`;
     } else if (it.k !== 'knife' && !it.live) st = '<div class="cx-sub">피해 수치 소스에 없음</div>';
     const vr = it.vn && it.vn.length ? `<details class="pf-var"><summary>닉네임·스킨 변형 ${it.vn.length}종 포함 (성능 동일)</summary><div class="cx-sub">${it.vn.map(esc).join('<br>')}</div></details>` : '';
-    const has = CRAFT && it.cn && CRAFT.items[it.cn];
+    const has = !it.live && CRAFT && it.cn && CRAFT.items[it.cn];
     const cb = has ? `<button class="chip pf-craft" data-cqtoggle="${esc(it.cn)}">🛠 제작 품질 보기</button>` : '';
     return `<div class="cx-card pf-card" style="cursor:default${it.live ? ';grid-column:1/-1;max-width:52rem' : ''}">${ico}<div class="cx-name">${esc(it.n)}</div><div class="cx-sub">${sub}</div>${st && PERS5 ? `<div class="cx-sub">기존 비교: ${esc(PERS.meta.version)}</div>` : ''}${st}${pf5Stats(it, PERS5)}${pfModes(it)}${cb}${vr}</div>`;
   }
@@ -183,8 +187,9 @@
 
 
   // ---- 분류 규칙 (게임 데이터의 role/career 문자열만 사용, 애매한 값은 '기타·복합') ----
-  const SHIP_CATS = ['경전투기', '중형 전투기', '중전투기', '스텔스 전투기', '인터셉터·스닙', '폭격기', '건쉽·드롭쉽', '특수 전투', '함대급', '화물', '여객', '채굴', '샐비지', '탐사·여행', '지원', '레이싱', '기타·복합'];
+  const SHIP_CATS = ['지상 차량', '경전투기', '중형 전투기', '중전투기', '스텔스 전투기', '인터셉터·스닙', '폭격기', '건쉽·드롭쉽', '특수 전투', '함대급', '화물', '여객', '채굴', '샐비지', '탐사·여행', '지원', '레이싱', '기타·복합'];
   function shipCat(s) {
+    if (s.ground) return '지상 차량';
     const role = String(s.role || ''), car = String(s.career || '');
     if (/Heavy Fighter \/ Bomber/.test(role)) return '중전투기';
     if (role.includes('/')) return '기타·복합';
@@ -230,7 +235,7 @@
   let SHOPS = null, shopsTried = false;
   let cat = 'ships', q = '', fSize = '', fGrade = '', fMfr = '', sort = 'name';
   let fCat = '', fType = '', fCls = '', group = 'auto', equipmentSort = COMP_NAME_SORT;
-  let SMETA = null, MMETA = null, EQUIP5 = null;
+  let SMETA = null, MMETA = null, EQUIP5 = null, VEHICLES5 = null;
   // 함선 이미지는 RSI 공식 스토어 공개 URL(ship_meta.json의 img)을 원본 그대로 연결. 매칭 없는 함선은 자리표시자.
   const SHOW_SHIP_IMAGES = true;
   // 이미지 URL이 깨지면 깨진 아이콘 대신 자리표시자로 교체
@@ -263,6 +268,10 @@
         mfr: ((SMETA && SMETA.ships && SMETA.ships[s.class] && SMETA.ships[s.class].mfr) || ''),
         img: (SHOW_SHIP_IMAGES && SMETA && SMETA.ships && SMETA.ships[s.class] && SMETA.ships[s.class].img) || '',
         large: (s.size || 0) >= 5,
+      });
+      for (const s of newVehicles(DB.ships || [], VEHICLES5)) push('ship', s, {
+        liveVehicle: true, grade: s.ground ? '🛞 지상 차량' : '🚀 함선',
+        sub: '5.0 LIVE · 도감 전용', cat: shipCat(s), perf: null, mfr: s.mfr, large: false,
       });
     } else if (cid === 'weapons') {
       for (const w of DB.weapons || []) push('weapon', w, {
@@ -316,7 +325,7 @@
     const by = {
       name: (a, b) => a.name.localeCompare(b.name),
       size: (a, b) => ((a.size ?? 99) - (b.size ?? 99)) || a.name.localeCompare(b.name),
-      perf: (a, b) => (b.perf - a.perf) || a.name.localeCompare(b.name),
+      perf: (a, b) => ((b.perf ?? -Infinity) - (a.perf ?? -Infinity)) || a.name.localeCompare(b.name),
     }[sort] || ((a, b) => a.name.localeCompare(b.name));
     return arr.sort(by);
   }
@@ -479,7 +488,7 @@
     g.innerHTML = groupedRows(arr).map(([k, items]) => (k == null ? '' : `<div class="cx-group-h">${esc(k)} <span>${items.length}</span></div>`) + items.map(it => cardHTML(it, maxes)).join('')).join('');
     g.querySelectorAll('.cx-card').forEach(c => c.onclick = () => {
       selKey = c.dataset.key;
-      renderDetail(list.find(it => it.key === selKey) || null);
+      renderDetail(list.find(it => it.key === selKey) || null, c);
     });
   }
 
@@ -637,6 +646,22 @@
       <div class="cx-sub">${esc(overlay.meta.build)} · <a style="color:var(--acc)" href="${esc(overlay.meta.url)}" target="_blank" rel="noopener noreferrer">원본 ↗</a></div>
     </section>`;
   }
+  function newVehicles(base, overlay) {
+    if (!overlay) return [];
+    const norm = v => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const known = new Set(base.flatMap(r => [r.class, r.name].map(norm)));
+    return overlay.added.filter(r => !known.has(norm(r.class)) && !known.has(norm(r.name)));
+  }
+  function vehicle5Details(it, overlay) {
+    const r = it.raw;
+    return `<section data-vehicle-live5>
+      <h4>5.0 LIVE 신규 ${r.ground ? '지상 차량' : '함선'}</h4>
+      <table class="cx-d-table">${row('분류', esc(r.career + ' · ' + r.role))}${row('크기', 'S' + r.size)}${row('화물 그리드', r.cargo == null ? '미확인' : precise(r.cargo) + ' SCU')}</table>
+      <p>${esc(r.note)}</p>
+      <p class="cx-sub">도감 전용입니다. 장착 슬롯 검증 전에는 피팅과 성능 정렬에 넣지 않습니다.</p>
+      <div class="cx-sub">${esc(overlay.meta.build)} · <a style="color:var(--acc)" href="${esc(overlay.meta.url)}" target="_blank" rel="noopener noreferrer">5.0 원본 ↗</a> · <a style="color:var(--acc)" href="${esc(r.official)}" target="_blank" rel="noopener noreferrer">CIG 자료 ↗</a></div>
+    </section>`;
+  }
   function renderDetail(it, opener = null) {
     detailOpener = opener;
     const old = $('cxModal'); if (old) old.remove();
@@ -650,8 +675,8 @@
       : `<div class="cx-d-sub">${esc(it.sub || '')}${it.mfr ? ` · <b style="color:${mfrColor(it.mfr)}">${esc(it.mfr)}</b>` : ''}</div>`;
     const m = document.createElement('div');
     m.id = 'cxModal'; m.className = 'cx-modal-back';
-    m.innerHTML = `<div class="cx-modal panel" role="dialog" aria-modal="true" aria-labelledby="cxModalTitle"><h3><span id="cxModalTitle">${esc(it.name)}${badge}${gvB}</span><button class="modal-x cx-close" id="cxClose" aria-label="닫기">✕</button></h3>${img}${head}${equipment5Details(it, EQUIP5, DB.meta.gameVersion)}${extra}<table class="cx-d-table">${detailRows(it)}</table>`
-      + (it.kind === 'ship' ? `<button class="cx-fit-btn" id="cxFit">🛠️ 이 함선으로 피팅하기</button>` : shopHTML(it.raw.class)) + '</div>';
+    m.innerHTML = `<div class="cx-modal panel" role="dialog" aria-modal="true" aria-labelledby="cxModalTitle"><h3><span id="cxModalTitle">${esc(it.name)}${badge}${gvB}</span><button class="modal-x cx-close" id="cxClose" aria-label="닫기">✕</button></h3>${img}${head}${it.liveVehicle ? vehicle5Details(it, VEHICLES5) : equipment5Details(it, EQUIP5, DB.meta.gameVersion) + extra + `<table class="cx-d-table">${detailRows(it)}</table>`}`
+      + (it.liveVehicle ? '' : it.kind === 'ship' ? `<button class="cx-fit-btn" id="cxFit">🛠️ 이 함선으로 피팅하기</button>` : shopHTML(it.raw.class)) + '</div>';
     document.body.appendChild(m); document.body.classList.add('cx-modal-open');
     $('cxClose').onclick = closeModal;
     if (opener) {
@@ -676,9 +701,10 @@
 
   async function ensureMeta() {
     const load = url => fetch(url).then(r => r.ok ? r.json() : null).catch(() => null);
-    const [ship, missile, eq] = await Promise.all([load('ship_meta.json?v=9'),load('missile_meta.json?v=1'),load('equipment_alpha5.json?v=1')]);
+    const [ship, missile, eq, vehicles] = await Promise.all([load('ship_meta.json?v=9'),load('missile_meta.json?v=1'),load('equipment_alpha5.json?v=1'),load('vehicles_alpha5.json?v=1')]);
     SMETA = ship; MMETA = missile;
     if (eq?.groups && pfUse5(eq.meta?.build, DB.meta.gameVersion)) EQUIP5 = eq;
+    if (Array.isArray(vehicles?.added) && pfUse5(vehicles.meta?.build, DB.meta.gameVersion)) VEHICLES5 = vehicles;
   }
   async function build() {
     await ensureMeta();

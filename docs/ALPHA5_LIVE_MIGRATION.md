@@ -49,3 +49,9 @@ CIG의 [5.0 LIVE 출시 노트](https://robertsspaceindustries.com/en/comm-link/
 - 같은 클래스와 사이즈로 확인된 함선 장비 626건(무기 175, 실드 72, 파워플랜트 89, 냉각기 84, QD 63, 레이더 79, 미사일 64) 상세에 새 원본 수치를 따로 표시합니다. 무기 DPS는 원본 버스트 값입니다. 부품 호환성과 피팅·추천 또는 구매처의 계산 버전을 바꾸지 않습니다.
 - 기존 개인 화기 중 기본 발사체 정보가 있는 49개 항목에 5.0 발사체 근거를 추가합니다. Model-K2와 Hellion을 CIG 발표 원문과 함께 도감에 등록합니다. 기본 발사체 값은 모드별 피해·DPS·지속 피해·특수 효과를 대신하지 않으므로 기존 DPS 정렬과 제작 계산에 넣지 않습니다. Model-K2의 16.5는 기본 탄약 레코드의 물리 피해 값으로, 별도 장거리 모드의 피해가 아닙니다.
 - `python3 scripts/build_alpha5_equipment.py --source-dir <고정 스냅샷>`과 `python3 scripts/build_alpha5_personal.py --source-dir <고정 스냅샷>`으로 재생성합니다. 정식 DB가 같거나 더 새 LIVE 빌드가 되면 중복 표기를 숨깁니다.
+
+### 스타도감: 신규 함선·차량과 Verdict
+
+- 5.0 LIVE 자료에서 출시와 정확한 클래스를 함께 확인한 Origin M60, Anvil HM6 Auxilia, Greycat MFC, MISC Raptor, MISC Pelican을 도감 전용으로 추가합니다. 나머지 시험·미출시 개체는 추가하지 않습니다. 미확인 화물 그리드는 0 SCU가 아니며, 제조사/차량 종류·크기·확인된 화물 그리드 외에는 발표와 데이터의 신뢰 범위를 각각 따릅니다. Auxilia/MFC의 2인승 설명은 CIG 발표를 사용합니다(덤프의 `crewSize: 1`은 총 탑승 인원 근거로 사용하지 않음).
+- 기존 Verdict LMG 한 항목을 중복 없이 5.0 75발·600 rpm·에너지 14.35의 기본 발사체 카드로 표시합니다. 5.0 모드 구성이 확인되지 않았으므로 기존 모드표, DPS 정렬값과 제작 추정은 숨깁니다.
+- 함선·차량은 `python3 scripts/build_alpha5_vehicles.py --source-dir <고정 스냅샷>`으로 재생성합니다. 피팅 호환성, 유저 저장, 구매가, DPS 계산은 바뀌지 않습니다.
