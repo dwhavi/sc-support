@@ -17,6 +17,7 @@
     { id: 'racks', label: '🗄️ 미사일 랙' },
     { id: 'radars', label: '📡 레이더' },
     { id: 'personal', label: '🪖 개인 화기' },
+    { id: 'alpha5catalog', label: '장비·채광' },
   ];
 
   // ---- 개인 화기 분류 픽토그램 (직접 그린 일반 도식, 특정 모델/사진 기반 아님. 수치·모델 목록 없음) ----
@@ -334,6 +335,7 @@
   function buildHead() {
     $('cxTabs').innerHTML = CATS.map(c => `<button class="chip${c.id === cat ? ' on' : ''}" data-cat="${c.id}">${c.label}</button>`).join('');
     $('cxTabs').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { cat = b.dataset.cat; selKey = null; fSize = cat === 'weapons' ? '3' : ''; fGrade = ''; fMfr = ''; fCat = ''; fType = ''; fCls = ''; group = cat === 'ships' ? 'auto' : 'none'; sort = 'name'; equipmentSort = COMP_NAME_SORT; buildHead(); renderGrid(); closeModal(); });
+    if (cat === 'alpha5catalog') { $('cxFilters').innerHTML = ''; return; }
     if (cat === 'personal') { $('cxFilters').innerHTML = `<div id="pfTabsHost" style="flex:1 1 100%"></div><input id="cxQ" placeholder="검색 (이름·제조사)" value="${esc(q)}"><select id="pfSort"><option value="name">이름순</option><option value="dpm">분당 피해순</option><option value="mag">탄창당 피해순</option><option value="d">발당 피해순</option></select>`; $('pfSort').value = pfSort; $('pfSort').onchange = e => { pfSort = e.target.value; renderPersonal(); }; $('cxQ').addEventListener('input', e => { q = e.target.value.toLowerCase().trim(); renderGrid(); }); if (!PERS) fetch('personal.json?v=5').then(r => r.json()).then(d => { PERS = d; pfLoad5(); if (cat === 'personal') renderGrid(); }).catch(() => { $('cxGrid').innerHTML = '<div class="cx-empty">목록을 불러오지 못했습니다.</div>'; }); else renderPersonal(); return; }
     const arr = itemsOf(cat);
     const sizes = [...new Set(arr.filter(it => it.size != null).map(it => String(it.size)))].sort((a, b) => Number(a) - Number(b));
@@ -479,6 +481,14 @@
   function renderGrid() {
     const g = $('cxGrid');
     g.classList.toggle('cx-grid-equipment', SIZE_RADIO_CATS.includes(cat));
+    g.classList.toggle('cx-grid-alpha5', cat === 'alpha5catalog');
+    if (cat === 'alpha5catalog') {
+      if (!g.querySelector('#a5cHost')) g.innerHTML = '<div id="a5cHost"></div>';
+      const host = g.querySelector('#a5cHost');
+      if (window.alpha5Catalog) window.alpha5Catalog.mount(host);
+      else host.textContent = '5.0 장비 도감을 불러오지 못했습니다.';
+      return;
+    }
     if (cat === 'personal') { renderPersonal(); return; }
     const list = itemsOf(cat);
     const arr = filtered(list);
