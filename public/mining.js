@@ -7,6 +7,7 @@
   const fmtPct = n => (Math.round(Number(n || 0) * 10) / 10).toString().replace(/\.0$/, '') + '%';
 
   let DATA = null, built = false;
+  let NYX = null, nyxLoading = false;
   let subTab = 'mining';
 
   function checkedValues(boxId) {
@@ -206,10 +207,49 @@
     src.textContent = '판매처 출처: ' + (DATA.sell_source || 'UEX') + (DATA.sell_collected_at ? (' · 수집 ' + String(DATA.sell_collected_at).slice(0, 19).replace('T', ' ')) : '') + '. 가격은 실시간으로 변동됩니다. 위치 데이터 패치 ' + (DATA.version || '없음') + '.';
     list.appendChild(src);
   }
+  const NYX_METHODS = {ship:'함선', vehicle:'차량', hand:'손채굴'};
+  const NYX_GROUND = {granite_01:'화강암 01', granite_02:'화강암 02', semi_arid_01:'반건조 01',
+    limestone_02:'석회암 02', balanced_01:'균형 01', arid_01:'건조 01', LooseRock:'돌 지형',
+    Grass_Low:'낮은 풀', Grass_High:'높은 풀', Water_Stagnant:'고인 물'};
+  function nyxGroups(entries, method) {
+    const groups = new Map();
+    for (const r of entries) {
+      if (method !== 'all' && r.kind !== method) continue;
+      const key = `${r.kind}/${r.ground}`;
+      if (!groups.has(key)) groups.set(key, {kind:r.kind, ground:r.ground, rows:[]});
+      groups.get(key).rows.push(r);
+    }
+    return [...groups.values()];
+  }
+  function drawNyx() {
+    const meta = $('mmNyxMeta'), grid = $('mmNyxGrid');
+    if (!meta || !grid || !NYX) return;
+    const groups = nyxGroups(NYX.entries, $('mmNyxMethod')?.value || 'all');
+    meta.textContent = `${NYX.build} · ${groups.reduce((n, g) => n + g.rows.length, 0)}개 지형·광상 기록`;
+    grid.innerHTML = groups.map(g => `<article class="mm-loc" style="margin-bottom:8px">
+      <b>${esc(NYX_METHODS[g.kind])} · ${esc(NYX_GROUND[g.ground] || g.ground)}</b>
+      <div class="cx-sub">${esc(g.ground)}</div><div class="mm-parts">
+      ${g.rows.map(r => `<div class="mm-part"><span>${esc(r.deposit)}</span><span>밀도 ${esc(r.density)}</span></div>`).join('')}</div></article>`).join('');
+    const link = $('mmNyxSource');
+    if (link) { link.href = NYX.source; link.hidden = false; }
+  }
+  function loadNyx() {
+    if (NYX || nyxLoading) return;
+    nyxLoading = true;
+    const meta = $('mmNyxMeta'); if (meta) meta.textContent = 'Nyx I 기록 불러오는 중…';
+    fetch('mining_nyx5.json?v=1').then(r => {
+      if (!r.ok) throw new Error('Nyx terrain load failed');
+      return r.json();
+    }).then(d => { NYX = d; drawNyx(); }).catch(() => {
+      if (meta) meta.textContent = 'Nyx I 기록을 불러오지 못했습니다. 다른 채광 자료는 계속 볼 수 있습니다.';
+    }).finally(() => { nyxLoading = false; });
+  }
   function applySubTab() {
     const mining = subTab === 'mining';
     const refine = subTab === 'refine';
     const sell = subTab === 'sell';
+    const nyx = $('mmSubNyx'); if (nyx) nyx.hidden = subTab !== 'nyx';
+    if (subTab === 'nyx') loadNyx();
     const a = $('mmSubMining'); if (a) a.hidden = !mining;
     const b = $('mmBody'); if (b) b.hidden = !mining;
     const r = $('mmSubRefine'); if (r) r.hidden = !refine;
@@ -243,6 +283,7 @@
       const sellList = $('mmSellList');
       if (sellList) sellList.innerHTML = '<p class="cx-sub">채광 정보를 불러오지 못했습니다.</p>';
     });
+    $('mmNyxMethod')?.addEventListener('change', drawNyx);
     const tabs = $('mmSubTabs');
     if (tabs && !tabs.dataset.bound) {
       tabs.dataset.bound = '1';

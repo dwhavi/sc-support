@@ -611,6 +611,7 @@ body.cx-modal-open{overflow:hidden}
     <div class="cx-sub" style="margin-bottom:8px">채광 방법, 항성계, 광물을 체크박스로 고르면 선택한 광물들의 출현 확률을 위치별로 취합해 확률 합산이 높은 순으로 보여줍니다. 확률 합산은 각 광물을 독립으로 본 참고 지표입니다.</div>
     <div class="mm-tabs" id="mmSubTabs" role="tablist" aria-label="채광도감 하위 탭">
       <button type="button" data-mm-sub="mining" class="active">⛏️ 채광</button>
+      <button type="button" data-mm-sub="nyx">Nyx I 지형</button>
       <button type="button" data-mm-sub="refine">정제</button>
       <button type="button" data-mm-sub="sell">판매</button>
     </div>
@@ -632,6 +633,17 @@ body.cx-modal-open{overflow:hidden}
   <div id="mmBody" style="padding:12px">
     <div id="mmGrid"></div>
   </div>
+  <section class="panel" id="mmSubNyx" aria-labelledby="mmNyxTitle" style="margin:0 12px 12px" hidden>
+    <h2 id="mmNyxTitle">Nyx I 지형별 광상</h2>
+    <p class="cx-sub">행성 데이터에 실린 지형과 광상입니다. 밀도는 원본의 단위 미상 값이며 출현 확률이 아닙니다. 기존 채광 순위와 판매가에는 반영하지 않았습니다.</p>
+    <label for="mmNyxMethod">채광 방법</label>
+    <select id="mmNyxMethod" aria-controls="mmNyxGrid">
+      <option value="all">전체</option><option value="ship">함선</option><option value="vehicle">차량</option><option value="hand">손채굴</option>
+    </select>
+    <p class="cx-sub" id="mmNyxMeta" aria-live="polite"></p>
+    <div id="mmNyxGrid"></div>
+    <p class="cx-sub"><a style="color:var(--acc)" id="mmNyxSource" target="_blank" rel="noopener noreferrer" hidden>5.0 LIVE 원본 스냅샷 ↗</a></p>
+  </section>
   <div class="panel" id="mmSubRefine" style="margin:0 12px 12px" hidden>
     <h2>정제 — 모든 방식 비교</h2>
     <div class="cx-sub" style="margin-bottom:8px">아래에서 광물을 체크하면 체크한 광물의 모든 정제 방식을 수율 높은 순으로 보여줍니다. ★ 최고 수율과 ⚡ 가장 빠름을 표시합니다. 시간당 가치는 쓰지 않습니다 — 정제는 맡겨 두고 나중에 판매하므로 판매가와 분리해서 봅니다. 정제 산출량은 32 SCU 원광 기준입니다. 산출량 옆 효율량은 시간당 정제 산출량(SCU/h)으로, 공식은 각 표 아래에 표시합니다.</div>
@@ -677,6 +689,6 @@ body.cx-modal-open{overflow:hidden}
 <script src="missions.js?v=6"></script>
 <script src="crafting_categories.js?v=3"></script>
 <script src="crafting_codex.js?v=6"></script>
-<script src="mining.js?v=5"></script>
+<script src="mining.js?v=6"></script>
 </body>
 </html>
