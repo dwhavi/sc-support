@@ -14,6 +14,19 @@
   const SLOTS = { Helmet: '헬멧', Core: '몸통', Legs: '다리', Arms: '팔', Undersuit: '언더슈트',
     Backpack: '백팩', Hat: '모자', Torso_0: '이너 상의', Torso_1: '겉옷', Torso_2: '외투',
     Feet: '신발', Hands: '장갑', Eyes: '안경', Mask: '마스크', Liner: '내피', Head: '머리 장식' };
+  const FACETS = {
+    armor: {title:'장착 부위', all:'부위 전체', unknown:'부위 미확인', groups:[
+      {label:'', keys:['Helmet','Hat','Head','Eyes','Mask','Core','Torso_0','Torso_1','Torso_2','Liner','Arms','Hands','Legs','Feet','Undersuit','Backpack']},
+    ]},
+    fps: {title:'FPS 파츠·소모품', all:'파츠 전체', unknown:'파츠 미확인', groups:[
+      {label:'파츠·도구', keys:['optic','barrel','underbarrel','magazine','attachment','tool','deployable']},
+      {label:'소모품', keys:['medical','food','drink']},
+    ]},
+    mining: {title:'채광 유형', all:'채광 전체', unknown:'유형 미확인', groups:[
+      {label:'장비·모듈', keys:['laser','active','passive','vehicleModule','gadget','attachment']},
+      {label:'광물·자원', keys:['ore','gem','material']},
+    ]},
+  };
   const DAMAGE = { physical: '물리', energy: '에너지', distortion: '왜곡', thermal: '열', biochemical: '생화학', stun: '기절' };
   const MODIFIERS = {
     resistanceModifier: '저항', shatterDamageModifier: '파쇄 피해', optimalChargeWindowSizeModifier: '최적 충전 구간 폭',
@@ -21,7 +34,7 @@
     laserInstability: '레이저 불안정성',
   };
   const METHODS = { hand: '도보', vehicle: '지상 차량', ship: '함선' };
-  const state = { section: 'all', kind: '', query: '', page: 1 };
+  const state = { section: 'all', facet: '', kind: '', query: '', page: 1 };
   const pageSize = 24;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : null;
@@ -31,17 +44,44 @@
   const signed = n => Number.isFinite(n) ? `${n > 0 ? '+' : ''}${fmt(n)}` : '미확인';
   let pending, data, mountPoint;
 
+  function facetOf(item) {
+    const config = own(FACETS, item.section);
+    if (!config) return 'unknown';
+    const value = item.section === 'armor' ? item.slot : item.kind;
+    return config.groups.some(group => group.keys.includes(value)) ? value : 'unknown';
+  }
+  function facetLabel(section, facet) {
+    if (facet === 'unknown') return own(FACETS, section)?.unknown || '미확인';
+    return (section === 'armor' ? own(SLOTS, facet) : own(KINDS, facet)) || '미확인';
+  }
+  function facetOptions(items, section) {
+    const config = own(FACETS, section);
+    if (!config) return null;
+    const counts = new Map();
+    let total = 0;
+    for (const item of items) {
+      if (item.section !== section) continue;
+      const key = facetOf(item);
+      counts.set(key, (counts.get(key) || 0) + 1);
+      total++;
+    }
+    const option = key => ({key, text:facetLabel(section,key), count:counts.get(key)});
+    const groups = config.groups.map(({label,keys}) => ({label, options:keys.filter(k => counts.has(k)).map(option)}));
+    if (counts.has('unknown')) groups.push({label:'',options:[option('unknown')]});
+    return {title:config.title, all:{key:'',text:config.all,count:total}, groups:groups.filter(g => g.options.length)};
+  }
   function label(item) {
     const manufacturer = /^consumable$/i.test(item.manufacturer || '') ? null : item.manufacturer;
-    return [own(KINDS, item.kind), own(SLOTS, item.slot) || item.slot, manufacturer].filter(Boolean).join(' · ');
+    const parent = item.section === 'armor' ? own(KINDS, item.kind) : null;
+    return [parent, facetLabel(item.section, facetOf(item)), manufacturer].filter(Boolean).join(' · ');
   }
   function searchIndex(item) {
-    return norm([item.name, item.class, item.id, label(item), own(SECTIONS, item.section), item.kind].join(' '));
+    return norm([item.name, item.class, item.id, label(item), own(SECTIONS, item.section), item.kind, item.slot].join(' '));
   }
-  function hits(items, {query, section, kind}) {
+  function hits(items, {query, section, kind, facet}) {
     const words = norm(query).split(/\s+/).filter(Boolean);
     return items.filter(item => (section === 'all' || item.section === section) && (!kind || item.kind === kind)
-      && words.every(w => (item.search || searchIndex(item)).includes(w)));
+      && (!facet || facetOf(item) === facet) && words.every(w => (item.search || searchIndex(item)).includes(w)));
   }
   function line(key, value) {
     return `<div><dt>${esc(key)}</dt><dd>${esc(value)}</dd></div>`;
@@ -50,6 +90,7 @@
     const s = item.stats || {};
     let html = '';
     if (item.section === 'armor') {
+      html += line('장착 부위', facetLabel(item.section, facetOf(item)));
       const t = s.temperature;
       html += line('온도 범위', Array.isArray(t) && t.length === 2 && t.every(Number.isFinite) ? `${fmt(t[0])} ~ ${fmt(t[1])} °C` : '미확인');
       html += line('내장 수납', Number.isFinite(s.storage) ? `${fmt(s.storage)} µSCU` : '미확인');
@@ -87,7 +128,7 @@
         || payload.meta.url !== SOURCE || !payload.meta.files || !Array.isArray(payload.items) || !payload.items.length) return false;
     const seen = new Set();
     return payload.items.every(x => {
-      if (!x || !own(SECTIONS, x.section) || x.section === 'all' || !own(KINDS, x.kind)
+      if (!x || !own(SECTIONS, x.section) || x.section === 'all' || (x.kind != null && typeof x.kind !== 'string')
           || typeof x.class !== 'string' || typeof x.name !== 'string' || !x.class || !x.name
           || typeof x.id !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(x.id)
           || !Array.isArray(x.sources) || !x.sources.length || !x.sources.every(k => own(payload.meta.files, k))) return false;
@@ -117,9 +158,35 @@
       el.classList.toggle('on', selected);
     });
     const select = host.querySelector('#a5c-kind');
-    const kinds = [...new Set(data.items.filter(x => state.section === 'all' || x.section === state.section).map(x => x.kind))];
+    const showKind = state.section === 'all' || state.section === 'armor';
+    host.querySelector('#a5c-kind-label').hidden = !showKind;
+    const kinds = [...new Set(data.items.filter(x => state.section === 'all' || x.section === state.section).map(x => x.kind).filter(k => own(KINDS,k)))];
     select.innerHTML = '<option value="">유형 전체</option>' + kinds.sort((a, b) => KINDS[a].localeCompare(KINDS[b], 'ko')).map(k => `<option value="${k}">${KINDS[k]}</option>`).join('');
     select.value = state.kind;
+    const region = host.querySelector('#a5c-facets');
+    const options = facetOptions(data.items,state.section);
+    region.hidden = !options;
+    region.innerHTML = '';
+    if (!options) return;
+    const chip = o => `<button type="button" class="chip a5c-facet" data-a5c-facet="${esc(o.key)}">${esc(o.text)} <span>${fmt(o.count)}</span></button>`;
+    region.innerHTML = `<div class="a5c-facet-heading"><h3 id="a5c-facets-title">${esc(options.title)}</h3>${chip(options.all)}</div>`
+      + options.groups.map(g => `<div class="a5c-set" role="group" aria-label="${esc(g.label || options.title)}">`
+      + (g.label ? `<span class="a5c-set-title">${esc(g.label)}</span>` : '')
+      + `<div class="a5c-choices">${g.options.map(chip).join('')}</div></div>`).join('');
+    region.querySelectorAll('[data-a5c-facet]').forEach(btn => btn.onclick = () => {
+      state.facet = btn.dataset.a5cFacet;
+      state.page = 1;
+      selectedFacet(host);
+      render(host);
+    });
+    selectedFacet(host);
+  }
+  function selectedFacet(host) {
+    host.querySelectorAll('[data-a5c-facet]').forEach(btn => {
+      const active = btn.dataset.a5cFacet === state.facet;
+      btn.classList.toggle('on',active);
+      btn.setAttribute('aria-pressed',String(active));
+    });
   }
   function render(host, moveFocus = false) {
     if (host !== mountPoint) return;
@@ -128,7 +195,8 @@
     state.page = Math.min(state.page, pages);
     const offset = (state.page - 1) * pageSize;
     const status = host.querySelector('#a5c-status');
-    status.textContent = results.length ? `${fmt(results.length)}개${results.length === 1 ? '' : ` · ${offset + 1}~${Math.min(offset + pageSize, results.length)} 표시`}` : '조건에 맞는 항목이 없습니다.';
+    const active = state.facet ? facetLabel(state.section,state.facet) + ' · ' : '';
+    status.textContent = active + (results.length ? `${fmt(results.length)}개${results.length === 1 ? '' : ` · ${offset + 1}~${Math.min(offset + pageSize, results.length)} 표시`}` : '조건에 맞는 항목이 없습니다.');
     host.querySelector('#a5c-grid').innerHTML = results.slice(offset, offset + pageSize).map(it => card(it, data.meta)).join('');
     host.querySelector('#a5c-pagination').hidden = pages === 1;
     host.querySelector('#a5c-prev').disabled = state.page === 1;
@@ -145,7 +213,8 @@
       <div class="a5c-tools"><div class="a5c-sections" role="group" aria-label="도감 분류">
       ${Object.entries(SECTIONS).map(([id, name]) => `<button type="button" class="chip" data-a5c-section="${id}">${name}</button>`).join('')}</div>
       <div class="a5c-controls"><label for="a5c-query">검색<input id="a5c-query" type="search" autocomplete="off" placeholder="이름, 분류, 제조사, 클래스, UUID" value="${esc(state.query)}"></label>
-      <label for="a5c-kind">유형<select id="a5c-kind"></select></label></div></div>
+      <label for="a5c-kind" id="a5c-kind-label">유형<select id="a5c-kind"></select></label></div></div>
+      <section id="a5c-facets" class="a5c-facets" aria-labelledby="a5c-facets-title" hidden></section>
       <p class="a5c-scope">대표 항목 기준입니다. 템플릿과 식별된 스킨·NPC 변형을 제외했으며, 목록에 있다고 게임 내에서 얻을 수 있는 것은 아닙니다.</p>
       <p id="a5c-status" class="a5c-status" role="status" aria-live="polite" tabindex="-1"></p>
       <div id="a5c-grid" class="a5c-grid"></div>
@@ -153,7 +222,8 @@
         <button type="button" class="chip" id="a5c-prev">이전</button><span id="a5c-page"></span><button type="button" class="chip" id="a5c-next">다음</button>
       </nav></section>`;
     host.querySelectorAll('[data-a5c-section]').forEach(btn => btn.onclick = () => {
-      state.section = btn.dataset.a5cSection; state.kind = ''; state.page = 1;
+      if (state.section === btn.dataset.a5cSection) return;
+      state.section = btn.dataset.a5cSection; state.kind = ''; state.facet = ''; state.page = 1;
       controls(host); render(host);
     });
     host.querySelector('#a5c-query').addEventListener('input', e => {
@@ -181,7 +251,7 @@
       host.querySelector('button').onclick = () => { host.dataset.a5cActive = ''; mount(host); };
     });
   }
-  const api = {mount, hits, valid, detail};
+  const api = {mount, hits, valid, detail, facetOptions, facetOf};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.alpha5Catalog = api;
 }());
