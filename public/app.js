@@ -112,9 +112,18 @@ function renderFittingDataTimestamp(generated) {
 
 async function init() {
   $('status').textContent = 'DB 로딩 중…';
+  let inputOverlay = Promise.resolve(null);
+  if (window.alpha5FittingInputs) {
+    const controller = new AbortController();
+    const deadline = setTimeout(() => controller.abort(), 5000);
+    inputOverlay = fetch('fitting_inputs_alpha5.json?v=1', {signal:controller.signal})
+      .then(response => response.ok ? response.json() : null).catch(() => null).finally(() => clearTimeout(deadline));
+  }
   const r = await fetch('db.json?v=150', {cache:'no-store'});
   if (!r.ok) throw new Error('DB HTTP ' + r.status);
-  DB = await r.json();
+  const raw = await r.text();
+  const baseline = JSON.parse(raw);
+  DB = window.alpha5FittingInputs ? await window.alpha5FittingInputs.apply(baseline, raw, await inputOverlay) : baseline;
   renderFittingDataTimestamp(DB.meta?.generated);
   buildWeaponAliases();
   try { const rs = await fetch('ship_status.json?v=1', {cache:'no-store'}); if (rs.ok) SHIP_STATUS = await rs.json(); } catch (e) { /* 감사 파일 없으면 뱃지만 생략 */ }
@@ -180,9 +189,10 @@ async function loadPatchStatus() {
     if (!response.ok) throw new Error('patch status HTTP ' + response.status);
     const patch = await response.json();
     const dataBuild = DB.meta.gameVersion || '버전 미확인';
-    const dataMatches = patch.liveClientBuild === dataBuild;
+    const fittingInputs = DB.meta.fittingInputsAlpha5;
+    const dataMatches = !fittingInputs && patch.liveClientBuild === dataBuild;
     summary.classList.toggle('patch-version-mismatch', !dataMatches);
-    summary.textContent = `LIVE ${patch.liveVersion} · ${dataMatches ? '피팅 데이터 일치' : '피팅 데이터 버전 다름'}`;
+    summary.textContent = `LIVE ${patch.liveVersion} · ${fittingInputs ? '피팅 수치 일부 반영' : dataMatches ? '피팅 데이터 일치' : '피팅 데이터 버전 다름'}`;
     const lines = [
       `공식 LIVE 출시 빌드: ${patch.liveClientBuild} (${patch.checkedAt})`,
       `현재 피팅 데이터: ${dataBuild}`,
@@ -190,14 +200,18 @@ async function loadPatchStatus() {
       '피팅 수치는 게임에서 직접 잰 값이 아닙니다. 지속 DPS는 탄수·연사 시간·재충전 주기로 계산합니다.',
       '전력 배분은 게임의 공급 부족, 열화 및 손상을 모두 재현하지는 않습니다.',
     ];
-    if (!dataMatches) {
+    if (fittingInputs) {
+      const c = fittingInputs.counts;
+      lines.unshift(`검증된 5.0 입력만 반영: 함선 무기 ${c.weapons}종 · 실드 ${c.shields}종 · 미사일 ${c.missiles}종 (${fittingInputs.build}). 다른 장비, 장착 규칙, 함선 데이터와 계산식은 기존 그대로입니다.`);
+      lines[2] = `피팅 기본 DB: ${dataBuild} · 일부 부품 입력에 5.0 데이터 적용`;
+    } else if (!dataMatches) {
       lines.unshift('아래 피팅 수치와 추천은 현재 불러온 DB 기준입니다. 공식 출시 데이터와 버전이 일치하지 않으니 최신 LIVE 밸런스로 보지 마세요.');
     }
     info.replaceChildren();
     for (const line of lines) {
       const p = document.createElement('p'); p.textContent = line; info.append(p);
     }
-    for (const [href, label] of [[patch.sourceUrl, '공식 LIVE 패치 노트 ↗'], [patch.spectrumUrl, 'Spectrum 요약 ↗']]) {
+    for (const [href, label] of [[patch.sourceUrl, '공식 LIVE 패치 노트 ↗'], [patch.spectrumUrl, 'Spectrum 요약 ↗'], [fittingInputs?.url, '부분 반영 수치 원본 ↗']]) {
       if (!href) continue;
       const a = document.createElement('a');
       a.href = href; a.textContent = label;
@@ -205,8 +219,9 @@ async function loadPatchStatus() {
       const p = document.createElement('p'); p.append(a); info.append(p);
     }
   } catch (error) {
-    summary.textContent = `계산 데이터: ${DB.meta.gameVersion || '버전 미확인'}`;
-    info.textContent = '패치 확인 기록을 불러오지 못했습니다. 피팅 계산은 표시된 DB 버전을 사용합니다.';
+    const inputs = DB.meta.fittingInputsAlpha5;
+    summary.textContent = `계산 데이터: ${DB.meta.gameVersion || '버전 미확인'}${inputs ? ' + 5.0 일부 입력' : ''}`;
+    info.textContent = inputs ? `공식 패치 기록은 불러오지 못했습니다. 기본 DB에 검증된 ${inputs.build} 무기·실드·미사일 수치만 일부 반영했습니다.` : '패치 확인 기록을 불러오지 못했습니다. 피팅 계산은 표시된 DB 버전을 사용합니다.';
   }
 }
 
@@ -266,8 +281,9 @@ function pipFmt(c){ if(c.pw!=null) return `${fmt(Math.ceil(c.pw))}핍`; if(c.pow
 function compShort(kind,c){
   if(!c) return '';
   const cb=clsBadge(c.cls);
-  if(kind==='weapon'){ const fam=c.family?` · ${c.family}`:''; const ft=fireBadge(c); return `${c.name}${fam} · ${fmt(c.dps)} DPS${susFmt(c)}${ft}${speedFmt(c)} · ${pipFmt(c)}${sigFmt(c)}`; }
-  if(kind==='shield') return `${cb}${c.name} · HP ${fmt(c.hp)} · ${pipFmt(c)}${sigFmt(c)}`;
+  const provenance = c.alpha5Input ? ' · 5.0 입력' : '';
+  if(kind==='weapon'){ const fam=c.family?` · ${c.family}`:''; const ft=fireBadge(c); return `${c.name}${fam} · ${fmt(c.dps)} DPS${susFmt(c)}${ft}${speedFmt(c)} · ${pipFmt(c)}${sigFmt(c)}${provenance}`; }
+  if(kind==='shield') return `${cb}${c.name} · HP ${fmt(c.hp)} · ${pipFmt(c)}${sigFmt(c)}${provenance}`;
   if(kind==='power') return `${cb}${c.name} · ${fmt(c.pwGen!=null?c.pwGen:c.output)}p${sigFmt(c)}`;
   if(kind==='cooler') return `${cb}${c.name} · ${fmt(c.rate)} · ${pipFmt(c)}${sigFmt(c)}`;
   if(kind==='qd') return `${cb}${c.name} · ${(c.speed/1e6).toFixed(0)}M m/s · ${pipFmt(c)}${sigFmt(c)}`;

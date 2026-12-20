@@ -231,7 +231,11 @@
 
   const SUB_KO = { Missile: '미사일', Torpedo: '어뢰', GroundVehicleMissile: '지상차량용', Rocket: '로켓' };
   const TRACK_KO = { Infrared: '적외선(IR)', CrossSection: '단면적(CS)', Electromagnetic: '전자기(EM)' };
-  const mmeta = cls => (MMETA && MMETA.missiles && MMETA.missiles[cls]) || null;
+  const mmeta = cls => {
+    const old = MMETA?.missiles?.[cls];
+    const patch = dbOk() ? DB.missiles.find(item => item.class === cls)?.alpha5Input : null;
+    return old && patch?.damageByType ? {...old, dmg: patch.damageByType} : old || null;
+  };
 
   let SHOPS = null, shopsTried = false;
   let cat = 'ships', q = '', fSize = '', fGrade = '', fMfr = '', sort = 'name';
@@ -543,6 +547,7 @@
       return [
         row('분류', `${esc(r.career || '')}${r.role ? ' · ' + esc(r.role) : ''}`),
         row('크기', 'S' + r.size), row('승무원', r.crew ?? null), row('화물', r.cargo ?? null),
+        DB.meta.fittingInputsAlpha5 ? row('아래 스톡 집계 출처', esc(DB.meta.gameVersion) + ' 기본 DB · 피팅 화면의 일부 5.0 입력과 별도') : '',
         row('스톡 버스트 DPS', fmt(r.stockDps)),
         row('스톡 지속 DPS', fmt(r.stockSus)),
         row('스톡 알파', fmt(r.stockAlpha)),
@@ -664,7 +669,7 @@
     return `<section class="panel" data-equipment-live5 style="margin:8px 0">
       <h4>5.0 LIVE 원본 수치</h4>
       <table class="cx-d-table">${rows.map(([k,v])=>`<tr><td>${esc(EQ_LABELS[k])}</td><td>${precise(v)}</td></tr>`).join('')}</table>
-      <p class="cx-sub">아래 기존 상세와 피팅 계산은 ${esc(baseline)} 기준입니다. 새 원본 수치를 피팅·추천·호환성 판단에 적용하지 않았습니다.</p>
+      <p class="cx-sub">${it.raw.alpha5Input?.build === overlay.meta.build ? `이 항목의 검증된 입력만 ${esc(overlay.meta.build)} 수치입니다. 기본 DB ${esc(baseline)}의 계산식과 장착 규칙은 그대로입니다.` : `아래 기존 상세와 피팅 계산은 ${esc(baseline)} 기준입니다. 이 항목의 새 원본 수치는 피팅에 적용하지 않았습니다.`}</p>
       <div class="cx-sub">${esc(overlay.meta.build)} · <a style="color:var(--acc)" href="${esc(overlay.meta.url)}" target="_blank" rel="noopener noreferrer">원본 ↗</a></div>
     </section>`;
   }
