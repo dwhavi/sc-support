@@ -442,6 +442,7 @@ body.cx-modal-open{overflow:hidden}
 @media(max-width:860px){.cr-dialog{margin:auto 0 0;width:100%;max-width:none;padding-bottom:env(safe-area-inset-bottom)}}
 </style>
 <link rel="stylesheet" href="alpha5_catalog.css?v=2">
+<link rel="stylesheet" href="alpha5_fitting_changes.css?v=1">
 </head>
 <body>
 <header>
@@ -509,6 +510,7 @@ body.cx-modal-open{overflow:hidden}
     <div class="ov-head">
       <h2 id="overviewTitle">피팅 요약</h2>
       <div class="ov-head-meta">
+        <button type="button" class="pchg-entry" data-open-pchg="all">5.0 패치 변경사항</button>
         
         <div class="ov-baseline" id="deltaBar" hidden><span>비교 기준 <b id="deltaBaseName">—</b></span><button id="deltaReset" type="button" title="현재 수치를 새 비교 기준으로 저장">기준 다시 잡기</button></div>
       </div>
@@ -554,11 +556,11 @@ body.cx-modal-open{overflow:hidden}
     </div>
   </section>
   <div class="panel" data-mtab="weapons">
-    <h2>무장 슬롯</h2>
+    <div class="pchg-panel-heading"><h2>무장 슬롯</h2><button type="button" class="pchg-entry" data-open-pchg="weapon">무장 변경사항</button></div>
     <div id="weaponSlots"><p style="color:var(--dim)">함선을 선택하세요.</p></div>
   </div>
   <section class="panel" id="systemsPanel" data-mtab="systems" aria-labelledby="systemsTitle">
-    <h2 id="systemsTitle">시스템 컴포넌트</h2>
+    <div class="pchg-panel-heading"><h2 id="systemsTitle">시스템 컴포넌트</h2><button type="button" class="pchg-entry" data-open-pchg="shield">실드 변경사항</button></div>
     <div id="sysSlots"><p class="sys-empty">함선을 선택하세요.</p></div>
     <p class="sys-validation" id="sysValidation" hidden>실드 HP·재생 및 파일럿/터렛 분류 일부는 덤프 집계와 차이가 남아 있습니다. <a href="validation.html" target="_blank" rel="noopener">함선별 검증 차이 보고서</a>. 인게임 실측 검증은 하지 않았습니다.</p>
   </section>
@@ -695,11 +697,16 @@ body.cx-modal-open{overflow:hidden}
 </div>
 <footer id="fanNotice" style="padding:14px 12px 70px;font-size:14px;color:var(--txt);text-align:center">This is an unofficial Star Citizen fan site, not affiliated with the Cloud Imperium group of companies. All content on this site not authored by its host or users are property of their respective owners. · <a href="https://robertsspaceindustries.com/" target="_blank" rel="noopener" style="color:var(--acc)">Official Star Citizen site</a> · 함선 이미지: <a href="https://robertsspaceindustries.com/pledge/ships" target="_blank" rel="noopener" style="color:var(--acc)">RSI 공식 스토어</a> · 제조사 정보: <a href="https://fleetyards.net/" target="_blank" rel="noopener" style="color:var(--acc)">FleetYards</a><div style="margin-top:10px"><img src="made-by-the-community.png" alt="Made by the Community" width="64" height="64" style="opacity:.9"></div><div style="margin-top:8px;font-size:13px;opacity:.85">이 프로젝트는 비상업적 팬 창작물이며, Cloud Imperium Group과 제휴, 후원 또는 승인된 공식 서비스가 아닙니다. Star Citizen 및 관련 로고·자산의 모든 권리는 Cloud Imperium Rights LLC에 있습니다.</div></footer>
 <div id="modalRoot"></div>
+<dialog id="alpha5FittingChanges" aria-labelledby="pchg-title">
+  <header class="pchg-head"><div><p>함선피팅</p><h2 id="pchg-title">5.0 패치 변경사항</h2></div><form method="dialog"><button type="submit" autofocus>닫기</button></form></header>
+  <div id="pchg-content"></div>
+</dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=1"></script>
 <script src="auth.js?v=1"></script>
 <script src="alpha5_fitting_inputs.js?v=1"></script>
 <script src="app.js?v=177"></script>
+<script src="alpha5_fitting_changes.js?v=1"></script>
 <script src="fit.js?v=13"></script>
 <script src="cloud.js?v=6"></script>
 <script src="alpha5_catalog.js?v=2"></script>
