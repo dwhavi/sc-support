@@ -3,7 +3,7 @@ const fs = require('node:fs'), path = require('node:path');
 const root = path.join(__dirname, '../public');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const catalog = JSON.parse(read('catalog_alpha5.json'));
-const {valid, hits, detail} = require('../public/alpha5_catalog.js');
+const {valid, hits, detail, facetOptions, facetOf} = require('../public/alpha5_catalog.js');
 const look = (query, section = 'all', kind = '') => hits(catalog.items, {query, section, kind});
 assert.ok(valid(catalog));
 assert.ok(!valid({...catalog, meta:{...catalog.meta, url:'javascript:alert(1)'}}));
@@ -28,4 +28,29 @@ assert.doesNotMatch(detail({...gem, class:'<img onerror=x>'}, catalog.meta), /<i
 assert.match(detail({...gem, class:'<img onerror=x>'}, catalog.meta), /&lt;img/);
 assert.doesNotMatch(read('app.js')+read('fit.js'), /catalog_alpha5|alpha5Catalog/);
 assert.match(read('codex.js'), /window\.alpha5Catalog\.mount\(host\)/);
+const armorFacets = facetOptions(catalog.items, 'armor');
+const fpsFacets = facetOptions(catalog.items, 'fps');
+const miningFacets = facetOptions(catalog.items, 'mining');
+assert.equal(facetOptions(catalog.items, 'all'), null);
+assert.equal(armorFacets.all.count,1004);
+assert.equal(armorFacets.groups[0].options.find(x=>x.key==='Helmet').count,168);
+assert.equal(armorFacets.groups[0].options.find(x=>x.key==='Core').count,99);
+assert.equal(armorFacets.groups[0].options.find(x=>x.key==='Torso_0').count,72);
+assert.equal(fpsFacets.groups[0].options.find(x=>x.key==='optic').count,30);
+assert.equal(fpsFacets.groups[1].options.find(x=>x.key==='medical').count,18);
+assert.equal(miningFacets.groups[0].options.find(x=>x.key==='active').count,9);
+assert.equal(miningFacets.groups[1].options.find(x=>x.key==='gem').count,8);
+for (const section of ['armor','fps','mining']) {
+  const f=facetOptions(catalog.items,section);
+  assert.equal(f.groups.flatMap(g=>g.options).reduce((n,x)=>n+x.count,0),f.all.count);
+}
+assert.equal(hits(catalog.items,{section:'armor',facet:'Helmet',kind:'armor',query:'Novikov'}).length,1);
+assert.equal(hits(catalog.items,{section:'armor',facet:'Arms',kind:'armor',query:'Novikov Helmet'}).length,0);
+assert.equal(hits(catalog.items,{section:'fps',facet:'optic',query:'조준경'}).length,30);
+assert.equal(hits(catalog.items,{section:'mining',facet:'gem',query:'Hadanite'}).length,1);
+assert.equal(facetOf({...armor,slot:'unknown_source_slot'}),'unknown');
+assert.equal(facetOf({...gem,kind:null}),'unknown');
+assert.match(detail({...armor,slot:'unknown_source_slot'},catalog.meta),/부위 미확인/);
+assert.equal(facetOptions([{...gem,kind:'future_kind'}],'mining').groups[0].options[0].text,'유형 미확인');
+assert.ok(valid({...catalog,items:[{...gem,kind:null}]}));
 console.log('5.0 static catalog validates the LIVE snapshot, searches multiple keys, and renders unknowns safely');

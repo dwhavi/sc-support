@@ -14,6 +14,16 @@
 .a5c-controls label {display:grid;gap:4px;color:var(--txt);font-size:12px;font-weight:700;min-width:0}
 .a5c-controls label:first-child {flex:0 1 290px}
 .a5c-controls label:nth-child(2) {min-width:132px}
+.a5c-controls label[hidden],.a5c-facets[hidden] {display:none}
+.a5c-facets {margin:10px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#101721}
+.a5c-facet-heading {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.a5c-facet-heading h3 {margin:0;color:var(--txt);font-size:14px;line-height:1.3}
+.a5c-set {display:flex;align-items:start;gap:9px;margin:5px 0 0}
+.a5c-set-title {min-width:76px;color:#a9bac9;font-size:12px;font-weight:700;padding-top:8px}
+.a5c-choices {min-width:0;display:flex;gap:5px;flex-wrap:wrap}
+.a5c-facet {display:inline-flex;align-items:center;gap:5px;min-height:33px;padding:5px 9px}
+.a5c-facet span {font-variant-numeric:tabular-nums;color:#a9bac9;font-size:11px}
+.a5c-facet.on span {color:#bde8fa}
 .a5c-controls input,.a5c-controls select {width:100%;min-width:0;font-size:16px;box-sizing:border-box}
 .a5c-sections .chip,.a5c-pagination .chip {min-height:36px}
 .a5c-status {margin:0 0 8px;font-size:13px;color:var(--txt);font-weight:700}
@@ -43,6 +53,10 @@
   .a5c-controls {justify-content:start;flex:1 1 100%}
   .a5c-controls label:first-child {flex:1 1 160px}
   .a5c-controls label:nth-child(2) {flex:1 1 100px;min-width:0}
+  .a5c-facets {padding:8px}
+  .a5c-set {flex-direction:column;gap:3px;margin-top:7px}
+  .a5c-set-title {padding-top:0}
+  .a5c-facet {min-height:36px;padding:5px 8px}
   .a5c-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
   .a5c-grid:has(.a5c-card[open]) .a5c-card[open] {grid-column:1 / -1}
 }
