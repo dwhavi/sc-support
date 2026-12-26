@@ -1,0 +1,119 @@
+{
+  "meta": {
+    "registry": "https://api.fleetyards.net/v1/sc-data/sources",
+    "fleetShip": "https://api.fleetyards.net/v1/models/mrai-razor-ex/hardpoints/?scDataSource=live",
+    "aetherShip": "https://aether.mobiglass.me/ships/misc-razor-ex/",
+    "shipClass": "misc_razor_ex",
+    "fleetVersion": "5.0.0-live.13468618",
+    "sourceBuild": "5.0.205.33738",
+    "sourceHashes": {
+      "fy-source": "27edfdc1f94dc763cfa103536dd42faa77414014eda2ba26e0b98dee8356f0ce",
+      "fy-razor": "7fd6b94fc5c3e797f54adbe915860d1d1b29ca765baca0af2f4fabc674c57ecb",
+      "fy-razor-model": "3ff4dba518ae8f096a48daba85c7be7ad8b5a65074f646dc57f4c6c8dfe5a25d"
+    }
+  },
+  "ports": [
+    {
+      "id": "c2536487-8f1d-4bec-82f8-b53b13cc5de3",
+      "name": "hardpoint_cooler_left",
+      "source": "game_files",
+      "category": "cooler",
+      "minSize": 1,
+      "maxSize": 1,
+      "editable": true,
+      "types": [
+        "Cooler"
+      ],
+      "component": {
+        "scKey": "cool_tydt_s01_heatsafe_scitem",
+        "name": "HeatSafe",
+        "type": "Cooler"
+      }
+    },
+    {
+      "id": "147ad4f3-43e6-483f-ae4e-08e952c6a4a8",
+      "name": "hardpoint_cooler_right",
+      "source": "game_files",
+      "category": "cooler",
+      "minSize": 1,
+      "maxSize": 1,
+      "editable": true,
+      "types": [
+        "Cooler"
+      ],
+      "component": {
+        "scKey": "cool_tydt_s01_heatsafe_scitem",
+        "name": "HeatSafe",
+        "type": "Cooler"
+      }
+    },
+    {
+      "id": "507f65aa-4b90-4b44-8c84-471aeb3c6a82",
+      "name": "hardpoint_powerplant",
+      "source": "game_files",
+      "category": "powerplant",
+      "minSize": 1,
+      "maxSize": 1,
+      "editable": true,
+      "types": [
+        "PowerPlant"
+      ],
+      "component": {
+        "scKey": "powr_tydt_s01_soniclite_scitem",
+        "name": "SonicLite",
+        "type": "PowerPlant"
+      }
+    },
+    {
+      "id": "3b49b0b0-82fa-4d42-8a2d-dff17db4e737",
+      "name": "hardpoint_quantum_drive",
+      "source": "game_files",
+      "category": "quantumdrive",
+      "minSize": 1,
+      "maxSize": 1,
+      "editable": true,
+      "types": [
+        "QuantumDrive"
+      ],
+      "component": {
+        "scKey": "qdrv_raco_s01_drift_scitem",
+        "name": "Drift",
+        "type": "QuantumDrive"
+      }
+    },
+    {
+      "id": "6dd5b051-5f3e-4a65-b63d-a72b1c09ea84",
+      "name": "hardpoint_radar",
+      "source": "game_files",
+      "category": "radar",
+      "minSize": 1,
+      "maxSize": 1,
+      "editable": true,
+      "types": [
+        "Radar"
+      ],
+      "component": {
+        "scKey": "radr_bltr_s01_pelerous",
+        "name": "Pelerous",
+        "type": "Radar"
+      }
+    },
+    {
+      "id": "be781308-da92-444c-b61a-00d371cc4236",
+      "name": "hardpoint_shield_generator_left",
+      "source": "game_files",
+      "category": "shieldgenerator",
+      "minSize": 1,
+      "maxSize": 1,
+      "editable": true,
+      "types": [
+        "Shield"
+      ],
+      "component": {
+        "scKey": "shld_asas_s01_shimmer_scitem",
+        "name": "Shimmer",
+        "type": "Shield"
+      }
+    }
+  ]
+}

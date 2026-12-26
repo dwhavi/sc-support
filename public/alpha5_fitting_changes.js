@@ -32,6 +32,8 @@
     capacitor_units_or_change_held:'캐패시터 입력의 단위 또는 변화를 확인하지 못했습니다.',
     sustain_cycle_mismatch:'기존 캐패시터 식으로 지속 수치를 교차 확인하지 못했습니다.',
     sustain_heat_or_reload_held:'과열·재장전 제한을 포함한 지속 DPS를 검증하지 못해 기존 피팅 값을 유지합니다.',
+    sustain_source_conflict:'버스트 수치는 두 원본이 일치합니다. 지속 DPS는 출처가 서로 달라 기존 4.10.3 값을 유지합니다.',
+    primary_source_conflict:'같은 버전으로 표시된 두 자료의 무기 수치가 달라 기존 피팅 값을 유지합니다.',
     variant_missing_or_mismatched:'기존 별칭 무장과 동일한 수치인지 확인하지 못했습니다.',
     template_or_internal:'템플릿 또는 내부 항목으로 피팅 입력에 반영하지 않았습니다.',
     incomplete_shield_numbers:'실드 핵심 값 일부를 확인하지 못했습니다.',
@@ -149,8 +151,8 @@
     const statusOptions=[['all','반영 상태 전체'],...Object.entries(STATUS)];
     host.innerHTML=`<section class="pchg-top">
       <div class="pchg-versions"><b>이전 피팅 ${OLD}</b><span aria-hidden="true">→</span><b>5.0 원본 ${LIVE}</b></div>
-      ${active?`<p>현재 피팅에는 검증된 무기 <b>${plain(active.weapons)}</b>종, 실드 <b>${plain(active.shields)}</b>종, 미사일 <b>${plain(active.missiles)}</b>종의 수치만 반영돼 있어요.</p>`:'<p>현재 피팅에서 이 스냅샷의 반영 여부를 확인할 수 없다면 각 항목에 표시합니다.</p>'}
-      <p>전체 패치 노트나 인게임 실측이 아닙니다. 함선과 장착 규칙은 기존대로예요. <a href="${SOURCE}" target="_blank" rel="noopener noreferrer">고정 원본 보기 ↗</a></p>
+      ${active?`<p>현재 피팅에는 무기 <b>${plain(active.weapons)}</b>종(버스트만 ${plain(runtime.burstOnly)}종), 실드 <b>${plain(active.shields)}</b>종, 미사일 <b>${plain(active.missiles)}</b>종의 5.0 수치가 반영돼 있어요.</p>`:'<p>현재 피팅에서 이 스냅샷의 반영 여부를 확인할 수 없다면 각 항목에 표시합니다.</p>'}
+      <p>전체 패치 노트나 인게임 실측이 아닙니다. 부품 장착 규칙은 기존대로예요. <a href="${SOURCE}" target="_blank" rel="noopener noreferrer">고정 원본 보기 ↗</a></p>
       <div class="pchg-picks" role="group" aria-label="대표 변경 항목">${FOCUS.map(([group,cls,name,movement])=>`<button type="button" data-pchg-example="${cls}" data-pchg-group="${group}"><b>${name}</b><span>${movement}</span></button>`).join('')}</div>
       </section>
       <div class="pchg-controls"><div class="pchg-tabs" role="group" aria-label="변경 분류">${Object.entries(GROUP).map(([id,name])=>`<button type="button" class="chip" data-pchg-tab="${id}" aria-pressed="false">${name} <span>${plain(id==='all'?rows.length:data.meta.counts[id])}</span></button>`).join('')}</div>
@@ -186,7 +188,7 @@
     controls();render(host,rows);
   }
   function load() {
-    if (!pending) pending=fetch('fitting_changes_alpha5.json?v=1').then(r=>{
+    if (!pending) pending=fetch('fitting_changes_alpha5.json?v=2').then(r=>{
       if (!r.ok) throw Error('change list unavailable');
       return r.json();
     }).then(p=>{if (!valid(p)) throw Error('invalid change list');dataset=p;return p;})
