@@ -9,7 +9,7 @@ const by = (d,g,k) => d[g].find(x => x.class === k);
 const result = api.applyVerified(db,overlay);
 assert.notEqual(result,db);
 assert.equal(result.meta.gameVersion,db.meta.gameVersion);
-assert.deepEqual(result.meta.fittingInputsAlpha5.counts,{weapons:78,shields:65,missiles:64});
+assert.deepEqual(result.meta.fittingInputsAlpha5.counts,{weapons:128,shields:65,missiles:64});
 for (const group of ['ships','turrets','powerplants','radars','coolers','qds','racks']) assert.equal(result[group],db[group]);
 for (const [group,rows] of Object.entries(overlay.groups)) {
   for (const base of db[group]) {
@@ -24,7 +24,12 @@ for (const [group,rows] of Object.entries(overlay.groups)) {
 }
 const panther=by(result,'weapons','KLWE_LaserRepeater_S3');
 assert.equal(panther.dps,1470.5); assert.equal(panther.alpha,117.64); assert.equal(panther.rpm,750); assert.equal(panther.sustain,751.53);
-assert.equal(by(result,'weapons','GATS_BallisticCannon_S3'),by(db,'weapons','GATS_BallisticCannon_S3'),'heat-limited ballistic is fully held');
+const tarantula=by(result,'weapons','GATS_BallisticCannon_S3');
+assert.equal(tarantula.dps,983.67); assert.equal(tarantula.sustain,337.8);
+assert.equal(tarantula.alpha5Input.crosscheck,'crosschecked_burst_only');
+assert.equal(by(result,'weapons','RSI_Meteor_LaserRepeater_S5'),by(db,'weapons','RSI_Meteor_LaserRepeater_S5'));
+assert.equal(by(result,'weapons','GLSN_LaserRepeater_S3').modes[0].name,'Sequence');
+assert.equal(by(result,'weapons','HRST_LaserScatterGun_S3').alpha,2734.24);
 assert.equal(by(result,'weapons','RPOD_S1_HRST_6x_S1'),by(db,'weapons','RPOD_S1_HRST_6x_S1'),'rocket is fully held');
 const bulwark=by(result,'shields','SHLD_BASL_S01_Bulwark_SCItem');
 assert.equal(bulwark.hp,2527); assert.equal(bulwark.regen,533);assert.equal(bulwark.absorption.Physical.Maximum,.8);
@@ -36,6 +41,8 @@ for (const change of [
   z=>z.groups.weapons.KLWE_LaserRepeater_S3.size=2,
   z=>z.groups.shields.SHLD_BASL_S01_Bulwark_SCItem.fields.absorption.Physical.Maximum=1.1,
   z=>z.groups.weapons.KLWE_LaserRepeater_S3.fields.pw=999,
+  z=>z.groups.weapons.GATS_BallisticCannon_S3.fields.sustain=749.88,
+  z=>z.groups.weapons.KLWE_LaserRepeater_S3.crosscheck='crosschecked_burst_only',
   z=>z.groups.weapons.KLWE_LaserRepeater_S3.fields.alphaRaw.Energy=1,
   z=>z.groups.missiles.MISL_S01_IR_BEHR_Marksman.fields.damage=1,
   z=>z.meta.url='https://example.com/',
@@ -72,5 +79,19 @@ assert.ok(changed>0);
   assert.ok(await api.verifiedBaseline(raw,webcrypto));
   assert.ok(!(await api.verifiedBaseline(raw+'\n',webcrypto)));
   assert.ok(!(await api.verifiedBaseline(raw,{})));
+  const slotRaw=read('ship_slots.json'), oldSlots=JSON.parse(slotRaw);
+  assert.equal(await api.applyStockSlots(oldSlots,slotRaw+' ',result,webcrypto),oldSlots);
+  assert.equal(await api.applyStockSlots(oldSlots,slotRaw,db,webcrypto),oldSlots);
+  const newSlots=await api.applyStockSlots(oldSlots,slotRaw,result,webcrypto);
+  assert.equal(newSlots.alpha5StockShip,'misc-razor-ex');
+  const diffs=newSlots.slots.filter((r,i)=>r!==oldSlots.slots[i]);
+  assert.equal(diffs.length,6);
+  assert.deepEqual(newSlots.slots.map(r=>r.port.id),oldSlots.slots.map(r=>r.port.id));
+  ctx.__db=result; ctx.__ports=newSlots.slots.filter(r=>r.slug==='misc-razor-ex').map(r=>r.port);
+  const razor=vm.runInContext('DB=__db; buildWeaponAliases(); curShip="misc-razor-ex"; FY=__ports; build={};pwr=defaultPwr();fitStats()',ctx);
+  assert.equal(razor.dpsBurst,2419.2); assert.equal(razor.dps,1120); assert.equal(razor.hp,2625);
+  assert.equal(razor.avail,13);
+  const overridden=vm.runInContext('build={[FY.find(p=>p.category==="shieldgenerator").id]:"SHLD_YORM_S01_Targa_SCItem"}; fitStats()',ctx);
+  assert.equal(overridden.hp,by(result,'shields','SHLD_YORM_S01_Targa_SCItem').hp);
   console.log(`${db.ships.length} fitting hulls finite: ${changed} show selected balance-input changes; old power, cooling, racks and QD unchanged`);
 })().catch(e=>{console.error(e);process.exitCode=1;});

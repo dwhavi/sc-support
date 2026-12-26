@@ -1,0 +1,918 @@
+{
+  "source": "https://aether.mobiglass.me/weapons/",
+  "build": "5.0.0-LIVE.13468618",
+  "data": {
+    "amrs_aagun_cc_s3": {
+      "size": 3,
+      "name": "PyroBurst Scattergun",
+      "stats": {
+        "dps": 1132.0,
+        "sustain": 1045.0,
+        "alpha": 970.2,
+        "rpm": 70.0,
+        "speed": 844.0,
+        "range": 1350.0
+      }
+    },
+    "amrs_scattergun_s3": {
+      "size": 3,
+      "name": "PyroBurst Scattergun",
+      "stats": {
+        "dps": 1132.0,
+        "sustain": 1045.0,
+        "alpha": 970.2,
+        "rpm": 70.0,
+        "speed": 844.0,
+        "range": 1350.0
+      }
+    },
+    "anvl_ballisticgatling_bespoke": {
+      "size": 3,
+      "name": "Revenant Gatling",
+      "stats": {
+        "dps": 2277.0,
+        "sustain": 1054.0,
+        "alpha": 113.8,
+        "rpm": 1200.0,
+        "speed": 1346.0,
+        "range": 2166.0
+      }
+    },
+    "apar_ballisticgatling_s4": {
+      "size": 4,
+      "name": "Revenant Gatling",
+      "stats": {
+        "dps": 1914.0,
+        "sustain": 1266.0,
+        "alpha": 95.7,
+        "rpm": 1200.0,
+        "speed": 1296.0,
+        "range": 2799.0
+      }
+    },
+    "apar_ballisticgatling_s4_lowpoly": {
+      "size": 4,
+      "name": "Revenant Gatling",
+      "stats": {
+        "dps": 1914.0,
+        "sustain": 1266.0,
+        "alpha": 95.7,
+        "rpm": 1200.0,
+        "speed": 1296.0,
+        "range": 2799.0
+      }
+    },
+    "apar_ballisticgatling_s6": {
+      "size": 6,
+      "name": "Draugar Gatling",
+      "stats": {
+        "dps": 6152.0,
+        "sustain": 2848.0,
+        "alpha": 307.6,
+        "rpm": 1200.0,
+        "speed": 1215.0,
+        "range": 6002.0
+      }
+    },
+    "apar_ballisticscattergun_s1": {
+      "size": 1,
+      "name": "Havoc Scattergun",
+      "stats": {
+        "dps": 809.0,
+        "sustain": 374.0,
+        "alpha": 808.7,
+        "rpm": 60.0,
+        "speed": 900.0,
+        "range": 1251.0
+      }
+    },
+    "apar_ballisticscattergun_s1_shark": {
+      "size": 1,
+      "name": "Havoc Scattergun Sharkmouth Edition",
+      "stats": {
+        "dps": 809.0,
+        "sustain": 374.0,
+        "alpha": 808.7,
+        "rpm": 60.0,
+        "speed": 900.0,
+        "range": 1251.0
+      }
+    },
+    "apar_ballisticscattergun_s2": {
+      "size": 2,
+      "name": "Hellion Scattergun",
+      "stats": {
+        "dps": 1210.0,
+        "sustain": 560.0,
+        "alpha": 1209.6,
+        "rpm": 60.0,
+        "speed": 897.0,
+        "range": 1354.0
+      }
+    },
+    "apar_ballisticscattergun_s2_shark": {
+      "size": 2,
+      "name": "Hellion Scattergun Sharkmouth Edition",
+      "stats": {
+        "dps": 1210.0,
+        "sustain": 560.0,
+        "alpha": 1209.6,
+        "rpm": 60.0,
+        "speed": 897.0,
+        "range": 1354.0
+      }
+    },
+    "apar_ballisticscattergun_s3": {
+      "size": 3,
+      "name": "Predator Scattergun",
+      "stats": {
+        "dps": 1814.0,
+        "sustain": 840.0,
+        "alpha": 1814.4,
+        "rpm": 60.0,
+        "speed": 888.0,
+        "range": 1501.0
+      }
+    },
+    "apar_ballisticscattergun_s3_shark": {
+      "size": 3,
+      "name": "Predator Scattergun Sharkmouth Edition",
+      "stats": {
+        "dps": 1814.0,
+        "sustain": 840.0,
+        "alpha": 1814.4,
+        "rpm": 60.0,
+        "speed": 888.0,
+        "range": 1501.0
+      }
+    },
+    "apar_massdriver_s2": {
+      "size": 2,
+      "name": "Strife Mass Driver Cannon",
+      "stats": {
+        "dps": 567.0,
+        "sustain": 262.0,
+        "alpha": 1134.0,
+        "rpm": 30.0,
+        "speed": 1266.0,
+        "range": 3558.0
+      }
+    },
+    "banu_tachyoncannon_s1": {
+      "size": 1,
+      "name": "Singe Cannon (S1)",
+      "stats": {
+        "dps": 744.0,
+        "sustain": 465.0,
+        "alpha": 496.1,
+        "rpm": 90.0,
+        "speed": 1500.0,
+        "range": 4290.0
+      }
+    },
+    "banu_tachyoncannon_s2": {
+      "size": 2,
+      "name": "Singe Cannon (S2)",
+      "stats": {
+        "dps": 1736.0,
+        "sustain": 1083.0,
+        "alpha": 1157.6,
+        "rpm": 90.0,
+        "speed": 1046.0,
+        "range": 3244.0
+      }
+    },
+    "banu_tachyoncannon_s3": {
+      "size": 3,
+      "name": "Singe Cannon (S3)",
+      "stats": {
+        "dps": 3721.0,
+        "sustain": 2312.0,
+        "alpha": 2480.6,
+        "rpm": 90.0,
+        "speed": 1036.0,
+        "range": 3595.0
+      }
+    },
+    "behr_ballisticcannon_s4": {
+      "size": 4,
+      "name": "C-788 Cannon",
+      "stats": {
+        "dps": 1170.0,
+        "sustain": 812.0,
+        "alpha": 1404.0,
+        "rpm": 50.0,
+        "speed": 1152.0,
+        "range": 3502.0
+      }
+    },
+    "behr_ballisticcannon_s7_idris": {
+      "size": 7,
+      "name": "Conqueror-7",
+      "stats": {
+        "dps": 7200.0,
+        "sustain": 3333.0,
+        "alpha": 8640.0,
+        "rpm": 50.0,
+        "speed": 1048.0,
+        "range": 9097.0
+      }
+    },
+    "behr_ballisticcannon_s7_tiburon": {
+      "size": 7,
+      "name": "C-07T Cannon",
+      "stats": {
+        "dps": 5796.0,
+        "sustain": 2683.0,
+        "alpha": 9936.0,
+        "rpm": 35.0,
+        "speed": 1048.0,
+        "range": 9097.0
+      }
+    },
+    "behr_ballisticcannon_vng_s2": {
+      "size": 2,
+      "name": "CVSA Cannon",
+      "stats": {
+        "dps": 875.0,
+        "sustain": 405.0,
+        "alpha": 349.9,
+        "rpm": 150.0,
+        "speed": 1196.0,
+        "range": 2703.0
+      }
+    },
+    "behr_ballisticgatling_hornet_bespoke": {
+      "size": 4,
+      "name": "TMSB-5 Gatling",
+      "stats": {
+        "dps": 1992.0,
+        "sustain": 922.0,
+        "alpha": 113.8,
+        "rpm": 1050.0,
+        "speed": 1346.0,
+        "range": 2166.0
+      }
+    },
+    "behr_ballisticgatling_pdc_s1": {
+      "size": 1,
+      "name": "MRX \"Torrent\"",
+      "stats": {
+        "dps": 778.0,
+        "sustain": 360.0,
+        "alpha": 38.9,
+        "rpm": 1200.0,
+        "speed": 1350.0,
+        "range": 1998.0
+      }
+    },
+    "behr_ballisticgatling_s4": {
+      "size": 4,
+      "name": "AD4B Ballistic Gatling",
+      "stats": {
+        "dps": 1306.0,
+        "sustain": 1266.0,
+        "alpha": 87.1,
+        "rpm": 900.0,
+        "speed": 1296.0,
+        "range": 2799.0
+      }
+    },
+    "behr_ballisticgatling_s5": {
+      "size": 5,
+      "name": "AD5B Ballistic Gatling",
+      "stats": {
+        "dps": 2088.0,
+        "sustain": 1538.0,
+        "alpha": 139.2,
+        "rpm": 900.0,
+        "speed": 1251.0,
+        "range": 4003.0
+      }
+    },
+    "behr_ballisticgatling_s6": {
+      "size": 6,
+      "name": "AD6B Ballistic Gatling",
+      "stats": {
+        "dps": 6153.0,
+        "sustain": 2848.0,
+        "alpha": 410.2,
+        "rpm": 900.0,
+        "speed": 1215.0,
+        "range": 6002.0
+      }
+    },
+    "behr_ballisticgatling_s7": {
+      "size": 7,
+      "name": "SF7B Gatling",
+      "stats": {
+        "dps": 9331.0,
+        "sustain": 4320.0,
+        "alpha": 1166.4,
+        "rpm": 480.0,
+        "speed": 1179.0,
+        "range": 7274.0
+      }
+    },
+    "behr_ballisticgatling_s7_collector": {
+      "size": 7,
+      "name": "SF7B Gatling",
+      "stats": {
+        "dps": 9331.0,
+        "sustain": 4320.0,
+        "alpha": 1166.4,
+        "rpm": 480.0,
+        "speed": 1179.0,
+        "range": 7274.0
+      }
+    },
+    "behr_ballisticrepeater_s1": {
+      "size": 1,
+      "name": "SW16BR1 “Buzzsaw” Repeater",
+      "stats": {
+        "dps": 324.0,
+        "sustain": 150.0,
+        "alpha": 38.9,
+        "rpm": 500.0,
+        "speed": 1500.0,
+        "range": 1995.0
+      }
+    },
+    "behr_ballisticrepeater_s2": {
+      "size": 2,
+      "name": "SW16BR2 “Sawbuck” Repeater",
+      "stats": {
+        "dps": 432.0,
+        "sustain": 200.0,
+        "alpha": 51.8,
+        "rpm": 500.0,
+        "speed": 1495.0,
+        "range": 2153.0
+      }
+    },
+    "behr_ballisticrepeater_s3": {
+      "size": 3,
+      "name": "SW16BR3 “Shredder” Repeater",
+      "stats": {
+        "dps": 810.0,
+        "sustain": 375.0,
+        "alpha": 97.2,
+        "rpm": 500.0,
+        "speed": 1480.0,
+        "range": 2398.0
+      }
+    },
+    "behr_ballisticrepeater_vng_s2": {
+      "size": 2,
+      "name": "BRVS Repeater",
+      "stats": {
+        "dps": 972.0,
+        "sustain": 450.0,
+        "alpha": 116.6,
+        "rpm": 500.0,
+        "speed": 1495.0,
+        "range": 2153.0
+      }
+    },
+    "behr_javelinballisticcannon_s7": {
+      "size": 7,
+      "name": "M9A Cannon",
+      "stats": {
+        "dps": 8303.0,
+        "sustain": 3844.0,
+        "alpha": 4981.7,
+        "rpm": 100.0,
+        "speed": 1048.0,
+        "range": 9097.0
+      }
+    },
+    "behr_nova_ballisticgatling_s5": {
+      "size": 5,
+      "name": "NV57 Ballistic Gatling",
+      "stats": {
+        "dps": 7020.0,
+        "sustain": 3250.0,
+        "alpha": 351.0,
+        "rpm": 1200.0,
+        "speed": 1251.0,
+        "range": 4003.0
+      }
+    },
+    "bengal_ballisticcannon_s7": {
+      "size": 7,
+      "name": "Tarantula GT-870 Mark 3 Cannon",
+      "stats": {
+        "dps": 9225.0,
+        "sustain": 4271.0,
+        "alpha": 5535.2,
+        "rpm": 100.0,
+        "speed": 1048.0,
+        "range": 9097.0
+      }
+    },
+    "bengal_ballisticcannon_s8": {
+      "size": 8,
+      "name": "Tarantula GT-870 Mark 3 Cannon",
+      "stats": {
+        "dps": 13839.0,
+        "sustain": 6407.0,
+        "alpha": 8303.5,
+        "rpm": 100.0,
+        "speed": 1016.0,
+        "range": 9703.0
+      }
+    },
+    "bengal_ballisticgatling_s6": {
+      "size": 6,
+      "name": "Revenant Gatling",
+      "stats": {
+        "dps": 6153.0,
+        "sustain": 2848.0,
+        "alpha": 410.2,
+        "rpm": 900.0,
+        "speed": 1215.0,
+        "range": 6002.0
+      }
+    },
+    "bengal_turret_ballisticcannon_s8": {
+      "size": 5,
+      "name": "Slayer Cannon",
+      "stats": {
+        "dps": 10692.0,
+        "sustain": 6400.0,
+        "alpha": 53460.0,
+        "rpm": 12.0,
+        "speed": 973.0,
+        "range": 6003.0
+      }
+    },
+    "espr_ballisticcannon_s1": {
+      "size": 1,
+      "name": "Deadbolt I Cannon",
+      "stats": {
+        "dps": 432.0,
+        "sustain": 200.0,
+        "alpha": 259.2,
+        "rpm": 100.0,
+        "speed": 1200.0,
+        "range": 2496.0
+      }
+    },
+    "espr_ballisticcannon_s2": {
+      "size": 2,
+      "name": "Deadbolt II Cannon",
+      "stats": {
+        "dps": 504.0,
+        "sustain": 233.0,
+        "alpha": 302.4,
+        "rpm": 100.0,
+        "speed": 1196.0,
+        "range": 2703.0
+      }
+    },
+    "espr_ballisticcannon_s3": {
+      "size": 3,
+      "name": "Deadbolt III Cannon",
+      "stats": {
+        "dps": 811.0,
+        "sustain": 376.0,
+        "alpha": 486.9,
+        "rpm": 100.0,
+        "speed": 1184.0,
+        "range": 2996.0
+      }
+    },
+    "espr_ballisticcannon_s4": {
+      "size": 4,
+      "name": "Deadbolt IV Cannon",
+      "stats": {
+        "dps": 1757.0,
+        "sustain": 1017.0,
+        "alpha": 1054.1,
+        "rpm": 100.0,
+        "speed": 1152.0,
+        "range": 3502.0
+      }
+    },
+    "espr_ballisticcannon_s5": {
+      "size": 5,
+      "name": "Deadbolt V Cannon",
+      "stats": {
+        "dps": 2736.0,
+        "sustain": 1583.0,
+        "alpha": 1641.6,
+        "rpm": 100.0,
+        "speed": 1112.0,
+        "range": 5004.0
+      }
+    },
+    "espr_ballisticcannon_s6": {
+      "size": 6,
+      "name": "Deadbolt VI Cannon",
+      "stats": {
+        "dps": 5534.0,
+        "sustain": 2562.0,
+        "alpha": 3320.3,
+        "rpm": 100.0,
+        "speed": 1080.0,
+        "range": 7495.0
+      }
+    },
+    "gats_ballisticcannon_s1": {
+      "size": 1,
+      "name": "Tarantula GT-870 Mark 1 Cannon",
+      "stats": {
+        "dps": 437.0,
+        "sustain": 202.0,
+        "alpha": 131.2,
+        "rpm": 200.0,
+        "speed": 1350.0,
+        "range": 2808.0
+      }
+    },
+    "gats_ballisticcannon_s2": {
+      "size": 2,
+      "name": "Tarantula GT-870 Mark 2 Cannon",
+      "stats": {
+        "dps": 657.0,
+        "sustain": 304.0,
+        "alpha": 197.1,
+        "rpm": 200.0,
+        "speed": 1196.0,
+        "range": 2703.0
+      }
+    },
+    "gats_ballisticcannon_s3": {
+      "size": 3,
+      "name": "Tarantula GT-870 Mark 3 Cannon",
+      "stats": {
+        "dps": 984.0,
+        "sustain": 455.0,
+        "alpha": 295.1,
+        "rpm": 200.0,
+        "speed": 1184.0,
+        "range": 2996.0
+      }
+    },
+    "gats_ballisticgatling_s1": {
+      "size": 1,
+      "name": "YellowJacket GT-210 Gatling",
+      "stats": {
+        "dps": 436.0,
+        "sustain": 202.0,
+        "alpha": 16.3,
+        "rpm": 1600.0,
+        "speed": 1350.0,
+        "range": 1998.0
+      }
+    },
+    "gats_ballisticgatling_s2": {
+      "size": 2,
+      "name": "Scorpion GT-215 Gatling",
+      "stats": {
+        "dps": 732.0,
+        "sustain": 339.0,
+        "alpha": 27.4,
+        "rpm": 1600.0,
+        "speed": 1346.0,
+        "range": 2166.0
+      }
+    },
+    "gats_ballisticgatling_s3": {
+      "size": 3,
+      "name": "Mantis GT-220 Gatling",
+      "stats": {
+        "dps": 1094.0,
+        "sustain": 853.0,
+        "alpha": 41.0,
+        "rpm": 1600.0,
+        "speed": 1332.0,
+        "range": 2398.0
+      }
+    },
+    "glsn_ballisticgatling_s2": {
+      "size": 2,
+      "name": "Deathroll S2 Gatling",
+      "stats": {
+        "dps": 806.0,
+        "sustain": 373.0,
+        "alpha": 30.2,
+        "rpm": 1600.0,
+        "speed": 1346.0,
+        "range": 2166.0
+      }
+    },
+    "glsn_ballisticgatling_s4": {
+      "size": 4,
+      "name": "Breakneck S4 Gatling",
+      "stats": {
+        "dps": 1640.0,
+        "sustain": 953.0,
+        "alpha": 89.4,
+        "rpm": 1100.0,
+        "speed": 1296.0,
+        "range": 2799.0
+      }
+    },
+    "glsn_laserrepeater_s2": {
+      "size": 2,
+      "name": "Snapper S2 Repeater",
+      "stats": {
+        "dps": 858.0,
+        "sustain": 512.0,
+        "alpha": 68.6,
+        "rpm": 750.0,
+        "speed": 1495.0,
+        "range": 1734.0
+      }
+    },
+    "glsn_laserrepeater_s3": {
+      "size": 3,
+      "name": "Tormenter S3 Repeater",
+      "stats": {
+        "dps": 1371.0,
+        "sustain": 688.0,
+        "alpha": 96.8,
+        "rpm": 850.0,
+        "speed": 1480.0,
+        "range": 1924.0
+      }
+    },
+    "hrst_laserscattergun_s1": {
+      "size": 1,
+      "name": "Dominance-1 Scattergun",
+      "stats": {
+        "dps": 1029.0,
+        "sustain": 972.0,
+        "alpha": 1234.8,
+        "rpm": 50.0,
+        "speed": 900.0,
+        "range": 999.0
+      }
+    },
+    "hrst_laserscattergun_s2": {
+      "size": 2,
+      "name": "Dominance-2 Scattergun",
+      "stats": {
+        "dps": 1617.0,
+        "sustain": 1526.0,
+        "alpha": 1940.4,
+        "rpm": 50.0,
+        "speed": 897.0,
+        "range": 1076.0
+      }
+    },
+    "hrst_laserscattergun_s3": {
+      "size": 3,
+      "name": "Dominance-3 Scattergun",
+      "stats": {
+        "dps": 2278.0,
+        "sustain": 2150.0,
+        "alpha": 2734.2,
+        "rpm": 50.0,
+        "speed": 888.0,
+        "range": 1199.0
+      }
+    },
+    "hrst_nova_ballisticcannon_s5": {
+      "size": 5,
+      "name": "Slayer Cannon",
+      "stats": {
+        "dps": 10692.0,
+        "sustain": 6400.0,
+        "alpha": 53460.0,
+        "rpm": 12.0,
+        "speed": 973.0,
+        "range": 6003.0
+      }
+    },
+    "kbar_ballisticcannon_s1": {
+      "size": 1,
+      "name": "9-Series Longsword Cannon",
+      "stats": {
+        "dps": 437.0,
+        "sustain": 202.0,
+        "alpha": 105.0,
+        "rpm": 250.0,
+        "speed": 1200.0,
+        "range": 2496.0
+      }
+    },
+    "kbar_ballisticcannon_s2": {
+      "size": 2,
+      "name": "10-Series Greatsword Cannon",
+      "stats": {
+        "dps": 657.0,
+        "sustain": 304.0,
+        "alpha": 157.7,
+        "rpm": 250.0,
+        "speed": 1196.0,
+        "range": 2703.0
+      }
+    },
+    "kbar_ballisticcannon_s3": {
+      "size": 3,
+      "name": "11-Series Broadsword Cannon",
+      "stats": {
+        "dps": 983.0,
+        "sustain": 455.0,
+        "alpha": 236.0,
+        "rpm": 250.0,
+        "speed": 1184.0,
+        "range": 2996.0
+      }
+    },
+    "klwe_massdriver_s1": {
+      "size": 1,
+      "name": "Sledge I Mass Driver Cannon",
+      "stats": {
+        "dps": 243.0,
+        "sustain": 112.0,
+        "alpha": 486.0,
+        "rpm": 30.0,
+        "speed": 1155.0,
+        "range": 3003.0
+      }
+    },
+    "klwe_massdriver_s10": {
+      "size": 10,
+      "name": "Destroyer Mass Driver Cannon",
+      "stats": {
+        "dps": 31139.0,
+        "sustain": 14416.0,
+        "alpha": 311385.6,
+        "rpm": 6.0,
+        "speed": 1033.0,
+        "range": 13196.0
+      }
+    },
+    "klwe_massdriver_s10_lowpoly": {
+      "size": 10,
+      "name": "Destroyer Mass Driver Cannon",
+      "stats": {
+        "dps": 31139.0,
+        "sustain": 14416.0,
+        "alpha": 311385.6,
+        "rpm": 6.0,
+        "speed": 1033.0,
+        "range": 13196.0
+      }
+    },
+    "klwe_massdriver_s2": {
+      "size": 2,
+      "name": "Sledge II Mass Driver Cannon",
+      "stats": {
+        "dps": 567.0,
+        "sustain": 262.0,
+        "alpha": 1134.0,
+        "rpm": 30.0,
+        "speed": 1266.0,
+        "range": 3558.0
+      }
+    },
+    "klwe_massdriver_s3": {
+      "size": 3,
+      "name": "Sledge III Mass Driver Cannon",
+      "stats": {
+        "dps": 1215.0,
+        "sustain": 562.0,
+        "alpha": 2430.0,
+        "rpm": 30.0,
+        "speed": 1254.0,
+        "range": 3961.0
+      }
+    },
+    "krig_ballisticgatling_bespoke_s4": {
+      "size": 4,
+      "name": "Relentless L-21 Gatling",
+      "stats": {
+        "dps": 2370.0,
+        "sustain": 998.0,
+        "alpha": 149.7,
+        "rpm": 950.0,
+        "speed": 1296.0,
+        "range": 2799.0
+      }
+    },
+    "krig_ballisticgatling_s2": {
+      "size": 2,
+      "name": "Tigerstrike T-19P",
+      "stats": {
+        "dps": 972.0,
+        "sustain": 450.0,
+        "alpha": 48.6,
+        "rpm": 1200.0,
+        "speed": 1346.0,
+        "range": 2166.0
+      }
+    },
+    "krig_laserrepeater_bespoke_s2": {
+      "size": 2,
+      "name": "Whiptail STR-E2 Repeater",
+      "stats": {
+        "dps": 220.0,
+        "sustain": 182.0,
+        "alpha": 73.5,
+        "rpm": 180.0,
+        "speed": 1440.0,
+        "range": 3254.0
+      }
+    },
+    "prar_distortionscattergun_s4": {
+      "size": 4,
+      "name": "Salvation Distortion Scattergun",
+      "stats": {
+        "dps": 480.0,
+        "sustain": 448.0,
+        "alpha": 480.0,
+        "rpm": 60.0,
+        "speed": 778.0,
+        "range": 1050.0
+      }
+    },
+    "prar_distortionscattergun_s5": {
+      "size": 5,
+      "name": "Absolution Distortion Scattergun",
+      "stats": {
+        "dps": 720.0,
+        "sustain": 672.0,
+        "alpha": 720.0,
+        "rpm": 60.0,
+        "speed": 751.0,
+        "range": 1501.0
+      }
+    },
+    "prar_distortionscattergun_s6": {
+      "size": 6,
+      "name": "Condemnation Distortion Scattergun",
+      "stats": {
+        "dps": 1040.0,
+        "sustain": 970.0,
+        "alpha": 1040.0,
+        "rpm": 60.0,
+        "speed": 729.0,
+        "range": 2253.0
+      }
+    },
+    "rsi_ballisticcannon_s5_meteor_bespoke": {
+      "size": 5,
+      "name": "Leonids Cannon",
+      "stats": {
+        "dps": 12960.0,
+        "sustain": 6000.0,
+        "alpha": 3456.0,
+        "rpm": 225.0,
+        "speed": 1112.0,
+        "range": 5004.0
+      }
+    },
+    "rsi_bespoke_ballisticcannon_a": {
+      "size": 6,
+      "name": "Maris Cannon",
+      "stats": {
+        "dps": 6120.0,
+        "sustain": 2833.0,
+        "alpha": 7344.0,
+        "rpm": 50.0,
+        "speed": 1112.0,
+        "range": 5004.0
+      }
+    },
+    "rsi_meteor_laserrepeater_s5": {
+      "size": 5,
+      "name": "Echion Repeater",
+      "stats": {
+        "dps": 3103.0,
+        "sustain": 3044.0,
+        "alpha": 232.8,
+        "rpm": 800.0,
+        "speed": 1390.0,
+        "range": 3197.0
+      }
+    },
+    "rsi_perseus_ballisticcannon_b_s8": {
+      "size": 8,
+      "name": "RSI Medusa Cannon",
+      "stats": {
+        "dps": 9720.0,
+        "sustain": 4500.0,
+        "alpha": 11664.0,
+        "rpm": 50.0,
+        "speed": 1016.0,
+        "range": 9703.0
+      }
+    },
+    "toag_lasergatling_s2": {
+      "size": 2,
+      "name": "Thlilye Laser Gatling",
+      "stats": {
+        "dps": 768.0,
+        "sustain": 313.0,
+        "alpha": 41.9,
+        "rpm": 1100.0,
+        "speed": 1346.0,
+        "range": 1722.0
+      }
+    }
+  }
+}

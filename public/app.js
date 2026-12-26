@@ -116,7 +116,7 @@ async function init() {
   if (window.alpha5FittingInputs) {
     const controller = new AbortController();
     const deadline = setTimeout(() => controller.abort(), 5000);
-    inputOverlay = fetch('fitting_inputs_alpha5.json?v=1', {signal:controller.signal})
+    inputOverlay = fetch('fitting_inputs_alpha5.json?v=2', {signal:controller.signal})
       .then(response => response.ok ? response.json() : null).catch(() => null).finally(() => clearTimeout(deadline));
   }
   const r = await fetch('db.json?v=150', {cache:'no-store'});
@@ -202,8 +202,9 @@ async function loadPatchStatus() {
     ];
     if (fittingInputs) {
       const c = fittingInputs.counts;
-      lines.unshift(`검증된 5.0 입력만 반영: 함선 무기 ${c.weapons}종 · 실드 ${c.shields}종 · 미사일 ${c.missiles}종 (${fittingInputs.build}). 다른 장비, 장착 규칙, 함선 데이터와 계산식은 기존 그대로입니다.`);
-      lines[2] = `피팅 기본 DB: ${dataBuild} · 일부 부품 입력에 5.0 데이터 적용`;
+      lines.unshift(`5.0 입력 반영: 함선 무기 ${c.weapons}종(버스트만 ${fittingInputs.burstOnly}종), 실드 ${c.shields}종, 미사일 ${c.missiles}종 (${fittingInputs.build}). 장착 규칙과 계산식은 그대로입니다.`);
+      lines[2] = `피팅 기본 DB: ${dataBuild} · 확인되지 않은 입력은 이전 값 유지`;
+      if (fittingInputs.stockSlots) lines.splice(1,0,'Razor EX 순정 시스템 6슬롯도 대조했습니다. 실제 적용 여부는 함선 선택 후 표시합니다.');
     } else if (!dataMatches) {
       lines.unshift('아래 피팅 수치와 추천은 현재 불러온 DB 기준입니다. 공식 출시 데이터와 버전이 일치하지 않으니 최신 LIVE 밸런스로 보지 마세요.');
     }
@@ -312,7 +313,7 @@ function speedFmt(c){
 // sustain 표시: 게임 Damage.Sustained (Erkul En()/ye() 대응).
 function susFmt(c){
   if (c.sustain == null) return '';
-  return ` (지속 ${fmt(c.sustain)})`;
+  return ` (지속 ${fmt(c.sustain)}${c.alpha5Input?.crosscheck==='crosschecked_burst_only' ? ' · 4.10.3' : ''})`;
 }
 // Each picker column uses the same raw value for display and sorting. Missing values are not zero.
 const COMP_NAME_SORT = [{ key: 'name', dir: 1 }];
@@ -374,8 +375,9 @@ function compTableCell(column, component) {
   const value = column.read(component);
   if (compValueMissing(value)) return '—';
   if (column.key === 'msize') return `S${value}`;
+  const provenance = column.key==='sustain' && component.alpha5Input?.crosscheck==='crosschecked_burst_only' ? ' <small>(4.10.3)</small>' : '';
   return typeof value === 'number'
-    ? value.toLocaleString('en-US', { maximumFractionDigits: column.digits ?? 1 }) : compTableEscape(value);
+    ? value.toLocaleString('en-US', { maximumFractionDigits: column.digits ?? 1 }) + provenance : compTableEscape(value);
 }
 function compTableHeaders(cols) {
   return cols.map(col => `<th scope="col"><button class="comp-sort-btn" type="button" data-sort="${col.key}">${col.label}${col.unit ? `<span class="comp-unit">${col.unit}</span>` : ''}<span class="comp-sort-arrow" aria-hidden="true"></span></button></th>`).join('');
@@ -579,7 +581,10 @@ async function selectShip(slug) {
   if (!window.SHIP_SLOTS) {
     try {
       const response = await fetch('ship_slots.json?v=145', {cache:'no-store'});
-      const data = await response.json();
+      if (!response.ok) throw new Error('슬롯 HTTP ' + response.status);
+      const rawSlots = await response.text();
+      const baselineSlots = JSON.parse(rawSlots);
+      const data = window.alpha5FittingInputs ? await window.alpha5FittingInputs.applyStockSlots(baselineSlots,rawSlots,DB) : baselineSlots;
       window.SHIP_SLOTS = data;
       console.log('Loaded ship slots:', data.ships.length, 'ships,', data.slots.length, 'slots');
     } catch (e) {
@@ -594,7 +599,8 @@ async function selectShip(slug) {
   $('status').textContent = `${slug} — 슬롯 ${FY.length}개 (로컬 스냅샷)`;
   const _s = DB.ships.find(x => x.slug === slug);
   if (_s) {
-    $('shipCur').innerHTML = shipCurHTML(_s);
+    const shipDisplay = window.SHIP_SLOTS.alpha5StockShip===slug ? '<br><span class="badge">5.0 순정 시스템 6슬롯</span>' : '';
+    $('shipCur').innerHTML = shipCurHTML(_s) + shipDisplay;
     $('shipPanel').classList.add('ov-ship-selected');
   }
   renderSlots();
@@ -1698,6 +1704,7 @@ function renderFirepower(f) {
   const burst = f.dpsBurst || 0;
   const maxDps = Math.max(f.dps, burst);
   const dpsTitle = f.hasSustain ? '지속' : '총 DPS';
+  const sustainUsesOld = f.guns.some(c=>c.alpha5Input?.crosscheck==='crosschecked_burst_only');
   const typeLine = Object.entries(f.typeDps).filter(([, n]) => n > 0)
     .map(([t, n]) => `${OVERVIEW_DAMAGE[t] || ovEsc(t)} ${fmt(n)}`).join(' · ');
   const chartRow = (label, value, cls = '', delta) => `<div class="ov-chart-row"><span>${label}</span><span class="ov-track" aria-hidden="true"><i class="${cls}" style="width:${ovPct(value, maxDps)}%"></i></span><b>${fmt(value)}${ovDelta(delta)}</b></div>`;
@@ -1708,12 +1715,13 @@ function renderFirepower(f) {
     </div>
     ${ovLines(ovLine('일제 사격 피해 (α)', `${fmt(f.alpha)} · ${f.guns.length}문`, 'alpha'))}
     ${typeLine ? ovNote(`${f.hasSustain ? '지속 DPS' : 'DPS'} 유형별: ${typeLine}`) : ''}
+    ${sustainUsesOld ? ovNote('장착 탄도 무기 일부는 버스트만 5.0입니다. 지속 DPS에는 기존 4.10.3 입력이 포함됩니다.') : ''}
     ${FY.some(h => h.category === 'special_weapon') ? '<p class="ov-note ov-warning">특수 빔 제외 · 무장 슬롯 안내 참고</p>' : ''}`;
   const note = $('firepowerPowerNote');
   const explanation = firepowerPowerNote(f);
   if (note && note.textContent !== explanation) note.textContent = explanation;
   $('mstats').innerHTML = `
-    <div class="ms"><div class="k">${f.hasSustain ? '지속 DPS' : '총 DPS'}</div><div class="v">${fmt(f.dps)}${ovDelta('dps')}</div></div>
+    <div class="ms"><div class="k">${f.hasSustain ? sustainUsesOld ? '지속 DPS · 혼합' : '지속 DPS' : '총 DPS'}</div><div class="v">${fmt(f.dps)}${ovDelta('dps')}</div></div>
     <div class="ms"><div class="k">실드 HP</div><div class="v">${fmt(f.hp)}${ovDelta('hp')}</div></div>
     <div class="ms"><div class="k">전력 핍</div><div class="v${f.short > 0 ? ' bad' : ''}">${fmt(f.power)} / ${fmt(f.avail)}${ovDelta('power')}</div></div>`;
 }
@@ -1875,9 +1883,10 @@ function renderStockCheck(f) {
   const el = $('stockCheck');
   const ship = (DB.ships || []).find(x => x.slug === curShip || x.class === curShip) || {};
   const changed = Object.keys(build).length > 0 || pwrIsManual() || f.maxDemand > f.power + PWR_EPSILON;
+  const inputOverlay = DB.meta?.fittingInputsAlpha5;
   const compare = (label, value, ref, cls = '') => {
     if (ref == null) return '';
-    const gap = ref > 0 ? Math.abs(value - ref) / ref * 100 : null;
+    const gap = !inputOverlay && ref > 0 ? Math.abs(value - ref) / ref * 100 : null;
     return ovLine(label, `${fmt(value)} / ${fmt(ref)}${gap == null ? '' : ` <span class="${cls || (gap < 5 ? 'ok' : 'warn')}">(${gap.toFixed(1)}%)</span>`}`);
   };
   const values = ship.stockDps == null ? ovNote('스톡 DPS 데이터 없음') : changed ? ovNote('부품 또는 전력 배분이 바뀌었습니다. 순정 피팅에서 대조할 수 있어요.') : ovLines(
@@ -1887,7 +1896,9 @@ function renderStockCheck(f) {
     compare('터렛 지속 DPS', f.turretDps || 0, ship.turretSus, 'warn'),
     ovLine('파일럿 일제 사격 피해', `${fmt(f.pilotAlpha || 0)} / ${fmt(ship.stockAlpha)}`),
     ovLine('터렛 일제 사격 피해', `${fmt(f.turretAlpha || 0)} / ${fmt(ship.turretAlpha)}`));
-  el.innerHTML = ovNote('피팅 계산값 / 게임 덤프 순정값 · 인게임 실측 아님') + values
+  el.innerHTML = (inputOverlay
+    ? ovNote(`현재 피팅(5.0 일부 반영) / 이전 순정 기준(${ovEsc(DB.meta.gameVersion)}). 버전이 달라 오차율을 표시하지 않습니다.`)
+    : ovNote('피팅 계산값 / 게임 덤프 순정값 · 인게임 실측 아님')) + values
     + ovNote('지속 DPS의 덤프 합계에는 공유 전력 풀 제한이 없어 동일 조건이 아닙니다. 일부 함선의 예비 실드와 파일럿·터렛 분류도 다릅니다. <a href="validation.html" target="_blank" rel="noopener">함선별 검증 보고서 ↗</a>');
 }
 

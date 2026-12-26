@@ -103,13 +103,14 @@ def change_log(db, missile_meta, domains, applied):
                     item['mode'] = [[x.get('name','') for x in q if x.get('name')][:4] for q in (a,b)]
             if held_reason:
                 item['reason'] = held_reason
-            known = applied['groups'].get(group,{}).get(cls,{}).get('fields',{})
+            entry = applied['groups'].get(group,{}).get(cls,{})
+            known = entry.get('fields',{})
             for key,(old_key,new_key,tolerance) in FIELDS[category].items():
                 a,b=lookup(old,old_key),lookup(new,new_key)
                 if not (num(a) and num(b)) or math.isclose(a,b,rel_tol=1e-7,abs_tol=tolerance):
                     continue
                 gate = 'difference'
-                if category=='weapon' and not matching_mode and key in AUDIT_MODE_KEYS:
+                if category=='weapon' and not matching_mode and key in AUDIT_MODE_KEYS and key not in known:
                     gate = 'mode'
                 elif key=='sustain' and 'sustain' not in known:
                     gate = 'reference'

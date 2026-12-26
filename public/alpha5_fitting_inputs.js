@@ -11,6 +11,11 @@
   const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
   const CLASS = /^[A-Za-z0-9_-]+$/;
   const TYPES = ['Physical','Energy','Distortion','Thermal','Biochemical','Stun'];
+  const STOCK_SHA = 'e5ec0226bf03bf09dc6b0da00f00c6021d8c09a11886186edd2e1bb3ffbb27a1';
+  const STOCK_SHIP = 'misc-razor-ex';
+  const STOCK_SOURCE = 'https://api.fleetyards.net/v1/models/mrai-razor-ex/hardpoints/?scDataSource=live';
+  const STOCK_GROUP = {cooler:'coolers',shieldgenerator:'shields',powerplant:'powerplants',radar:'radars',quantumdrive:'qds'};
+  const CROSSCHECK = ['crosschecked_cycle','crosschecked_burst_only'];
   const GROUPS = ['weapons','shields','missiles'];
   const MANDATORY = {
     weapons:['dps','alpha','rpm','sustain','cycleAlpha','dpsRaw','alphaRaw','dpsBy','alphaBy','modes'],
@@ -24,28 +29,36 @@
   const dmg = o => obj(o) && Object.keys(o).length > 0 && Object.keys(o).every(k => TYPES.includes(k) && num(o[k]));
   const damageLabel = s => typeof s === 'string' && /^(?:(?:Phys|Ener|Dist|Therm|Bioc|Stun) \d+)(?:\+(?:Phys|Ener|Dist|Therm|Bioc|Stun) \d+)*$/.test(s);
 
-  async function verifiedBaseline(text, crypto = globalThis.crypto) {
+  async function verifyHash(text, expected, crypto = globalThis.crypto) {
     if (!crypto?.subtle) return false;
     const bytes = new TextEncoder().encode(text);
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2,'0')).join('');
-    return hash === BASE_SHA;
+    return hash === expected;
   }
+  const verifiedBaseline = (text, crypto) => verifyHash(text,BASE_SHA,crypto);
 
   function validRow(group, entry, old) {
     if (!obj(entry) || !UUID.test(entry.id) || entry.size !== old.size || !obj(entry.fields)) return false;
+    if (own(entry,'crosscheck') && (group!=='weapons' || !CROSSCHECK.includes(entry.crosscheck))) return false;
+    const burstOnly = entry.crosscheck === 'crosschecked_burst_only';
     const f = entry.fields;
-    const mandatory = MANDATORY[group];
+    const mandatory = burstOnly ? MANDATORY.weapons.filter(k => k!=='sustain') : MANDATORY[group];
     const allowed = group === 'weapons' ? mandatory.concat(['range','speed']) : mandatory;
     if (!mandatory.every(k => own(f,k)) || !Object.keys(f).every(k => allowed.includes(k))) return false;
     if (group === 'weapons') {
-      if (!['dps','alpha','rpm','sustain','cycleAlpha'].every(k => num(f[k]) && f[k]>0)
+      const sustain = burstOnly ? old.sustain : f.sustain;
+      if (!(num(sustain) && sustain>0) || (burstOnly && (old.capAmmo || old.capRegen || old.capCooldown
+        || Object.keys(old.dpsRaw || {}).join()!=='Physical' || Object.keys(f.dpsRaw || {}).join()!=='Physical'
+        || Object.keys(f.alphaRaw || {}).join()!=='Physical'))) return false;
+      if (!['dps','alpha','rpm','cycleAlpha'].every(k => num(f[k]) && f[k]>0)
         || (own(f,'range') && !num(f.range)) || (own(f,'speed') && !num(f.speed))
         || !dmg(f.alphaRaw) || !dmg(f.dpsRaw) || !damageLabel(f.alphaBy) || !damageLabel(f.dpsBy)
         || !close(sum(f.alphaRaw),f.alpha) || !close(sum(f.dpsRaw),f.dps) || !close(f.cycleAlpha,f.alpha)
         || !Array.isArray(f.modes) || f.modes.length!==1 || !Array.isArray(old.modes) || old.modes.length!==1) return false;
       const m = f.modes[0], prior = old.modes[0];
       return obj(m) && Object.keys(m).every(k => ['name','rpm','alpha','alphaBy','dps','dpsBy','types'].includes(k))
-        && m.name===prior.name && Array.isArray(m.types) && Array.isArray(prior.types) && m.types.join('|')===prior.types.join('|')
+        && (m.name===prior.name || (entry.crosscheck && prior.name==='Single' && m.name==='Sequence'))
+        && Array.isArray(m.types) && Array.isArray(prior.types) && m.types.join('|')===prior.types.join('|')
         && ['rpm','alpha','alphaBy','dps','dpsBy'].every(k => m[k]===f[k]);
     }
     if (group === 'shields') {
@@ -62,7 +75,7 @@
   function applyVerified(db, overlay) {
     const m = overlay?.meta, patch = overlay?.groups;
     if (db?.meta?.gameVersion !== BASE_BUILD || db.meta.sourceCommit !== BASE_COMMIT
-        || m?.schema !== 1 || m.baseBuild !== BASE_BUILD || m.baseCommit !== BASE_COMMIT || m.baseDbSha256 !== BASE_SHA
+        || m?.schema !== 2 || m.baseBuild !== BASE_BUILD || m.baseCommit !== BASE_COMMIT || m.baseDbSha256 !== BASE_SHA
         || m.build !== BUILD || m.sourceBuild !== SOURCE_BUILD || m.commit !== COMMIT || m.url !== URL
         || !obj(patch) || Object.keys(patch).length !== GROUPS.length) return db;
     const next = {...db};
@@ -79,11 +92,39 @@
         if (!own(set,row.class)) return row;
         const entry = set[row.class];
         const source = {build:BUILD,id:entry.id};
+        if (entry.crosscheck) source.crosscheck = entry.crosscheck;
         if (group === 'missiles') source.damageByType = entry.damageByType;
         return {...row,...entry.fields,alpha5Input:source};
       });
     }
-    return {...next,meta:{...db.meta,fittingInputsAlpha5:{build:BUILD,sourceBuild:SOURCE_BUILD,url:URL,counts:m.counts}}};
+    const burstOnly = next.weapons.filter(w=>w.alpha5Input?.crosscheck==='crosschecked_burst_only').length;
+    return {...next,meta:{...db.meta,fittingInputsAlpha5:{build:BUILD,sourceBuild:SOURCE_BUILD,url:URL,counts:m.counts,burstOnly,
+      stockSlots:validStockSpec(db,overlay.stockSlots) ? overlay.stockSlots : null}}};
+  }
+
+  function validStockSpec(db, spec) {
+    if (spec?.baseSha256!==STOCK_SHA || spec.ship!==STOCK_SHIP || spec.source!==STOCK_SOURCE
+        || !Array.isArray(spec.ports) || spec.ports.length!==6 || new Set(spec.ports.map(p=>p?.id)).size!==6) return false;
+    return spec.ports.every(p=>obj(p) && UUID.test(p.id) && /^hardpoint_[a-z_]+$/.test(p.port) && own(STOCK_GROUP,p.category)
+      && p.size===1 && CLASS.test(p.from) && CLASS.test(p.to) && p.from!==p.to && typeof p.name==='string'
+      && db[STOCK_GROUP[p.category]]?.some(c=>c.class.toLowerCase()===p.to && c.size===p.size && c.name===p.name));
+  }
+
+  async function applyStockSlots(data, raw, db, crypto) {
+    const spec = db?.meta?.fittingInputsAlpha5?.stockSlots;
+    if (!spec || !Array.isArray(data?.slots)) return data;
+    try {
+      if (!await verifyHash(raw,STOCK_SHA,crypto)) return data;
+      const map = new Map();
+      for (const p of spec.ports) {
+        const found = data.slots.filter(s=>s.slug===spec.ship && s.port?.id===p.id);
+        if (found.length!==1) return data;
+        const h = found[0].port;
+        if (h.name!==p.port || h.category!==p.category || h.source!=='game_files' || h.maxSize!==p.size || h.component?.scKey!==p.from) return data;
+        map.set(found[0],{...found[0],port:{...h,component:{...h.component,scKey:p.to,name:p.name}}});
+      }
+      return {...data,alpha5StockShip:spec.ship,slots:data.slots.map(s=>map.get(s)||s)};
+    } catch (_) { return data; }
   }
 
   async function apply(db, rawBaseline, overlay) {
@@ -91,7 +132,7 @@
     try { return await verifiedBaseline(rawBaseline) ? applyVerified(db,overlay) : db; }
     catch (_) { return db; }
   }
-  const api = {apply,applyVerified,verifiedBaseline};
+  const api = {apply,applyVerified,verifiedBaseline,applyStockSlots};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.alpha5FittingInputs = api;
 }());

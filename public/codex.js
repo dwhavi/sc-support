@@ -567,7 +567,7 @@
       return [
         row('크기', 'S' + r.size), row('등급', esc(r.grade || '')), row('제조사', esc(r.mfr || '')),
         row('종류', esc(r.family || '') + (r.cls ? ' · ' + esc(r.cls) : '')),
-        row('DPS', fmt(r.dps)), row('지속 DPS', fmt(r.sustain)), row('알파', fmt(r.alpha)),
+        row('버스트 DPS', fmt(r.dps)), row(r.alpha5Input?.crosscheck==='crosschecked_burst_only' ? '지속 DPS (4.10.3)' : '지속 DPS', fmt(r.sustain)), row('알파', fmt(r.alpha)),
         row('발사 모드', esc(modes)),
         row('사거리', r.range != null ? fmt0(r.range) + 'm' : null),
         row('탄속', r.speed != null ? fmt0(r.speed) + 'm/s' : null),
