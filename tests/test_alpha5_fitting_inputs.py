@@ -7,7 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from audit_alpha5_live import load_domains
-from build_alpha5_fitting_inputs import DOMAINS, projection, dmg_map
+from build_alpha5_fitting_inputs import DOMAINS, projection, dmg_map, verified_baseline
 
 
 class Alpha5FittingInputs(unittest.TestCase):
@@ -16,6 +16,16 @@ class Alpha5FittingInputs(unittest.TestCase):
         self.assertIsNone(dmg_map({'novel':819}))
         self.assertIsNone(dmg_map({'physical':False}))
         self.assertIsNone(dmg_map({'physical':-1}))
+
+    def test_baseline_allows_display_timestamp_only(self):
+        raw = (ROOT / 'public/db.json').read_bytes()
+        current = json.loads(raw)['meta']['generated'].encode()
+        updated = raw.replace(b'"generated": "' + current + b'"', b'"generated": "2027-01-01T01:02:03Z"', 1)
+        self.assertNotEqual(raw, updated)
+        self.assertTrue(verified_baseline(raw))
+        self.assertTrue(verified_baseline(updated))
+        self.assertFalse(verified_baseline(updated.replace(b'Aegis Avenger Stalker', b'Changed fit data', 1)))
+        self.assertFalse(verified_baseline(updated.replace(b'2027-01-01T01:02:03Z', b'not-a-timestamp', 1)))
 
     @unittest.skipUnless(os.environ.get('ALPHA5_PUBLIC_JSON'), 'Optional local pinned public dataset')
     def test_rebuild_and_held_inputs(self):

@@ -9,7 +9,7 @@ from pathlib import Path
 import urllib.request
 
 from audit_alpha5_live import BASE, BUILD, COMMIT, LIVE, SOURCE, index, load_domains
-from build_alpha5_fitting_inputs import DOMAINS, OLD_BUILD, OLD_COMMIT, OLD_DB_SHA, OLD_MS_SHA, projection
+from build_alpha5_fitting_inputs import DOMAINS, OLD_BUILD, OLD_COMMIT, OLD_MS_SHA, projection, verified_baseline
 
 ROOT = Path(__file__).resolve().parents[1]
 FIELDS = {
@@ -137,7 +137,7 @@ def main():
         with urllib.request.urlopen(BASE+name,timeout=30) as f: return f.read(limit+1)
     db=(ROOT/'public/db.json').read_bytes()
     mm=(ROOT/'public/missile_meta.json').read_bytes()
-    if hashlib.sha256(db).hexdigest()!=OLD_DB_SHA or hashlib.sha256(mm).hexdigest()!=OLD_MS_SHA:
+    if not verified_baseline(db) or hashlib.sha256(mm).hexdigest()!=OLD_MS_SHA:
         raise ValueError('The archived comparison requires the reviewed base files')
     out=change_log(json.loads(db),json.loads(mm),load_domains(read,DOMAINS),json.loads((ROOT/'public/fitting_inputs_alpha5.json').read_text()))
     packed=lambda x:json.dumps(x,ensure_ascii=False,separators=(',',':'),allow_nan=False)

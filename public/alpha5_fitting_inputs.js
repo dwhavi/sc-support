@@ -35,7 +35,10 @@
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2,'0')).join('');
     return hash === expected;
   }
-  const verifiedBaseline = (text, crypto) => verifyHash(text,BASE_SHA,crypto);
+  // The display-only timestamp can change without new fitting data. Restore its reviewed
+  // value in the first (flat) meta object, then hash every remaining byte unchanged.
+  const BASE_GENERATED = /^(\{\"meta\": \{[^{}]*?\"generated\": \")[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z(\"\},)/;
+  const verifiedBaseline = (text, crypto) => verifyHash(text.replace(BASE_GENERATED,(_, prefix, suffix) => prefix + '2026-12-16T00:10:03Z' + suffix),BASE_SHA,crypto);
 
   function validRow(group, entry, old) {
     if (!obj(entry) || !UUID.test(entry.id) || entry.size !== old.size || !obj(entry.fields)) return false;

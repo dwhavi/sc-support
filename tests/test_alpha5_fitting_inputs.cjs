@@ -77,6 +77,16 @@ for (const x of db.ships) {
 assert.ok(changed>0);
 (async()=>{
   assert.ok(await api.verifiedBaseline(raw,webcrypto));
+  const nextRaw=raw.replace(`"generated": "${db.meta.generated}"`,'"generated": "2027-01-01T01:02:03Z"');
+  const nextDb=JSON.parse(nextRaw);
+  const live=await api.apply(nextDb,nextRaw,overlay,webcrypto);
+  assert.equal(live.meta.generated,'2027-01-01T01:02:03Z');
+  assert.deepEqual(live.meta.fittingInputsAlpha5.counts,{weapons:128,shields:65,missiles:64});
+  const badRaw=nextRaw.replace('Aegis Avenger Stalker','Changed fit data');
+  assert.notEqual(badRaw,nextRaw);
+  const badDb=JSON.parse(badRaw);
+  assert.equal(await api.apply(badDb,badRaw,overlay,webcrypto),badDb);
+  assert.ok(!(await api.verifiedBaseline(nextRaw.replace('2027-01-01T01:02:03Z','not-a-timestamp'),webcrypto)));
   assert.ok(!(await api.verifiedBaseline(raw+'\n',webcrypto)));
   assert.ok(!(await api.verifiedBaseline(raw,{})));
   const slotRaw=read('ship_slots.json'), oldSlots=JSON.parse(slotRaw);
