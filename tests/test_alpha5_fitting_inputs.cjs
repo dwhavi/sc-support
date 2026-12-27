@@ -9,8 +9,8 @@ const by = (d,g,k) => d[g].find(x => x.class === k);
 const result = api.applyVerified(db,overlay);
 assert.notEqual(result,db);
 assert.equal(result.meta.gameVersion,db.meta.gameVersion);
-assert.deepEqual(result.meta.fittingInputsAlpha5.counts,{weapons:128,shields:65,missiles:64});
-for (const group of ['ships','turrets','powerplants','radars','coolers','qds','racks']) assert.equal(result[group],db[group]);
+assert.deepEqual(result.meta.fittingInputsAlpha5.counts,{weapons:128,shields:65,missiles:64,racks:4});
+for (const group of ['ships','turrets','powerplants','radars','coolers','qds']) assert.equal(result[group],db[group]);
 for (const [group,rows] of Object.entries(overlay.groups)) {
   for (const base of db[group]) {
     const actual = by(result,group,base.class), expected = rows[base.class];
@@ -46,6 +46,8 @@ for (const change of [
   z=>z.groups.weapons.KLWE_LaserRepeater_S3.fields.alphaRaw.Energy=1,
   z=>z.groups.missiles.MISL_S01_IR_BEHR_Marksman.fields.damage=1,
   z=>z.meta.url='https://example.com/',
+  z=>z.groups.racks.MRCK_S10_RSI_Polaris_Torpedo_lb.fields.missiles=8,
+  z=>delete z.groups.racks.MRCK_S10_RSI_Polaris_Torpedo_rb,
 ]) {
   const bad=structuredClone(overlay);change(bad);assert.equal(api.applyVerified(db,bad),db,'any failed check holds the whole overlay');
 }
@@ -66,7 +68,9 @@ function stock(x,d) {
 }
 for (const x of db.ships) {
   const old=stock(x,db), now=stock(x,result);
-  for (const k of ['power','output','cooling','heat','mslCount','qdspeed']) assert.equal(now[k],old[k],`${x.class} ${k}`);
+  for (const k of ['power','output','cooling','heat','qdspeed']) assert.equal(now[k],old[k],`${x.class} ${k}`);
+  if (x.class==='RSI_Polaris') assert.equal(now.mslCount,old.mslCount-4);
+  else assert.equal(now.mslCount,old.mslCount,x.class);
   assert.equal(now.guns.map(x=>x.class).join('|'),old.guns.map(x=>x.class).join('|'),x.class);
   for (const k of ['dps','hp','regen','mslDmg']) {
     if (old[k] == null) assert.equal(now[k],old[k],`${x.class} ${k} has no new guessed value`);
@@ -81,7 +85,7 @@ assert.ok(changed>0);
   const nextDb=JSON.parse(nextRaw);
   const live=await api.apply(nextDb,nextRaw,overlay,webcrypto);
   assert.equal(live.meta.generated,'2027-01-01T01:02:03Z');
-  assert.deepEqual(live.meta.fittingInputsAlpha5.counts,{weapons:128,shields:65,missiles:64});
+  assert.deepEqual(live.meta.fittingInputsAlpha5.counts,{weapons:128,shields:65,missiles:64,racks:4});
   const badRaw=nextRaw.replace('Aegis Avenger Stalker','Changed fit data');
   assert.notEqual(badRaw,nextRaw);
   const badDb=JSON.parse(badRaw);
@@ -103,5 +107,5 @@ assert.ok(changed>0);
   assert.equal(razor.avail,13);
   const overridden=vm.runInContext('build={[FY.find(p=>p.category==="shieldgenerator").id]:"SHLD_YORM_S01_Targa_SCItem"}; fitStats()',ctx);
   assert.equal(overridden.hp,by(result,'shields','SHLD_YORM_S01_Targa_SCItem').hp);
-  console.log(`${db.ships.length} fitting hulls finite: ${changed} show selected balance-input changes; old power, cooling, racks and QD unchanged`);
+  console.log(`${db.ships.length} fitting hulls finite: ${changed} show selected balance-input changes; power, cooling and QD unchanged; only Polaris rack count changes`);
 })().catch(e=>{console.error(e);process.exitCode=1;});

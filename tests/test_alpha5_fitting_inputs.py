@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from audit_alpha5_live import load_domains
 from build_alpha5_fitting_inputs import DOMAINS, projection, dmg_map, verified_baseline
+from verify_alpha5_hotfix_fitting import compare as compare_hotfix
 
 
 class Alpha5FittingInputs(unittest.TestCase):
@@ -27,6 +28,10 @@ class Alpha5FittingInputs(unittest.TestCase):
         self.assertFalse(verified_baseline(updated.replace(b'Aegis Avenger Stalker', b'Changed fit data', 1)))
         self.assertFalse(verified_baseline(updated.replace(b'2027-01-01T01:02:03Z', b'not-a-timestamp', 1)))
 
+    @unittest.skipUnless(all(os.environ.get(k) for k in ('ALPHA5_PUBLIC_JSON','ALPHA5_HOTFIX_JSON')), 'Optional pinned hotfix datasets')
+    def test_hotfix_fitting_scope_is_unchanged(self):
+        self.assertEqual(compare_hotfix(Path(os.environ['ALPHA5_PUBLIC_JSON']),Path(os.environ['ALPHA5_HOTFIX_JSON'])), sorted(DOMAINS))
+
     @unittest.skipUnless(os.environ.get('ALPHA5_PUBLIC_JSON'), 'Optional local pinned public dataset')
     def test_rebuild_and_held_inputs(self):
         root = Path(os.environ['ALPHA5_PUBLIC_JSON'])
@@ -42,5 +47,7 @@ class Alpha5FittingInputs(unittest.TestCase):
         self.assertEqual(output['groups']['weapons']['GLSN_LaserRepeater_S3']['fields']['modes'][0]['name'],'Sequence')
         self.assertEqual(audit['held']['weapons']['RSI_Meteor_LaserRepeater_S5'],'primary_source_conflict')
         self.assertEqual(len(output['stockSlots']['ports']),6)
-        self.assertNotIn('racks',output['groups'])
+        self.assertEqual(set(output['groups']['racks']), {f'MRCK_S10_RSI_Polaris_Torpedo_{k}' for k in ('lb','lt','rb','rt')})
+        for row in output['groups']['racks'].values():
+            self.assertEqual(row['fields'], {'missiles':7})
         self.assertNotIn('SHLD_BANU_S02_Placeholder_SCItem',output['groups']['shields'])

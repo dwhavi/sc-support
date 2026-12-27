@@ -48,11 +48,11 @@ def check_manifest(body):
     return out
 
 
-def check_domain(body, entry):
+def check_domain(body, entry, build=BUILD):
     if len(body) != entry['bytes'] or digest(body) != entry['sha256']:
         raise ValueError(f'Pinned domain hash/size mismatch: {entry["name"]}')
     data = json.loads(body)
-    if data.get('_build') != BUILD or data.get('_schema') != entry['schema']:
+    if data.get('_build') != build or data.get('_schema') != entry['schema']:
         raise ValueError(f'Domain version/schema mismatch: {entry["name"]}')
     return data
 

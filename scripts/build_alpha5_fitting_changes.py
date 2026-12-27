@@ -114,7 +114,7 @@ def change_log(db, missile_meta, domains, applied):
                     gate = 'mode'
                 elif key=='sustain' and 'sustain' not in known:
                     gate = 'reference'
-                elif key=='capacity' or key=='missileSize':
+                elif (key=='capacity' or key=='missileSize') and old_key not in known:
                     gate = 'ports'
                 item['changes'].append([key,a,b,gate])
             if item['changes']:

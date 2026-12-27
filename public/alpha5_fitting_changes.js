@@ -13,7 +13,7 @@
     speed:['탄속',' m/s','speed'],range:['사거리',' m','range'],sustain:['지속 DPS 원본값','','sustain'],
     hp:['실드 HP','','hp'],regen:['재생률',' HP/s','regen'],damagedDelay:['피격 후 지연','초','damagedDelay'],
     downedDelay:['다운 후 지연','초','downedDelay'],absorption:['물리 흡수 상한','%','absorption.Physical.Maximum'],
-    damage:['폭발 피해','','damage'],capacity:['랙 수량 / 원본 포트','개','missiles'],missileSize:['미사일 크기','','msize'],
+    damage:['폭발 피해','','damage'],capacity:['랙 장탄 수','발','missiles'],missileSize:['미사일 크기','','msize'],
   };
   const STATUS = {applied:'반영',partial:'일부 반영',held:'미반영·보류',unknown:'적용 미확인'};
   const GATE = {mode:'발사 모드가 달라 값의 직접 비교를 보류했습니다.',reference:'원본 참고값이며 현재 피팅에 적용하지 않았습니다.',ports:'기존 DB 수량과 원본에 있는 명시적 포트 수입니다. 실게임 장탄 수는 미확인입니다.'};
@@ -188,7 +188,7 @@
     controls();render(host,rows);
   }
   function load() {
-    if (!pending) pending=fetch('fitting_changes_alpha5.json?v=2').then(r=>{
+    if (!pending) pending=fetch('fitting_changes_alpha5.json?v=3').then(r=>{
       if (!r.ok) throw Error('change list unavailable');
       return r.json();
     }).then(p=>{if (!valid(p)) throw Error('invalid change list');dataset=p;return p;})
