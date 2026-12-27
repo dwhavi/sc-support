@@ -1,8 +1,16 @@
 {
-  "checkedAt": "2026-12-19 KST",
+  "checkedAt": "2026-12-27 KST",
   "liveVersion": "5.0",
-  "liveClientBuild": "5.0.0-LIVE.13459838",
+  "liveClientBuild": "5.0.0-LIVE.13486822",
   "summary": "5.0 New Horizons: Nyx I와 Genesis(행성 기술 V5), 신규 POI, 직업 게시판·개인 계약·스타맵 계약 추적, 함선 무기 TTK(격파까지 걸리는 시간) 조정, 함선·차량 5종 및 신규 장비가 추가·변경됐습니다. 장기 저장 데이터(LTP)는 유지됐고 시작 자금은 20,000 aUEC입니다.",
   "sourceUrl": "https://robertsspaceindustries.com/en/comm-link/Patch-Notes/21486-Star-Citizen-Alpha-50",
-  "spectrumUrl": "https://robertsspaceindustries.com/spectrum/community/SC/forum/190048/thread/star-citizen-alpha-5-0-live-release-notes"
+  "spectrumUrl": "https://robertsspaceindustries.com/spectrum/community/SC/forum/190048/thread/star-citizen-alpha-5-0-live-release-notes",
+  "liveReleaseBuild": "5.0.0-LIVE.13459838",
+  "liveServerBuild": "5.0.0-LIVE.13468618",
+  "hotfixUrl": "https://robertsspaceindustries.com/spectrum/community/SC/forum/190048/thread/star-citizen-alpha-5-0-live-hotfix-central",
+  "verifiedFittingHotfix": {
+    "base": "5.0.0-LIVE.13468618",
+    "client": "5.0.0-LIVE.13486822",
+    "sourceUrl": "https://github.com/voidput/sc-gamedata-dumps/releases/tag/5.0.205.51942"
+  }
 }

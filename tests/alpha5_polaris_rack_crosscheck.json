@@ -1,0 +1,339 @@
+{
+  "meta": {
+    "verse": "https://versetools.games/live/versedb_data.json",
+    "verseVersion": "5.0.0-live.13468618",
+    "verseSha256": "5ef1f51c5679b1f120f035956ffb2f0bbb205e5320248f4f13d7eec36e4a3116",
+    "fleet": "https://api.fleetyards.net/v1/models/polaris/hardpoints/?scDataSource=live",
+    "fleetSha256": "efe3a9eb807be635cf2a084a0be849b365740649aa61daea87b551f6a8f8dfa9"
+  },
+  "racks": {
+    "mrck_s10_rsi_polaris_torpedo_lb": {
+      "slot": "hardpoint_torpedo_left_lower",
+      "slotId": "ff388950-62fa-4bcb-9a94-bd5d4a02b5b4",
+      "size": 10,
+      "missileSize": 10,
+      "capacity": 7,
+      "ammo": {
+        "missile_01_attach": "misl_s10_ir_behr_torpedo",
+        "missile_02_attach": "misl_s10_ir_behr_torpedo",
+        "missile_03_attach": "misl_s10_ir_behr_torpedo",
+        "missile_04_attach": "misl_s10_ir_behr_torpedo",
+        "missile_05_attach": "misl_s10_ir_behr_torpedo",
+        "missile_06_attach": "misl_s10_ir_behr_torpedo",
+        "missile_07_attach": "misl_s10_ir_behr_torpedo"
+      },
+      "fleetPorts": [
+        {
+          "name": "missile_01_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_02_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_03_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_04_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_05_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_06_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_07_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "hardpoint_inner_tube",
+          "types": [
+            "AttachedPart"
+          ],
+          "minSize": 1,
+          "maxSize": 1
+        }
+      ]
+    },
+    "mrck_s10_rsi_polaris_torpedo_lt": {
+      "slot": "hardpoint_torpedo_left_upper",
+      "slotId": "e5eefc17-db22-4a88-a075-977d91ad3297",
+      "size": 10,
+      "missileSize": 10,
+      "capacity": 7,
+      "ammo": {
+        "missile_01_attach": "misl_s10_ir_behr_torpedo",
+        "missile_02_attach": "misl_s10_ir_behr_torpedo",
+        "missile_03_attach": "misl_s10_ir_behr_torpedo",
+        "missile_04_attach": "misl_s10_ir_behr_torpedo",
+        "missile_05_attach": "misl_s10_ir_behr_torpedo",
+        "missile_06_attach": "misl_s10_ir_behr_torpedo",
+        "missile_07_attach": "misl_s10_ir_behr_torpedo"
+      },
+      "fleetPorts": [
+        {
+          "name": "missile_07_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_04_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_01_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_02_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_03_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_05_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_06_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "hardpoint_inner_tube",
+          "types": [
+            "AttachedPart"
+          ],
+          "minSize": 1,
+          "maxSize": 1
+        }
+      ]
+    },
+    "mrck_s10_rsi_polaris_torpedo_rb": {
+      "slot": "hardpoint_torpedo_right_lower",
+      "slotId": "31c50501-60bb-4f3a-abc0-10b7ffc6b0e5",
+      "size": 10,
+      "missileSize": 10,
+      "capacity": 7,
+      "ammo": {
+        "missile_01_attach": "misl_s10_ir_behr_torpedo",
+        "missile_02_attach": "misl_s10_ir_behr_torpedo",
+        "missile_03_attach": "misl_s10_ir_behr_torpedo",
+        "missile_04_attach": "misl_s10_ir_behr_torpedo",
+        "missile_05_attach": "misl_s10_ir_behr_torpedo",
+        "missile_06_attach": "misl_s10_ir_behr_torpedo",
+        "missile_07_attach": "misl_s10_ir_behr_torpedo"
+      },
+      "fleetPorts": [
+        {
+          "name": "missile_06_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_01_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_02_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_03_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_04_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_05_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_07_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "hardpoint_inner_tube",
+          "types": [
+            "AttachedPart"
+          ],
+          "minSize": 1,
+          "maxSize": 1
+        }
+      ]
+    },
+    "mrck_s10_rsi_polaris_torpedo_rt": {
+      "slot": "hardpoint_torpedo_right_upper",
+      "slotId": "336346f8-604e-4757-b4a2-2dd1aa251ba4",
+      "size": 10,
+      "missileSize": 10,
+      "capacity": 7,
+      "ammo": {
+        "missile_01_attach": "misl_s10_ir_behr_torpedo",
+        "missile_02_attach": "misl_s10_ir_behr_torpedo",
+        "missile_03_attach": "misl_s10_ir_behr_torpedo",
+        "missile_04_attach": "misl_s10_ir_behr_torpedo",
+        "missile_05_attach": "misl_s10_ir_behr_torpedo",
+        "missile_06_attach": "misl_s10_ir_behr_torpedo",
+        "missile_07_attach": "misl_s10_ir_behr_torpedo"
+      },
+      "fleetPorts": [
+        {
+          "name": "missile_04_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_05_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_01_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_02_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_03_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_06_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "missile_07_attach",
+          "types": [
+            "Missile"
+          ],
+          "minSize": 10,
+          "maxSize": 10
+        },
+        {
+          "name": "hardpoint_inner_tube",
+          "types": [
+            "AttachedPart"
+          ],
+          "minSize": 1,
+          "maxSize": 1
+        }
+      ]
+    }
+  }
+}

@@ -289,8 +289,8 @@
 {"category":"rack","class":"MRCK_TALN_Colonial_S3x8","name":"MSD-481 Missile Rack","size":4,"changes":[],"reason":"rack_ports_unknown"},
 {"category":"rack","class":"MRCK_TALN_Colonial_S3x8_Orison","name":"MSD-481 Missile Rack","size":4,"changes":[],"reason":"rack_ports_unknown"},
 {"category":"rack","class":"VNCL_MissileRack_Blade","name":"Ramming Blade","size":1,"changes":[],"reason":"rack_ports_unknown"},
-{"category":"rack","class":"MRCK_S10_RSI_Polaris_Torpedo_lb","name":"RSI Polaris Torpedo Rack","size":10,"changes":[["capacity",8,7,"ports"]]},
-{"category":"rack","class":"MRCK_S10_RSI_Polaris_Torpedo_lt","name":"RSI Polaris Torpedo Rack","size":10,"changes":[["capacity",8,7,"ports"]]},
-{"category":"rack","class":"MRCK_S10_RSI_Polaris_Torpedo_rb","name":"RSI Polaris Torpedo Rack","size":10,"changes":[["capacity",8,7,"ports"]]},
-{"category":"rack","class":"MRCK_S10_RSI_Polaris_Torpedo_rt","name":"RSI Polaris Torpedo Rack","size":10,"changes":[["capacity",8,7,"ports"]]}
+{"category":"rack","class":"MRCK_S10_RSI_Polaris_Torpedo_lb","name":"RSI Polaris Torpedo Rack","size":10,"changes":[["capacity",8,7,"difference"]]},
+{"category":"rack","class":"MRCK_S10_RSI_Polaris_Torpedo_lt","name":"RSI Polaris Torpedo Rack","size":10,"changes":[["capacity",8,7,"difference"]]},
+{"category":"rack","class":"MRCK_S10_RSI_Polaris_Torpedo_rb","name":"RSI Polaris Torpedo Rack","size":10,"changes":[["capacity",8,7,"difference"]]},
+{"category":"rack","class":"MRCK_S10_RSI_Polaris_Torpedo_rt","name":"RSI Polaris Torpedo Rack","size":10,"changes":[["capacity",8,7,"difference"]]}
 ]}

@@ -116,7 +116,7 @@ async function init() {
   if (window.alpha5FittingInputs) {
     const controller = new AbortController();
     const deadline = setTimeout(() => controller.abort(), 5000);
-    inputOverlay = fetch('fitting_inputs_alpha5.json?v=2', {signal:controller.signal})
+    inputOverlay = fetch('fitting_inputs_alpha5.json?v=3', {signal:controller.signal})
       .then(response => response.ok ? response.json() : null).catch(() => null).finally(() => clearTimeout(deadline));
   }
   const r = await fetch('db.json?v=150', {cache:'no-store'});
@@ -185,7 +185,7 @@ function setMtab(tab) {
 async function loadPatchStatus() {
   const summary = $('patchSummary'), info = $('patchInfo');
   try {
-    const response = await fetch('patch-status.json?v=1', {cache:'no-store'});
+    const response = await fetch('patch-status.json?v=2', {cache:'no-store'});
     if (!response.ok) throw new Error('patch status HTTP ' + response.status);
     const patch = await response.json();
     const dataBuild = DB.meta.gameVersion || '버전 미확인';
@@ -194,8 +194,10 @@ async function loadPatchStatus() {
     summary.classList.toggle('patch-version-mismatch', !dataMatches);
     summary.textContent = `LIVE ${patch.liveVersion} · ${fittingInputs ? '피팅 수치 일부 반영' : dataMatches ? '피팅 데이터 일치' : '피팅 데이터 버전 다름'}`;
     const lines = [
-      `공식 LIVE 출시 빌드: ${patch.liveClientBuild} (${patch.checkedAt})`,
-      `현재 피팅 데이터: ${dataBuild}`,
+      `공식 LIVE 클라이언트: ${patch.liveClientBuild} (${patch.checkedAt})`,
+      ...(patch.liveReleaseBuild ? [`최초 출시 빌드: ${patch.liveReleaseBuild}`] : []),
+      ...(patch.liveServerBuild ? [`기본 LIVE 서버: ${patch.liveServerBuild} (일부 서버는 최신 핫픽스 시험 중)`] : []),
+      fittingInputs ? `피팅 기본 DB: ${dataBuild} · 확인되지 않은 값은 이전 값 유지` : `현재 피팅 데이터: ${dataBuild}`,
       patch.summary,
       '피팅 수치는 게임에서 직접 잰 값이 아닙니다. 지속 DPS는 탄수·연사 시간·재충전 주기로 계산합니다.',
       '전력 배분은 게임의 공급 부족, 열화 및 손상을 모두 재현하지는 않습니다.',
@@ -203,16 +205,19 @@ async function loadPatchStatus() {
     if (fittingInputs) {
       const c = fittingInputs.counts;
       lines.unshift(`5.0 입력 반영: 함선 무기 ${c.weapons}종(버스트만 ${fittingInputs.burstOnly}종), 실드 ${c.shields}종, 미사일 ${c.missiles}종 (${fittingInputs.build}). 장착 규칙과 계산식은 그대로입니다.`);
-      lines[2] = `피팅 기본 DB: ${dataBuild} · 확인되지 않은 입력은 이전 값 유지`;
+      if (c.racks) lines.splice(1,0,`Polaris S10 어뢰 랙 ${c.racks}개: 랙당 7발, 총 28발. 슬롯과 장착 규칙은 그대로입니다.`);
+      if (patch.verifiedFittingHotfix?.base === fittingInputs.build && patch.verifiedFittingHotfix.client === patch.liveClientBuild) {
+        lines.splice(1,0,`위 5.0 반영 범위는 클라이언트 핫픽스 ${patch.liveClientBuild} 원본과 수치가 같습니다. 전체 DB가 5.0이라는 뜻은 아닙니다.`);
+      }
       if (fittingInputs.stockSlots) lines.splice(1,0,'Razor EX 순정 시스템 6슬롯도 대조했습니다. 실제 적용 여부는 함선 선택 후 표시합니다.');
     } else if (!dataMatches) {
-      lines.unshift('아래 피팅 수치와 추천은 현재 불러온 DB 기준입니다. 공식 출시 데이터와 버전이 일치하지 않으니 최신 LIVE 밸런스로 보지 마세요.');
+      lines.unshift('아래 피팅 수치와 추천은 현재 불러온 DB 기준입니다. 현재 LIVE 버전과 일치하지 않으니 최신 LIVE 밸런스로 보지 마세요.');
     }
     info.replaceChildren();
     for (const line of lines) {
       const p = document.createElement('p'); p.textContent = line; info.append(p);
     }
-    for (const [href, label] of [[patch.sourceUrl, '공식 LIVE 패치 노트 ↗'], [patch.spectrumUrl, 'Spectrum 요약 ↗'], [fittingInputs?.url, '부분 반영 수치 원본 ↗']]) {
+    for (const [href, label] of [[patch.sourceUrl, '공식 LIVE 패치 노트 ↗'], [patch.spectrumUrl, 'Spectrum 요약 ↗'], [patch.hotfixUrl, '공식 LIVE 핫픽스 ↗'], [fittingInputs?.url, '부분 반영 수치 원본 ↗'], [fittingInputs && patch.verifiedFittingHotfix?.sourceUrl, '핫픽스 교차 검증 원본 ↗']]) {
       if (!href) continue;
       const a = document.createElement('a');
       a.href = href; a.textContent = label;

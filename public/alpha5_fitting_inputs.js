@@ -16,10 +16,11 @@
   const STOCK_SOURCE = 'https://api.fleetyards.net/v1/models/mrai-razor-ex/hardpoints/?scDataSource=live';
   const STOCK_GROUP = {cooler:'coolers',shieldgenerator:'shields',powerplant:'powerplants',radar:'radars',quantumdrive:'qds'};
   const CROSSCHECK = ['crosschecked_cycle','crosschecked_burst_only'];
-  const GROUPS = ['weapons','shields','missiles'];
+  const GROUPS = ['weapons','shields','missiles','racks'];
+  const POLARIS_RACKS = new Set(['lb','lt','rb','rt'].map(side=>`MRCK_S10_RSI_Polaris_Torpedo_${side}`));
   const MANDATORY = {
     weapons:['dps','alpha','rpm','sustain','cycleAlpha','dpsRaw','alphaRaw','dpsBy','alphaBy','modes'],
-    shields:['hp','regen','downedDelay','damagedDelay','absorption'], missiles:['damage'],
+    shields:['hp','regen','downedDelay','damagedDelay','absorption'], missiles:['damage'], racks:['missiles'],
   };
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -72,19 +73,21 @@
           return obj(r) && Object.keys(r).length===2 && num(r.Minimum) && num(r.Maximum) && r.Minimum<=r.Maximum && r.Maximum<=1;
         });
     }
+    if (group === 'racks') return POLARIS_RACKS.has(old.class) && old.size===10 && old.msize===10
+      && !own(old,'capacity') && old.missiles===8 && f.missiles===7;
     return num(f.damage) && dmg(entry.damageByType) && close(sum(entry.damageByType),f.damage);
   }
 
   function applyVerified(db, overlay) {
     const m = overlay?.meta, patch = overlay?.groups;
     if (db?.meta?.gameVersion !== BASE_BUILD || db.meta.sourceCommit !== BASE_COMMIT
-        || m?.schema !== 2 || m.baseBuild !== BASE_BUILD || m.baseCommit !== BASE_COMMIT || m.baseDbSha256 !== BASE_SHA
+        || m?.schema !== 3 || m.baseBuild !== BASE_BUILD || m.baseCommit !== BASE_COMMIT || m.baseDbSha256 !== BASE_SHA
         || m.build !== BUILD || m.sourceBuild !== SOURCE_BUILD || m.commit !== COMMIT || m.url !== URL
         || !obj(patch) || Object.keys(patch).length !== GROUPS.length) return db;
     const next = {...db};
     for (const group of GROUPS) {
       const existing = db[group], set = patch[group];
-      if (!Array.isArray(existing) || !obj(set) || !Object.keys(set).length || m.counts?.[group]!==Object.keys(set).length) return db;
+      if (!Array.isArray(existing) || !obj(set) || !Object.keys(set).length || m.counts?.[group]!==Object.keys(set).length || (group==='racks' && Object.keys(set).length!==POLARIS_RACKS.size)) return db;
       const byClass = new Map(existing.map(row => [row.class, row]));
       if (byClass.size !== existing.length) return db;
       for (const [cls, entry] of Object.entries(set)) {

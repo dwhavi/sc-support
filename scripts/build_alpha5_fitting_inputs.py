@@ -261,6 +261,44 @@ def stock_slots(db, ships):
     return {'baseSha256':OLD_SLOTS_SHA,'ship':slug,'source':meta['fleetShip'],'ports':patched}
 
 
+POLARIS_RACKS = {f'mrck_s10_rsi_polaris_torpedo_{side}' for side in ('lb', 'lt', 'rb', 'rt')}
+
+
+def polaris_racks(db, ordnance):
+    evidence = json.loads((ROOT / 'tests/alpha5_polaris_rack_crosscheck.json').read_text())
+    if evidence['meta']['verseVersion'] != LIVE.lower() or set(evidence['racks']) != POLARIS_RACKS:
+        raise ValueError('Wrong Polaris rack reference build or scope')
+    live = index(ordnance['racks'])
+    stock = {r['item'].casefold(): r['count'] for r in index(ordnance['ships'])['rsi_polaris']['racks']}
+    slot_bytes = (ROOT / 'public/ship_slots.json').read_bytes()
+    if hashlib.sha256(slot_bytes).hexdigest() != OLD_SLOTS_SHA:
+        raise ValueError('Stock slot base has changed; reconcile Polaris again before overlay')
+    slots = [row['port'] for row in json.loads(slot_bytes)['slots'] if row['class']=='RSI_Polaris']
+    out = {}
+    for old in db['racks']:
+        k = old['class'].casefold()
+        if k not in POLARIS_RACKS:
+            continue
+        row, ref = live[k], evidence['racks'][k]
+        matched = [p for p in slots if p['id']==ref['slotId'] and p['name']==ref['slot'] and p['source']=='game_files'
+                   and p.get('component', {}).get('scKey')==k and p['maxSize']==10]
+        ports = row['ports']
+        missile_ports = {p['name'] for p in ports if p['minSize']==p['maxSize']==10
+                         and p['types']==[{'type':'Missile','subTypes':['Torpedo']}]}
+        fleet_missiles = {p['name'] for p in ref['fleetPorts'] if p['minSize']==p['maxSize']==10 and p['types']==['Missile']}
+        fleet_other = [p for p in ref['fleetPorts'] if p['name'] not in fleet_missiles]
+        if not (len(matched)==stock.get(k)==1 and (row['type'],row['subType'])==('MissileLauncher','MissileRack')
+                and old['size']==row['size']==ref['size']==old['msize']==ref['missileSize']==10 and 'capacity' not in old
+                and old['missiles']==8 and len(ports)==len(missile_ports)==ref['capacity']==7
+                and len(ref['fleetPorts'])==8 and missile_ports==fleet_missiles==set(ref['ammo']) and set(ref['ammo'].values())=={'misl_s10_ir_behr_torpedo'}
+                and fleet_other==[{'name':'hardpoint_inner_tube','types':['AttachedPart'],'minSize':1,'maxSize':1}]):
+            raise ValueError(f'Polaris rack ports, capacity or fitting identity differ: {k}')
+        out[old['class']] = {'id': str(UUID(row['id'])), 'size':10, 'fields':{'missiles':7}}
+    if {k.casefold() for k in out} != POLARIS_RACKS:
+        raise ValueError('Polaris patch must include four exact rack classes')
+    return out
+
+
 def projection(db, mm, data):
     if (db['meta']['gameVersion'], db['meta']['sourceCommit'], mm['meta']['gameVersion']) != (OLD_BUILD, OLD_COMMIT, OLD_BUILD):
         raise ValueError('Wrong fitting baseline')
@@ -319,9 +357,10 @@ def projection(db, mm, data):
             if k == 'missiles':
                 item['damageByType'] = dmg_map(n['explosion']['damage'])
             groups[k][o['class']] = item
+    groups['racks'] = polaris_racks(db,data['ordnance'])
     if any(not v for v in groups.values()):
         raise ValueError('Empty scope from pinned sources')
-    return {'meta': {'schema':2, 'build':LIVE, 'sourceBuild':BUILD, 'commit':COMMIT, 'url':SOURCE,
+    return {'meta': {'schema':3, 'build':LIVE, 'sourceBuild':BUILD, 'commit':COMMIT, 'url':SOURCE,
                      'baseBuild':OLD_BUILD, 'baseCommit':OLD_COMMIT, 'baseDbSha256':OLD_DB_SHA,
                      'counts':{k:len(v) for k,v in groups.items()}}, 'groups':groups,
             'stockSlots':stock_slots(db,data['ships'])}, {'held':held, 'reasons':reasons}
