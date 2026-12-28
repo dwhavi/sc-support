@@ -80,6 +80,7 @@ jobs:
           python3 build_db.py
           python3 reconcile_slots.py
           python3 enrich_turret_slots.py
+          python3 apply_verified_stock.py
           python3 build_missions.py .update-source
           python3 scripts/build_codex_extras.py .update-source
           python3 scripts/build_personal.py
@@ -153,8 +154,13 @@ jobs:
           fi
           current_main=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
           if [ "$current_main" != "$GITHUB_SHA" ]; then
-            echo '실행 도중 main이 바뀌었습니다. 최신 main에서 다시 실행하세요.'
-            exit 1
+            # 브랜치에서 수동 실행한 경우: 그 브랜치가 갈라진 뒤 main이 바뀌지 않았으면 된다.
+            git fetch --quiet --depth=50 origin main
+            base=$(git merge-base HEAD FETCH_HEAD || true)
+            if [ "$current_main" != "$base" ]; then
+              echo '실행 도중 main이 바뀌었습니다. 최신 main에서 다시 실행하세요.'
+              exit 1
+            fi
           fi
           ver="${{ steps.check.outputs.version }}"
           branch="data-update/$(date -u +%Y%m%d)-${{ steps.decide.outputs.reason }}"
