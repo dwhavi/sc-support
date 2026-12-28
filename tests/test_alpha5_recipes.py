@@ -38,6 +38,17 @@ class Alpha5RecipeTests(unittest.TestCase):
         live = json.loads((p/'crafting_recipes_alpha5.json').read_text())
         base = json.loads((p/'crafting_blueprints.json').read_text())
         self.assertEqual(live['meta']['count'], len(live['recipes']))
-        self.assertEqual(set(live['held'])|set(live['recipes']), {r['id'] for r in base['items']})
         self.assertFalse(set(live['held'])&set(live['recipes']))
         self.assertTrue(all(set(t)=={'i','r','seconds'} for ts in live['recipes'].values() for t in ts))
+        # 자료는 5.0 원본으로 만든 고정본이다. 기본 청사진 DB 가 그 빌드와 같거나
+        # 더 새 LIVE 이면 이 자료는 쓰지 않고 기본 DB 만 보여준다 (crafting_codex.js).
+        # 그때는 새 청사진이 기본 DB 에만 있을 수 있으므로 부분집합만 확인한다.
+        base_ids = {r['id'] for r in base['items']}
+        self.assertTrue(set(live['held'])|set(live['recipes']) <= base_ids,
+                        sorted((set(live['held'])|set(live['recipes'])) - base_ids)[:5])
+        import re
+        def build(text):
+            m = re.match(r'^(\d+)\.(\d+)\.(\d+)-LIVE\.(\d+)$', str(text or ''))
+            return tuple(int(x) for x in m.groups()) if m else None
+        superseded = build(base['meta']['gameVersion']) >= build(live['meta']['gameVersion'])
+        self.assertTrue(superseded or set(live['held'])|set(live['recipes']) == base_ids)
