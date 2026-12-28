@@ -84,19 +84,24 @@
     return METRICS[key][2].split('.').reduce((value,part)=>value && Object.hasOwn(value,part) ? value[part] : undefined,row);
   }
   function currentRows(data, db) {
-    const historical=!(db?.meta?.gameVersion===OLD && db?.meta?.sourceCommit===BASE);
+    // 기본 DB 가 4.10.3 이든 5.0 이든, 지금 값이 5.0 원본값과 같은지만 본다.
+    // 그 밖의 버전이면 숫자를 비교하지 않고 '적용 미확인'으로 남긴다.
+    const build=db?.meta?.gameVersion;
+    const ver=s=>/^(\d+)\.(\d+)\.(\d+)-LIVE\.(\d+)$/.exec(s||'')?.slice(1).map(Number)||null;
+    // 같은 5.0.0-LIVE 계열(빌드 번호만 다름)이면 지금 값과 5.0 원본값을 비교할 수 있다.
+    const sameLine=(s,ref)=>{const a=ver(s),b=ver(ref);return !!a&&!!b&&a[0]===b[0]&&a[1]===b[1]&&a[2]===b[2];};
+    const comparable=build===OLD || sameLine(build,LIVE);
+    const close=(active,source)=>Number.isFinite(active) && Math.abs(active-source)<=Math.max(.051,Math.abs(source)*1e-4);
     const appliedByGroup={};
     for (const [k,name] of Object.entries(DB_GROUP)) appliedByGroup[k]=new Map((db?.[name] || []).map(r=>[r.class,r]));
     return data.items.map(row=>{
       const runtime=appliedByGroup[row.category].get(row.class);
       const checks=row.changes.map(stat=>{
-        if (historical || !runtime || runtime.size!==row.size) return 'unknown';
-        const active=field(runtime,stat[0]);
-        return stat[3]==='difference' && runtime.alpha5Input?.build===LIVE && Number.isFinite(active)
-          && Math.abs(active-stat[2])<1e-5 ? 'applied' : 'held';
+        if (!comparable || !runtime || runtime.size!==row.size) return 'unknown';
+        return close(field(runtime,stat[0]),stat[2]) ? 'applied' : 'held';
       });
       const count=checks.filter(x=>x==='applied').length;
-      const status=historical || (!runtime && row.changes.length) ? 'unknown' : count ? count===checks.length ? 'applied' : 'partial' : 'held';
+      const status=!comparable || (!runtime && row.changes.length) ? 'unknown' : count ? count===checks.length ? 'applied' : 'partial' : 'held';
       return {...row,checks,status,search:norm([row.name,row.class,get(GROUP,row.category),row.size!=null?`S${row.size}`:'',...row.changes.map(x=>METRICS[x[0]][0])].join(' '))};
     });
   }

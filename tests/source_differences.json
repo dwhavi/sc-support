@@ -1,817 +1,835 @@
 {
-  "note": "Known source/model differences, not accepted as game-verified matches. HP includes installed reserve shields; extractor aggregate and app use different pool conventions. Regen/pilot-control attribution require further validation. No values were changed to force equality. 2026-12-03: refreshed for scunpacked 3cc8072b. 26 ships changed only pilot/turret split with equal totals; AEGS_Tiburon pilotBurst includes the unvalidated hardware beam (18000) that the app excludes.",
+  "note": "Known source/model differences, not accepted as game-verified matches. HP includes installed reserve shields; extractor aggregate and app use different pool conventions. Regen/pilot-control attribution require further validation. No values were changed to force equality. 2026-12-29: refreshed for scunpacked 5.0.0-LIVE.13486822 (base DB rebuilt on 5.0). Same reviewed key set as 2026-12-03 except the Razor EX stock-system correction (apply_verified_stock.py): its installed shield/cooler no longer match the dump aggregate. No values were changed to force equality.",
   "differences": [
     {
       "ship": "AEGS_Idris",
       "key": "pilotBurst",
-      "actual": 21572.40000000001,
-      "expected": 19738.7
+      "actual": 40562.299999999996,
+      "expected": 36071
     },
     {
       "ship": "AEGS_Idris",
       "key": "turretBurst",
-      "actual": 21647.800000000003,
-      "expected": 23481.5
+      "actual": 56645.20000000002,
+      "expected": 61136.5
     },
     {
       "ship": "AEGS_Idris_P",
       "key": "pilotBurst",
-      "actual": 11961.699999999997,
-      "expected": 10128
+      "actual": 19803.299999999996,
+      "expected": 15312
     },
     {
       "ship": "AEGS_Idris_P",
       "key": "turretBurst",
-      "actual": 20256.2,
-      "expected": 22089.9
+      "actual": 53837.000000000015,
+      "expected": 58328.3
     },
     {
       "ship": "AEGS_Javelin",
       "key": "hp",
-      "actual": 8448000,
-      "expected": 4224000
+      "actual": 42240000,
+      "expected": 21120000
     },
     {
       "ship": "AEGS_Javelin",
       "key": "regen",
-      "actual": 309760,
-      "expected": 154880
+      "actual": 387200,
+      "expected": 193600
     },
     {
       "ship": "AEGS_Reclaimer",
       "key": "pilotBurst",
-      "actual": 7714.100000000002,
-      "expected": 6547.2
+      "actual": 20504.1,
+      "expected": 17646
     },
     {
       "ship": "AEGS_Reclaimer",
       "key": "turretBurst",
-      "actual": 2454.8,
-      "expected": 3621.7
+      "actual": 6615.6,
+      "expected": 9473.7
     },
     {
       "ship": "AEGS_Redeemer",
       "key": "hp",
-      "actual": 63360,
-      "expected": 21120
+      "actual": 60828,
+      "expected": 20276
     },
     {
       "ship": "AEGS_Redeemer",
       "key": "regen",
-      "actual": 4012,
-      "expected": 1337.33
+      "actual": 5215.6,
+      "expected": 1738.53
     },
     {
       "ship": "AEGS_Retaliator",
       "key": "hp",
-      "actual": 63360,
-      "expected": 21120
+      "actual": 60828,
+      "expected": 20276
     },
     {
       "ship": "AEGS_Retaliator",
       "key": "regen",
-      "actual": 4012,
-      "expected": 1337.33
+      "actual": 5215.6,
+      "expected": 1738.53
     },
     {
       "ship": "AEGS_Tiburon",
       "key": "pilotBurst",
-      "actual": 10733.2,
-      "expected": 28733.2
+      "actual": 23184,
+      "expected": 54054
     },
     {
       "ship": "ANVL_Arrow",
       "key": "pilotBurst",
-      "actual": 1494.4,
-      "expected": 1091.2
+      "actual": 3812,
+      "expected": 2941
     },
     {
       "ship": "ANVL_Arrow",
       "key": "turretBurst",
-      "expected": 403.2
+      "expected": 871
     },
     {
       "ship": "ANVL_Asgard",
       "key": "pilotBurst",
-      "actual": 3273.6,
-      "expected": 2182.4
+      "actual": 8823,
+      "expected": 5882
     },
     {
       "ship": "ANVL_Asgard",
       "key": "turretBurst",
-      "actual": 2038.9999999999998,
-      "expected": 3130.2
+      "actual": 5279.2,
+      "expected": 8220.2
     },
     {
       "ship": "ANVL_Asgard",
       "key": "hp",
-      "actual": 42240,
-      "expected": 21120
+      "actual": 40552,
+      "expected": 20276
     },
     {
       "ship": "ANVL_Asgard",
       "key": "regen",
-      "actual": 4012,
-      "expected": 2006
+      "actual": 5215.6,
+      "expected": 2607.8
     },
     {
       "ship": "ANVL_Hornet_F7A",
       "key": "pilotBurst",
-      "actual": 4279.4,
-      "expected": 2532
+      "actual": 7322.200000000001,
+      "expected": 2613
     },
     {
       "ship": "ANVL_Hornet_F7A",
       "key": "turretBurst",
-      "expected": 1747.4
+      "expected": 4709.2
     },
     {
       "ship": "ANVL_Hornet_F7A_Mk2",
       "key": "pilotBurst",
-      "actual": 4719.2,
-      "expected": 2532
+      "actual": 9186.4,
+      "expected": 3828
     },
     {
       "ship": "ANVL_Hornet_F7A_Mk2",
       "key": "turretBurst",
-      "expected": 2187.2
+      "expected": 5358.4
     },
     {
       "ship": "ANVL_Hornet_F7C_Wildfire",
       "key": "pilotBurst",
-      "actual": 2176.8,
-      "expected": 910.8
+      "actual": 3881.4,
+      "expected": 1967.4
     },
     {
       "ship": "ANVL_Hornet_F7C_Wildfire",
       "key": "turretBurst",
-      "expected": 1266
+      "expected": 1914
     },
     {
       "ship": "ANVL_Hornet_F7CM_Heartseeker",
       "key": "pilotBurst",
-      "actual": 3169.5,
-      "expected": 2732.1
+      "actual": 5880,
+      "expected": 4701.2
     },
     {
       "ship": "ANVL_Hornet_F7CM_Heartseeker",
       "key": "turretBurst",
-      "expected": 437.4
+      "expected": 1178.8
     },
     {
       "ship": "ANVL_Hornet_F7CM_Mk2_Heartseeker",
       "key": "pilotBurst",
-      "actual": 5467.8,
-      "expected": 4376.6
+      "actual": 10753,
+      "expected": 7812
     },
     {
       "ship": "ANVL_Hornet_F7CM_Mk2_Heartseeker",
       "key": "turretBurst",
-      "expected": 1091.2
+      "expected": 2941
     },
     {
       "ship": "ANVL_Hornet_F7CM_Mk2_Heartseeker",
       "key": "hp",
-      "actual": 9504,
-      "expected": 6336
+      "actual": 11121,
+      "expected": 7414
     },
     {
       "ship": "ANVL_Hornet_F7CM_Mk2_Heartseeker",
       "key": "regen",
-      "actual": 1204,
-      "expected": 802.67
+      "actual": 1565.2,
+      "expected": 1043.47
     },
     {
       "ship": "ANVL_Hornet_F7CM",
       "key": "pilotBurst",
-      "actual": 2800.2,
-      "expected": 2362.8
+      "actual": 5135.8,
+      "expected": 3957
     },
     {
       "ship": "ANVL_Hornet_F7CM",
       "key": "turretBurst",
-      "expected": 437.4
+      "expected": 1178.8
     },
     {
       "ship": "ANVL_Hornet_F7CM_Mk2",
       "key": "pilotBurst",
-      "actual": 4714.4,
-      "expected": 3623.2
+      "actual": 9710,
+      "expected": 6769
     },
     {
       "ship": "ANVL_Hornet_F7CM_Mk2",
       "key": "turretBurst",
-      "expected": 1091.2
+      "expected": 2941
     },
     {
       "ship": "ANVL_Hornet_F7CM_Mk2",
       "key": "hp",
-      "actual": 9504,
-      "expected": 6336
+      "actual": 11121,
+      "expected": 7414
     },
     {
       "ship": "ANVL_Hornet_F7CM_Mk2",
       "key": "regen",
-      "actual": 1204,
-      "expected": 802.67
+      "actual": 1565.2,
+      "expected": 1043.47
     },
     {
       "ship": "ANVL_Lightning_F8",
       "key": "pilotBurst",
-      "actual": 5876.6,
-      "expected": 4509.4
+      "actual": 14665.4,
+      "expected": 11315.6
     },
     {
       "ship": "ANVL_Lightning_F8",
       "key": "turretBurst",
-      "expected": 1367.2
+      "expected": 3349.8
     },
     {
       "ship": "ANVL_Lightning_F8C",
       "key": "pilotBurst",
-      "actual": 3266.6,
-      "expected": 2610.4
+      "actual": 7990.8,
+      "expected": 6222.6
     },
     {
       "ship": "ANVL_Lightning_F8C",
       "key": "turretBurst",
-      "expected": 656.2
+      "expected": 1768.2
     },
     {
       "ship": "ANVL_Liberator",
       "key": "pilotBurst",
-      "actual": 2515.7999999999997,
-      "expected": 2182.4
+      "actual": 6698.6,
+      "expected": 5882
     },
     {
       "ship": "ANVL_Liberator",
       "key": "turretBurst",
-      "actual": 2454.8,
-      "expected": 2788.2
+      "actual": 6615.6,
+      "expected": 7432.2
     },
     {
       "ship": "ANVL_Paladin",
       "key": "pilotBurst",
-      "actual": 8181.199999999999,
+      "actual": 22047.599999999995,
       "expected": 0
     },
     {
       "ship": "ANVL_Paladin",
       "key": "turretBurst",
-      "expected": 8181.2
+      "expected": 22047.6
     },
     {
       "ship": "ANVL_Valkyrie",
       "key": "pilotBurst",
-      "actual": 2727,
-      "expected": 1635.8
+      "actual": 7349.200000000001,
+      "expected": 4408.2
     },
     {
       "ship": "ANVL_Valkyrie",
       "key": "turretBurst",
-      "actual": 2585.6,
-      "expected": 3676.8
+      "actual": 6753,
+      "expected": 9694
     },
     {
       "ship": "ANVL_Valkyrie",
       "key": "hp",
-      "actual": 42240,
-      "expected": 21120
+      "actual": 40552,
+      "expected": 20276
     },
     {
       "ship": "ANVL_Valkyrie",
       "key": "regen",
-      "actual": 4012,
-      "expected": 2006
+      "actual": 5215.6,
+      "expected": 2607.8
     },
     {
       "ship": "ARGO_RAFT",
       "key": "hp",
-      "actual": 21600,
-      "expected": 14400
+      "actual": 20736,
+      "expected": 13824
     },
     {
       "ship": "ARGO_RAFT",
       "key": "regen",
-      "actual": 2736,
-      "expected": 1824
+      "actual": 3556.8,
+      "expected": 2371.2
     },
     {
       "ship": "CNOU_Mustang_Alpha",
       "key": "pilotBurst",
-      "actual": 656.2,
+      "actual": 1768.2,
       "expected": 0
     },
     {
       "ship": "CNOU_Mustang_Alpha",
       "key": "turretBurst",
-      "expected": 656.2
+      "expected": 1768.2
     },
     {
       "ship": "CNOU_Mustang_Beta",
       "key": "pilotBurst",
-      "actual": 656.2,
+      "actual": 1768.2,
       "expected": 0
     },
     {
       "ship": "CNOU_Mustang_Beta",
       "key": "turretBurst",
-      "expected": 656.2
+      "expected": 1768.2
     },
     {
       "ship": "CNOU_Mustang_Delta",
       "key": "pilotBurst",
-      "actual": 1612.4,
-      "expected": 956.2
+      "actual": 3836.3999999999996,
+      "expected": 2068.2
     },
     {
       "ship": "CNOU_Mustang_Delta",
       "key": "turretBurst",
-      "expected": 656.2
+      "expected": 1768.2
     },
     {
       "ship": "CNOU_Nomad",
       "key": "hp",
-      "actual": 6480,
-      "expected": 4320
+      "actual": 7581,
+      "expected": 5054
     },
     {
       "ship": "CNOU_Nomad",
       "key": "regen",
-      "actual": 820,
-      "expected": 546.67
+      "actual": 1066,
+      "expected": 710.67
     },
     {
       "ship": "CRUS_Starlifter_A2",
       "key": "pilotBurst",
-      "actual": 16798.6,
-      "expected": 14747.6
+      "actual": 42158,
+      "expected": 37133.2
     },
     {
       "ship": "CRUS_Starlifter_A2",
       "key": "turretBurst",
-      "expected": 2051
+      "expected": 5024.8
     },
     {
       "ship": "CRUS_Starlifter_A2",
       "key": "hp",
-      "actual": 316800,
-      "expected": 211200
+      "actual": 380160,
+      "expected": 253440
     },
     {
       "ship": "CRUS_Starlifter_A2",
       "key": "regen",
-      "actual": 42240,
-      "expected": 28160
+      "actual": 13728,
+      "expected": 9152
     },
     {
       "ship": "CRUS_Starlifter_M2",
       "key": "pilotBurst",
-      "actual": 8810.4,
-      "expected": 6759.4
+      "actual": 21985.600000000002,
+      "expected": 16960.8
     },
     {
       "ship": "CRUS_Starlifter_M2",
       "key": "turretBurst",
-      "expected": 2051
+      "expected": 5024.8
     },
     {
       "ship": "DRAK_Caterpillar",
       "key": "hp",
-      "actual": 216000,
-      "expected": 144000
+      "actual": 259200,
+      "expected": 172800
     },
     {
       "ship": "DRAK_Caterpillar",
       "key": "regen",
-      "actual": 27360,
-      "expected": 18240
+      "actual": 8892,
+      "expected": 5928
     },
     {
       "ship": "DRAK_Ironclad",
       "key": "hp",
-      "actual": 288000,
-      "expected": 144000
+      "actual": 345600,
+      "expected": 172800
     },
     {
       "ship": "DRAK_Ironclad",
       "key": "regen",
-      "actual": 27360,
-      "expected": 13680
+      "actual": 8892,
+      "expected": 4446
     },
     {
       "ship": "DRAK_Ironclad_Assault",
       "key": "hp",
-      "actual": 288000,
-      "expected": 144000
+      "actual": 345600,
+      "expected": 172800
     },
     {
       "ship": "DRAK_Ironclad_Assault",
       "key": "regen",
-      "actual": 27360,
-      "expected": 13680
+      "actual": 8892,
+      "expected": 4446
     },
     {
       "ship": "DRAK_Vulture",
       "key": "hp",
-      "actual": 6480,
-      "expected": 4320
+      "actual": 7581,
+      "expected": 5054
     },
     {
       "ship": "DRAK_Vulture",
       "key": "regen",
-      "actual": 820,
-      "expected": 546.67
+      "actual": 1066,
+      "expected": 710.67
     },
     {
       "ship": "ESPR_Prowler",
       "key": "hp",
-      "actual": 29920,
-      "expected": 14960
+      "actual": 28724,
+      "expected": 14362
     },
     {
       "ship": "ESPR_Prowler",
       "key": "regen",
-      "actual": 2842,
-      "expected": 1421
+      "actual": 3694.6,
+      "expected": 1847.3
     },
     {
       "ship": "ESPR_Prowler_Utility",
       "key": "hp",
-      "actual": 29920,
-      "expected": 14960
+      "actual": 28724,
+      "expected": 14362
     },
     {
       "ship": "ESPR_Prowler_Utility",
       "key": "regen",
-      "actual": 2842,
-      "expected": 1421
+      "actual": 3694.6,
+      "expected": 1847.3
     },
     {
       "ship": "MISC_Fortune",
       "key": "hp",
-      "actual": 6480,
-      "expected": 4320
+      "actual": 7581,
+      "expected": 5054
     },
     {
       "ship": "MISC_Fortune",
       "key": "regen",
-      "actual": 820,
-      "expected": 546.67
+      "actual": 1066,
+      "expected": 710.67
     },
     {
       "ship": "MISC_Freelancer",
       "key": "pilotBurst",
-      "actual": 2734.4,
+      "actual": 6699.6,
       "expected": 0
     },
     {
       "ship": "MISC_Freelancer",
       "key": "turretBurst",
-      "actual": 1091.2,
-      "expected": 3825.6
+      "actual": 2941,
+      "expected": 9640.6
     },
     {
       "ship": "MISC_Freelancer",
       "key": "hp",
-      "actual": 30000,
-      "expected": 20000
+      "actual": 28800,
+      "expected": 19200
     },
     {
       "ship": "MISC_Freelancer",
       "key": "regen",
-      "actual": 3800,
-      "expected": 2533.33
+      "actual": 4940,
+      "expected": 3293.33
     },
     {
       "ship": "MISC_Freelancer_DUR",
       "key": "pilotBurst",
-      "actual": 2006.8,
+      "actual": 4916.4,
       "expected": 0
     },
     {
       "ship": "MISC_Freelancer_DUR",
       "key": "turretBurst",
-      "actual": 1091.2,
-      "expected": 3098
+      "actual": 2941,
+      "expected": 7857.4
     },
     {
       "ship": "MISC_Freelancer_DUR",
       "key": "hp",
-      "actual": 30000,
-      "expected": 20000
+      "actual": 28800,
+      "expected": 19200
     },
     {
       "ship": "MISC_Freelancer_DUR",
       "key": "regen",
-      "actual": 3800,
-      "expected": 2533.33
+      "actual": 4940,
+      "expected": 3293.33
     },
     {
       "ship": "MISC_Freelancer_MAX",
       "key": "pilotBurst",
-      "actual": 2187.2,
+      "actual": 5358.4,
       "expected": 0
     },
     {
       "ship": "MISC_Freelancer_MAX",
       "key": "turretBurst",
-      "actual": 1091.2,
-      "expected": 3278.4
+      "actual": 2941,
+      "expected": 8299.4
     },
     {
       "ship": "MISC_Freelancer_MAX",
       "key": "hp",
-      "actual": 30000,
-      "expected": 20000
+      "actual": 28800,
+      "expected": 19200
     },
     {
       "ship": "MISC_Freelancer_MAX",
       "key": "regen",
-      "actual": 3800,
-      "expected": 2533.33
+      "actual": 4940,
+      "expected": 3293.33
     },
     {
       "ship": "MISC_Freelancer_MIS",
       "key": "pilotBurst",
-      "actual": 2734.4,
+      "actual": 6699.6,
       "expected": 0
     },
     {
       "ship": "MISC_Freelancer_MIS",
       "key": "turretBurst",
-      "actual": 1091.2,
-      "expected": 3825.6
+      "actual": 2941,
+      "expected": 9640.6
     },
     {
       "ship": "MISC_Freelancer_MIS",
       "key": "hp",
-      "actual": 31680,
-      "expected": 21120
+      "actual": 30414,
+      "expected": 20276
     },
     {
       "ship": "MISC_Freelancer_MIS",
       "key": "regen",
-      "actual": 4012,
-      "expected": 2674.67
+      "actual": 5215.6,
+      "expected": 3477.07
     },
     {
       "ship": "MISC_Hull_A",
+      "key": "pilotBurst",
+      "actual": 1178.8,
+      "expected": 0
+    },
+    {
+      "ship": "MISC_Hull_A",
+      "key": "turretBurst",
+      "expected": 1178.8
+    },
+    {
+      "ship": "MISC_Hull_B",
+      "key": "hp",
+      "actual": 27648,
+      "expected": 13824
+    },
+    {
+      "ship": "MISC_Hull_B",
+      "key": "regen",
+      "actual": 3744,
+      "expected": 1872
+    },
+    {
+      "ship": "MISC_Hull_C",
+      "key": "hp",
+      "actual": 345600,
+      "expected": 172800
+    },
+    {
+      "ship": "MISC_Hull_C",
+      "key": "regen",
+      "actual": 8892,
+      "expected": 4446
+    },
+    {
+      "ship": "MISC_Prospector",
+      "key": "hp",
+      "actual": 7581,
+      "expected": 5054
+    },
+    {
+      "ship": "MISC_Prospector",
+      "key": "regen",
+      "actual": 1066,
+      "expected": 710.67
+    },
+    {
+      "ship": "MISC_Reliant",
+      "key": "pilotBurst",
+      "actual": 3536.4,
+      "expected": 1768.2
+    },
+    {
+      "ship": "MISC_Reliant",
+      "key": "turretBurst",
+      "expected": 1768.2
+    },
+    {
+      "ship": "MISC_Starfarer",
+      "key": "pilotBurst",
+      "actual": 10049.6,
+      "expected": 0
+    },
+    {
+      "ship": "MISC_Starfarer",
+      "key": "turretBurst",
+      "actual": 10290.2,
+      "expected": 20339.8
+    },
+    {
+      "ship": "MISC_Starfarer",
+      "key": "hp",
+      "actual": 259200,
+      "expected": 172800
+    },
+    {
+      "ship": "MISC_Starfarer",
+      "key": "regen",
+      "actual": 8892,
+      "expected": 5928
+    },
+    {
+      "ship": "MISC_Starfarer_Gemini",
+      "key": "pilotBurst",
+      "actual": 10049.6,
+      "expected": 0
+    },
+    {
+      "ship": "MISC_Starfarer_Gemini",
+      "key": "turretBurst",
+      "actual": 12497.6,
+      "expected": 22547.2
+    },
+    {
+      "ship": "MISC_Starfarer_Gemini",
+      "key": "hp",
+      "actual": 259200,
+      "expected": 172800
+    },
+    {
+      "ship": "MISC_Starfarer_Gemini",
+      "key": "regen",
+      "actual": 8892,
+      "expected": 5928
+    },
+    {
+      "ship": "MISC_Starlite",
+      "key": "pilotBurst",
+      "actual": 3536.4,
+      "expected": 1768.2
+    },
+    {
+      "ship": "MISC_Starlite",
+      "key": "turretBurst",
+      "expected": 1768.2
+    },
+    {
+      "ship": "MISC_Razor_EX",
+      "key": "hp",
+      "actual": 2625,
+      "expected": 2246
+    },
+    {
+      "ship": "MISC_Razor_EX",
+      "key": "regen",
+      "actual": 553.8,
+      "expected": 474.5
+    },
+    {
+      "ship": "MISC_Razor_EX",
+      "key": "cooling",
+      "actual": 44,
+      "expected": 68
+    },
+    {
+      "ship": "ORIG_890Jump",
+      "key": "pilotBurst",
+      "actual": 8740.1,
+      "expected": 5882
+    },
+    {
+      "ship": "ORIG_890Jump",
+      "key": "turretBurst",
+      "actual": 10049.6,
+      "expected": 12907.7
+    },
+    {
+      "ship": "RSI_Apollo_Medivac",
+      "key": "hp",
+      "actual": 27648,
+      "expected": 13824
+    },
+    {
+      "ship": "RSI_Apollo_Medivac",
+      "key": "regen",
+      "actual": 3556.8000000000006,
+      "expected": 1778.4
+    },
+    {
+      "ship": "RSI_Apollo_Triage",
+      "key": "hp",
+      "actual": 27648,
+      "expected": 13824
+    },
+    {
+      "ship": "RSI_Apollo_Triage",
+      "key": "regen",
+      "actual": 3556.8000000000006,
+      "expected": 1778.4
+    },
+    {
+      "ship": "RSI_Constellation_Phoenix",
+      "key": "pilotBurst",
+      "actual": 12466.3,
+      "expected": 12058
+    },
+    {
+      "ship": "RSI_Constellation_Phoenix",
+      "key": "turretBurst",
+      "actual": 5882,
+      "expected": 6290.3
+    },
+    {
+      "ship": "RSI_Hermes",
+      "key": "hp",
+      "actual": 27648,
+      "expected": 13824
+    },
+    {
+      "ship": "RSI_Hermes",
+      "key": "regen",
+      "actual": 3556.8000000000006,
+      "expected": 1778.4
+    },
+    {
+      "ship": "RSI_Perseus",
+      "key": "pilotBurst",
+      "actual": 6827.4,
+      "expected": 4377.6
+    },
+    {
+      "ship": "RSI_Perseus",
+      "key": "turretBurst",
+      "actual": 43257.600000000006,
+      "expected": 45707.4
+    },
+    {
+      "ship": "RSI_Polaris",
+      "key": "pilotBurst",
+      "actual": 8740.1,
+      "expected": 5882
+    },
+    {
+      "ship": "RSI_Polaris",
+      "key": "turretBurst",
+      "actual": 40070.40000000001,
+      "expected": 42928.5
+    },
+    {
+      "ship": "RSI_Ursa_Rover",
+      "key": "pilotBurst",
+      "actual": 1178.8,
+      "expected": 0
+    },
+    {
+      "ship": "RSI_Ursa_Rover",
+      "key": "turretBurst",
+      "expected": 1178.8
+    },
+    {
+      "ship": "RSI_Zeus_CL",
+      "key": "hp",
+      "actual": 20736,
+      "expected": 13824
+    },
+    {
+      "ship": "RSI_Zeus_CL",
+      "key": "regen",
+      "actual": 3556.8,
+      "expected": 2371.2
+    },
+    {
+      "ship": "RSI_Zeus_ES",
+      "key": "hp",
+      "actual": 38400,
+      "expected": 19200
+    },
+    {
+      "ship": "RSI_Zeus_ES",
+      "key": "regen",
+      "actual": 4940,
+      "expected": 2470
+    },
+    {
+      "ship": "TMBL_Cyclone_MT",
       "key": "pilotBurst",
       "actual": 437.4,
       "expected": 0
     },
     {
-      "ship": "MISC_Hull_A",
-      "key": "turretBurst",
-      "expected": 437.4
-    },
-    {
-      "ship": "MISC_Hull_B",
-      "key": "hp",
-      "actual": 28800,
-      "expected": 14400
-    },
-    {
-      "ship": "MISC_Hull_B",
-      "key": "regen",
-      "actual": 2880,
-      "expected": 1440
-    },
-    {
-      "ship": "MISC_Hull_C",
-      "key": "hp",
-      "actual": 288000,
-      "expected": 144000
-    },
-    {
-      "ship": "MISC_Hull_C",
-      "key": "regen",
-      "actual": 27360,
-      "expected": 13680
-    },
-    {
-      "ship": "MISC_Prospector",
-      "key": "hp",
-      "actual": 6480,
-      "expected": 4320
-    },
-    {
-      "ship": "MISC_Prospector",
-      "key": "regen",
-      "actual": 820,
-      "expected": 546.67
-    },
-    {
-      "ship": "MISC_Reliant",
-      "key": "pilotBurst",
-      "actual": 1312.4,
-      "expected": 656.2
-    },
-    {
-      "ship": "MISC_Reliant",
-      "key": "turretBurst",
-      "expected": 656.2
-    },
-    {
-      "ship": "MISC_Starfarer",
-      "key": "pilotBurst",
-      "actual": 4102,
-      "expected": 0
-    },
-    {
-      "ship": "MISC_Starfarer",
-      "key": "turretBurst",
-      "actual": 3818.2,
-      "expected": 7920.2
-    },
-    {
-      "ship": "MISC_Starfarer",
-      "key": "hp",
-      "actual": 216000,
-      "expected": 144000
-    },
-    {
-      "ship": "MISC_Starfarer",
-      "key": "regen",
-      "actual": 27360,
-      "expected": 18240
-    },
-    {
-      "ship": "MISC_Starfarer_Gemini",
-      "key": "pilotBurst",
-      "actual": 4102,
-      "expected": 0
-    },
-    {
-      "ship": "MISC_Starfarer_Gemini",
-      "key": "turretBurst",
-      "actual": 4637.2,
-      "expected": 8739.2
-    },
-    {
-      "ship": "MISC_Starfarer_Gemini",
-      "key": "hp",
-      "actual": 216000,
-      "expected": 144000
-    },
-    {
-      "ship": "MISC_Starfarer_Gemini",
-      "key": "regen",
-      "actual": 27360,
-      "expected": 18240
-    },
-    {
-      "ship": "MISC_Starlite",
-      "key": "pilotBurst",
-      "actual": 1312.4,
-      "expected": 656.2
-    },
-    {
-      "ship": "MISC_Starlite",
-      "key": "turretBurst",
-      "expected": 656.2
-    },
-    {
-      "ship": "ORIG_890Jump",
-      "key": "pilotBurst",
-      "actual": 3349.2999999999997,
-      "expected": 2182.4
-    },
-    {
-      "ship": "ORIG_890Jump",
-      "key": "turretBurst",
-      "actual": 4102,
-      "expected": 5268.9
-    },
-    {
-      "ship": "RSI_Apollo_Medivac",
-      "key": "hp",
-      "actual": 28800,
-      "expected": 14400
-    },
-    {
-      "ship": "RSI_Apollo_Medivac",
-      "key": "regen",
-      "actual": 2736,
-      "expected": 1368
-    },
-    {
-      "ship": "RSI_Apollo_Triage",
-      "key": "hp",
-      "actual": 28800,
-      "expected": 14400
-    },
-    {
-      "ship": "RSI_Apollo_Triage",
-      "key": "regen",
-      "actual": 2736,
-      "expected": 1368
-    },
-    {
-      "ship": "RSI_Constellation_Phoenix",
-      "key": "pilotBurst",
-      "actual": 5088.3,
-      "expected": 4921.6
-    },
-    {
-      "ship": "RSI_Constellation_Phoenix",
-      "key": "turretBurst",
-      "actual": 2182.4,
-      "expected": 2349.1
-    },
-    {
-      "ship": "RSI_Hermes",
-      "key": "hp",
-      "actual": 28800,
-      "expected": 14400
-    },
-    {
-      "ship": "RSI_Hermes",
-      "key": "regen",
-      "actual": 2736,
-      "expected": 1368
-    },
-    {
-      "ship": "RSI_Perseus",
-      "key": "pilotBurst",
-      "actual": 4413.400000000001,
-      "expected": 3413.2
-    },
-    {
-      "ship": "RSI_Perseus",
-      "key": "turretBurst",
-      "actual": 21413.199999999997,
-      "expected": 22413.4
-    },
-    {
-      "ship": "RSI_Polaris",
-      "key": "pilotBurst",
-      "actual": 3349.2999999999997,
-      "expected": 2182.4
-    },
-    {
-      "ship": "RSI_Polaris",
-      "key": "turretBurst",
-      "actual": 16589.000000000007,
-      "expected": 17755.9
-    },
-    {
-      "ship": "RSI_Ursa_Rover",
-      "key": "pilotBurst",
-      "actual": 437.4,
-      "expected": 0
-    },
-    {
-      "ship": "RSI_Ursa_Rover",
-      "key": "turretBurst",
-      "expected": 437.4
-    },
-    {
-      "ship": "RSI_Zeus_CL",
-      "key": "hp",
-      "actual": 21600,
-      "expected": 14400
-    },
-    {
-      "ship": "RSI_Zeus_CL",
-      "key": "regen",
-      "actual": 2736,
-      "expected": 1824
-    },
-    {
-      "ship": "RSI_Zeus_ES",
-      "key": "hp",
-      "actual": 40000,
-      "expected": 20000
-    },
-    {
-      "ship": "RSI_Zeus_ES",
-      "key": "regen",
-      "actual": 3800,
-      "expected": 1900
-    },
-    {
-      "ship": "TMBL_Cyclone_MT",
-      "key": "pilotBurst",
-      "actual": 202.5,
-      "expected": 0
-    },
-    {
       "ship": "TMBL_Cyclone_MT",
       "key": "turretBurst",
-      "expected": 202.5
+      "expected": 437.4
     },
     {
       "ship": "TMBL_Cyclone_TR",
       "key": "pilotBurst",
-      "actual": 201.6,
+      "actual": 435.5,
       "expected": 0
     },
     {
       "ship": "TMBL_Cyclone_TR",
       "key": "turretBurst",
-      "expected": 201.6
+      "expected": 435.5
     }
   ]
 }

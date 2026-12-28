@@ -46,6 +46,17 @@ SHORT = {'Physical': 'Phys', 'Energy': 'Ener', 'Distortion': 'Dist',
 FROZEN = ('heat', 'power', 'powerBase')
 STOCK_CLASSES = set()
 
+# 원본 수치 정정 (검증 완료, 2026-12-27 사용자 승인 PR #46).
+# Polaris S10 어뢰 랙 4개는 덤프의 Count 가 8 이지만 8번째 포트는 어뢰가 아니라
+# 내부 튜브 부품이다. 5.0 덤프 두 개와 VerseTools 가 모두 7발로 일치한다.
+# 근거: tests/alpha5_polaris_rack_crosscheck.json
+RACK_MISSILES = {
+    'MRCK_S10_RSI_Polaris_Torpedo_lb': 7,
+    'MRCK_S10_RSI_Polaris_Torpedo_lt': 7,
+    'MRCK_S10_RSI_Polaris_Torpedo_rb': 7,
+    'MRCK_S10_RSI_Polaris_Torpedo_rt': 7,
+}
+
 
 def is_test(cn):
     cn = (cn or '').lower()
@@ -386,6 +397,8 @@ def main():
         # 4.10 덤프는 Count/Size → MissileCount/MissileSize 로 변경됨 (2026-11-13 실측)
         e.update({'missiles': first_nonnull(r.get('Count'), r.get('MissileCount')),
                   'msize': first_nonnull(r.get('Size'), r.get('MissileSize'))})
+        if e['class'] in RACK_MISSILES:
+            e['missiles'] = RACK_MISSILES[e['class']]
         racks.append(finish(e, x))
 
     # ------------------------------------------------------------ missiles

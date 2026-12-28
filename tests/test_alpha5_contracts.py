@@ -9,6 +9,13 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from build_alpha5_contracts import contract_overlay
 
 
+def live_build(text):
+    """'5.0.0-LIVE.13486822' -> (5, 0, 0, 13486822) for ordering, or None."""
+    import re
+    m = re.match(r'^(\d+)\.(\d+)\.(\d+)-LIVE\.(\d+)$', str(text or ''))
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
 class Alpha5ContractTests(unittest.TestCase):
     def test_exact_uuid_generator_and_release_gate(self):
         with patch('build_alpha5_contracts.legacy_groups', return_value={'g':[
@@ -32,7 +39,11 @@ class Alpha5ContractTests(unittest.TestCase):
     def test_snapshot_remains_a_subset_with_no_probability(self):
         a=json.loads((ROOT/'public/mission_contracts_alpha5.json').read_text())
         b=json.loads((ROOT/'public/missions.json').read_text())
-        self.assertEqual(a['meta']['legacyCommit'], b['meta']['sourceCommit'])
+        # 대조 패널은 고정 4.10.3 미션 DB(legacyCommit)에 붙은 자료다.
+        # 기본 DB 가 그 커밋과 같을 때만 표시되고, 더 새 LIVE 빌드로 재생성되면 숨는다.
+        active = a['meta']['legacyCommit'] == b['meta']['sourceCommit']
+        superseded = live_build(b['meta']['gameVersion']) > live_build(a['meta']['build'])
+        self.assertTrue(active or superseded, (a['meta']['legacyCommit'], b['meta']['sourceCommit']))
         self.assertLess(len(a['groups']),len(b['items']))
         self.assertEqual(a['meta']['matchedVariants'],sum(x['matched'] for x in a['groups'].values()))
         self.assertTrue(all('probability' not in x and x['matched']<=x['baselineVariants'] for x in a['groups'].values()))

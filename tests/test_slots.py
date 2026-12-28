@@ -45,7 +45,7 @@ class SlotTests(unittest.TestCase):
         if not raw.exists():self.skipTest('Run sync_data.py for source-dependent idempotence check')
         target=ROOT/'public/ship_slots.json'
         before=json.loads(target.read_text())
-        for script in ['reconcile_slots.py','enrich_turret_slots.py']:
+        for script in ['reconcile_slots.py','enrich_turret_slots.py','apply_verified_stock.py']:
             subprocess.run(['python3',str(ROOT/script)],check=True,capture_output=True)
         self.assertEqual(before,json.loads(target.read_text()))
 if __name__=='__main__':unittest.main()

@@ -112,18 +112,11 @@ function renderFittingDataTimestamp(generated) {
 
 async function init() {
   $('status').textContent = 'DB 로딩 중…';
-  let inputOverlay = Promise.resolve(null);
-  if (window.alpha5FittingInputs) {
-    const controller = new AbortController();
-    const deadline = setTimeout(() => controller.abort(), 5000);
-    inputOverlay = fetch('fitting_inputs_alpha5.json?v=3', {signal:controller.signal})
-      .then(response => response.ok ? response.json() : null).catch(() => null).finally(() => clearTimeout(deadline));
-  }
-  const r = await fetch('db.json?v=150', {cache:'no-store'});
+  const r = await fetch('db.json?v=151', {cache:'no-store'});
   if (!r.ok) throw new Error('DB HTTP ' + r.status);
   const raw = await r.text();
   const baseline = JSON.parse(raw);
-  DB = window.alpha5FittingInputs ? await window.alpha5FittingInputs.apply(baseline, raw, await inputOverlay) : baseline;
+  DB = baseline;
   renderFittingDataTimestamp(DB.meta?.generated);
   buildWeaponAliases();
   try { const rs = await fetch('ship_status.json?v=1', {cache:'no-store'}); if (rs.ok) SHIP_STATUS = await rs.json(); } catch (e) { /* 감사 파일 없으면 뱃지만 생략 */ }
@@ -585,13 +578,10 @@ async function selectShip(slug) {
   // Load ship slots from local snapshot
   if (!window.SHIP_SLOTS) {
     try {
-      const response = await fetch('ship_slots.json?v=145', {cache:'no-store'});
+      const response = await fetch('ship_slots.json?v=146', {cache:'no-store'});
       if (!response.ok) throw new Error('슬롯 HTTP ' + response.status);
-      const rawSlots = await response.text();
-      const baselineSlots = JSON.parse(rawSlots);
-      const data = window.alpha5FittingInputs ? await window.alpha5FittingInputs.applyStockSlots(baselineSlots,rawSlots,DB) : baselineSlots;
-      window.SHIP_SLOTS = data;
-      console.log('Loaded ship slots:', data.ships.length, 'ships,', data.slots.length, 'slots');
+      window.SHIP_SLOTS = await response.json();
+      console.log('Loaded ship slots:', window.SHIP_SLOTS.ships.length, 'ships,', window.SHIP_SLOTS.slots.length, 'slots');
     } catch (e) {
       $('status').textContent = '슬롯 데이터 로드 실패: ' + e;
       return;
@@ -604,8 +594,7 @@ async function selectShip(slug) {
   $('status').textContent = `${slug} — 슬롯 ${FY.length}개 (로컬 스냅샷)`;
   const _s = DB.ships.find(x => x.slug === slug);
   if (_s) {
-    const shipDisplay = window.SHIP_SLOTS.alpha5StockShip===slug ? '<br><span class="badge">5.0 순정 시스템 6슬롯</span>' : '';
-    $('shipCur').innerHTML = shipCurHTML(_s) + shipDisplay;
+    $('shipCur').innerHTML = shipCurHTML(_s);
     $('shipPanel').classList.add('ov-ship-selected');
   }
   renderSlots();
