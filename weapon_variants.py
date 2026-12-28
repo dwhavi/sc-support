@@ -29,6 +29,11 @@ MERGE = {
     'KLWE_LaserRepeater_S4': ['KLWE_LaserRepeater_S4_LowPoly'],
     'KLWE_LaserRepeater_S5': ['KLWE_LaserRepeater_S5_LowPoly',
                               'KLWE_LaserRepeater_S5_Turret'],
+    # 5.0 덤프의 CF-227 Badger 스텁: 클래스만 BANU, 태그·표시명·아이템명은 KLWE
+    # CF-227 이고 피해 블록이 비어 있다(전 모드 0). 어느 함선의 순정 장착도 아니라
+    # 피커에 0 DPS 중복으로 남기지 않고 별칭으로만 남긴다.
+    'KLWE_LaserRepeater_S2': ['KLWE_LaserRepeater_S2_mr01',
+                              'BANU_EnergyRepeater_S2'],
     'KLWE_LaserRepeater_S6': ['KLWE_LaserRepeater_S6_LowPoly'],
     'BEHR_LaserRepeater_S10': ['BEHR_LaserRepeater_S10_SecurityNetwork'],
     'KLWE_MassDriver_S10': ['KLWE_MassDriver_S10_LowPoly'],
@@ -45,7 +50,6 @@ MERGE = {
                             'BEHR_LaserCannon_S3_mr02'],
     # 스킨 변형 (Hazard-Zone)
     'KLWE_LaserRepeater_S1': ['KLWE_LaserRepeater_S1_mr01'],
-    'KLWE_LaserRepeater_S2': ['KLWE_LaserRepeater_S2_mr01'],
     'KLWE_LaserRepeater_S3': ['KLWE_LaserRepeater_S3_mr01'],
 }
 
@@ -60,6 +64,13 @@ RETAIN = {
     'KLWE_LaserRepeater_S1_ATLS': {'suffix': ' (ATLS 전용)'},
     'KLWE_LaserRepeater_PDC_S2': {'suffix': ' (PDC 전용)'},
     'HRST_LaserRepeater_S4_Turret': {'suffix': ' (터렛 전용)'},
+    # 5.0 신규 터렛 전용 포신 (성능이 달라 병합하지 않음)
+    'HRST_LaserRepeater_S1_Turret': {'suffix': ' (터렛 전용)'},
+    'HRST_LaserRepeater_S3_Turret': {'suffix': ' (터렛 전용)'},
+    'AMRS_LaserCannon_S6_Turret': {'suffix': ' (터렛 전용)'},
+    # 클래스는 S8, 덤프의 size 필드는 6 이다. 원본 표기 불일치를 감추지 않고
+    # 클래스 근거(S8)로만 구분한다. (docs/PATCH_5.0_BASE.md 참고)
+    'AMRS_LaserCannon_S8_Turret': {'suffix': ' (S8 터렛 전용)'},
     'KLWE_LaserRepeater_S5_Idris_M': {'suffix': ' (Idris-M 전용)'},
     'BEHR_LaserRepeater_S10_SecurityNetwork_Weak': {'suffix': ' (약화 버전)'},
     'BEHR_LaserCannon_S6_Turret': {'suffix': ' (터렛 전용)'},
