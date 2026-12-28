@@ -35,12 +35,20 @@ for (const hull of db.ships) {
   if(s.output===hull.stockGen)gen++;
   near(s.dpsBurst||0,(hull.stockDps||0)+(hull.turretDps||0),1e-3);burst++;
 }
-const N=db.ships.length;assert.equal(burst,N);assert.equal(matched,N-11); assert.equal(gen,N); assert.equal(residual.length,11);
+const N=db.ships.length;assert.equal(burst,N);assert.equal(matched,N-11); assert.equal(residual.length,11);
+// 스톡 발전량은 게임 파일의 순정 장착 집계(stockGen)와 같아야 한다.
+// 예외: Razor EX 는 순정 시스템 6곳을 FleetYards LIVE 값으로 정정했고(apply_verified_stock.py),
+// 게임 파일 덤프는 아직 4.10.3 순정 부품을 담고 있어 집계값이 3핍 높다.
+// 두 원본이 갈리는 지점이라 별도 확인 전에는 정정값을 유지한다 (docs/PATCH_5.0_BASE.md).
+const GEN_EXCEPTIONS=new Set(['MISC_Razor_EX']);
+assert.equal(gen+GEN_EXCEPTIONS.size,N);
+for (const hull of db.ships) if (GEN_EXCEPTIONS.has(hull.class)) assert.notEqual(stats(hull).output,hull.stockGen,hull.class);
 const marauder=ship('DRAK_Marauder');
 let s=stats(marauder);
 assert.equal(s.power,21); assert.equal(s.output,16); assert.equal(s.guns.length,7);
 assert.equal(s.perGroup.weapon.units,4);assert.equal(s.perGroup.weapon.maxUnits,4);
-near(s.pilotBurst,3819.2,.1);near(s.dps,1428.6317506342875);
+// 5.0 기본 DB 수치 (2026-12-29). 4.10.3 기준값은 3,819.2 / 1,428.63 이었다.
+near(s.pilotBurst,10293.5,.1);near(s.dps,3850.268938021022);
 assert.equal(s.weaponCycles[0].ammo,43);
 near(s.weaponCycles[0].fire,3.44);
 near(s.weaponCycles[0].refill,5.756666666666667);
@@ -62,16 +70,16 @@ s=stats(ship('AEGS_Javelin'));assert.equal(s.guns.length,22);
 s=stats(ship('AEGS_Vanguard_Harbinger'));assert.equal(s.guns.length,7);
 s=stats(ship('AEGS_Hammerhead'));assert.equal(s.guns.length,24);
 s=stats(ship('AEGS_Retaliator'));assert.equal(s.guns.length,10);
-s=stats(ship('BANU_Defender'));near(s.power,26);near(s.hp,7680);near(s.regen,1459);
+s=stats(ship('BANU_Defender'));near(s.power,26);near(s.hp,7373);near(s.regen,1896.7);
 s=stats(ship('KRIG_P52_Merlin'));assert.equal(s.guns.length,3);near(s.power,15);
 s=stats(ship('KRIG_P72_Archimedes'));assert.equal(s.guns.length,4);near(s.power,16.8);
-s=stats(ship('ANVL_Valkyrie'));assert.equal(s.guns.length,10);near(s.power,36);near(s.pilotBurst,2727,.2);
-s=stats(ship('DRAK_Cutlass_Steel'));assert.equal(s.guns.length,13);near(s.power,32.9);near(s.pilotBurst,3454,.2);
+s=stats(ship('ANVL_Valkyrie'));assert.equal(s.guns.length,10);near(s.power,36);near(s.pilotBurst,7349.2,.2);
+s=stats(ship('DRAK_Cutlass_Steel'));assert.equal(s.guns.length,13);near(s.power,32.9);near(s.pilotBurst,6898,.2);
 const card=slots.find(s=>s.class==='DRAK_Marauder'&&s.port.childGuns?.length).port;
 s=stats(marauder,{}, {[card.id]:''});assert.equal(s.guns.length,6);
 // Partial shield power affects regeneration, not the installed HP pool.
 const defender=ship('BANU_Defender');const shieldFull=stats(defender);
-s=stats(defender,{segOff:{shield:3}});near(s.hp,shieldFull.hp);near(s.regen,1459*.25*.7);
+s=stats(defender,{segOff:{shield:3}});near(s.hp,shieldFull.hp);near(s.regen,1896.7*.25*.7);
 s=stats(defender,{segOff:{shield:4}});assert.equal(s.regen,0);
 s=stats(defender,{grpOff:{shield:true}});assert.equal(s.hp,0);assert.equal(s.regen,0);
 // Extra installed shields contribute reserve HP but not extra active regen.
@@ -106,10 +114,10 @@ const known=JSON.parse(fs.readFileSync(path.join(root,'tests/source_differences.
 assert.deepEqual(JSON.parse(JSON.stringify(sourceDiff)),known.differences,'New or changed source/model difference needs review');
 console.log(`${db.ships.length} pinned source comparisons: total burst and cooling match all; ${known.differences.length} explicitly tracked split-DPS/shield differences, not in-game verified.`);
 const tac=stats(ship('MISC_Starlancer_TAC'));
-near(tac.pilotBurst,7373.6);near(tac.turretBurst,5312.8);assert.equal(tac.guns.length,14);assert.equal(tac.mslCount,28);
+near(tac.pilotBurst,18866);near(tac.turretBurst,14102.2);assert.equal(tac.guns.length,14);assert.equal(tac.mslCount,28);
 
 const tiburon=stats(ship('AEGS_Tiburon'));
-near(tiburon.dpsBurst,14004.8);assert.ok(tiburon.guns.every(w=>w.class!=='HRST_LaserBeam_Tiburon'));
+near(tiburon.dpsBurst,32000.4);assert.ok(tiburon.guns.every(w=>w.class!=='HRST_LaserBeam_Tiburon'));
 assert.equal(slots.filter(s=>s.class==='AEGS_Tiburon'&&s.port.category==='special_weapon').length,1);
 assert.ok(vm.runInContext("optionsFor('weapon',10).every(w=>w.class!=='HRST_LaserBeam_Tiburon')",ctx));
 
@@ -222,8 +230,8 @@ const firepowerNote = f => {
   ctx.__firepowerFit = f;
   return vm.runInContext('firepowerPowerNote(__firepowerFit)',ctx);
 };
-near(automatic.dps,1455.5194690265484);
-near(automatic.dpsBurst,2359.6);
+near(automatic.dps,2745.2309734513274);
+near(automatic.dpsBurst,4593.2);
 assert.equal(firepowerNote(automatic),'');
 const noWeaponPips = active(titan,{groupUnits:{radar:5,shield:6,weapon:0}});
 assert.equal(noWeaponPips.dps,0);
