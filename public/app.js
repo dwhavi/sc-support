@@ -1729,13 +1729,12 @@ $('pwrReset')?.addEventListener('click', () => {
 // 장갑 편향 임계값: 탄 한 발의 피해가 임계값보다 작으면 장갑·선체·컴포넌트 모두 0.
 // 기준 함선은 사이즈 등급별 대표 1척, 임계값은 5.0 실탄(Physical)/에너지(Energy).
 // 왜곡(Distortion)은 편향 임계값이 없어 항상 통과로 본다 (선체 피해와는 별개).
+// S1·S2는 어떤 함선 무기로도 사실상 다 뚫려서 S3부터 표시한다.
 const FLAGSHIP_TIERS = [
-  { cls: 'S1 초소형', ship: 'P-52 멀린', img: 'flagship/p-52-merlin-top.webp', bal: 8, en: 9 },
-  { cls: 'S2 소형', ship: '어벤저 타이탄', img: 'flagship/avenger-titan-top.webp', bal: 18, en: 16 },
-  { cls: 'S3 중형', ship: '프리랜서', img: 'flagship/freelancer-top.webp', bal: 67, en: 65 },
-  { cls: 'S4 대형', ship: '컨스텔레이션', img: 'flagship/constellation-andromeda-top.webp', bal: 190, en: 189 },
-  { cls: 'S5 초대형', ship: '헐 C', img: 'flagship/hull-c-top.webp', bal: 517, en: 540 },
-  { cls: 'S6 캐피털', ship: '폴라리스', img: 'flagship/polaris-top.webp', bal: 864, en: 830 },
+  { size: 'S3', cls: '중형', ship: '프리랜서', img: 'flagship/freelancer-top.webp', bal: 67, en: 65 },
+  { size: 'S4', cls: '대형', ship: '컨스텔레이션', img: 'flagship/constellation-andromeda-top.webp', bal: 190, en: 189 },
+  { size: 'S5', cls: '초대형', ship: '헐 C', img: 'flagship/hull-c-top.webp', bal: 517, en: 540 },
+  { size: 'S6', cls: '캐피털', ship: '폴라리스', img: 'flagship/polaris-top.webp', bal: 864, en: 830 },
 ];
 // 무기 1문의 대표 타입·발당 피해. alphaRaw 의 최대 항목을 쓴다
 // (왜곡 산탄총의 Energy 0.002 같은 부수 항목으로 판정하지 않기 위함).
@@ -1786,7 +1785,7 @@ function renderFlagship(f) {
       + (lastPart < FLAGSHIP_TIERS.length - 1 ? ` · <span class="fs-no">${FLAGSHIP_TIERS[lastPart + 1].ship} 이상은 데미지 없음</span>` : '');
   } else if (lastOk >= 0) {
     verdict = `<b>${FLAGSHIP_TIERS[lastOk].ship}</b>까지 통과 · <span class="fs-no">${FLAGSHIP_TIERS[lastOk + 1].ship} 이상은 데미지 없음</span>`;
-  } else verdict = '<span class="fs-no">전 등급 데미지 없음</span>';
+  } else verdict = '<span class="fs-no">S3 중형 이상은 데미지 없음</span>';
   const stateKo = { ok: '통과', part: '일부 통과', no: '데미지 없음' };
   el.innerHTML = `<div class="fs-bar">
     <div class="fs-head"><span class="fs-title">상대 가능 함선</span>
@@ -1794,7 +1793,7 @@ function renderFlagship(f) {
       <div class="fs-myalpha">내 무기 ${myAlpha}</div></span></div>
     <div class="fs-tiers">${FLAGSHIP_TIERS.map((t, i) => `<div class="fs-tier ${states[i]}">
       <img src="${t.img}" alt="${t.ship}" loading="lazy">
-      <div class="fs-ship">${t.ship}</div><div class="fs-cls">${t.cls}</div>
+      <div class="fs-ship"><span class="fs-badge">${t.size}</span>${t.ship}</div><div class="fs-cls">${t.size} ${t.cls}급</div>
       <div class="fs-state">${stateKo[states[i]]}</div>
       <div class="fs-thresh">실탄 ${t.bal} · 에너지 ${t.en}</div></div>`).join('')}
     </div>

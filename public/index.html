@@ -449,10 +449,12 @@ body.cx-modal-open{overflow:hidden}
 .fs-verdict .fs-no{color:var(--bad);font-weight:700}
 .fs-myalpha{font-size:11.5px;color:var(--dim);margin-top:2px;text-align:right;font-variant-numeric:tabular-nums}
 .fs-myalpha b{color:var(--txt)}
-.fs-tiers{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.fs-tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 .fs-tier{text-align:center;border-radius:8px;padding:7px 3px 6px;border:1px solid var(--line);background:#0e141c}
-.fs-tier img{width:100%;height:48px;object-fit:contain;display:block;filter:brightness(1.5) saturate(1.1)}
-.fs-ship{font-size:11.5px;font-weight:600;margin-top:3px}
+.fs-tier img{width:100%;height:64px;object-fit:contain;display:block;filter:brightness(1.5) saturate(1.1)}
+.fs-ship{font-size:12px;font-weight:600;margin-top:3px}
+.fs-badge{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.04em;color:#0b1118;background:#7fb3d9;border-radius:4px;padding:1px 5px;margin-right:5px;vertical-align:1px}
+.fs-tier.no .fs-badge{background:#54687a;color:#c7d3de}
 .fs-cls{font-size:10px;color:var(--dim)}
 .fs-state{font-size:11px;font-weight:700;margin-top:2px}
 .fs-thresh{font-size:10px;color:var(--dim);margin-top:1px;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:normal}
@@ -463,7 +465,7 @@ body.cx-modal-open{overflow:hidden}
 .fs-tier.no .fs-ship,.fs-tier.no .fs-cls,.fs-tier.no .fs-thresh{color:#5a6b7a}
 .fs-tier.no .fs-state{color:var(--bad)}
 .fs-note{font-size:11px;color:var(--dim);margin-top:8px;line-height:1.55}
-@media(max-width:640px){.fs-tiers{grid-template-columns:repeat(3,1fr)}.fs-verdict{text-align:left}.fs-myalpha{text-align:left}}
+@media(max-width:640px){.fs-tiers{grid-template-columns:repeat(2,1fr)}.fs-verdict{text-align:left}.fs-myalpha{text-align:left}}
 </style>
 <link rel="stylesheet" href="alpha5_catalog.css?v=2">
 <link rel="stylesheet" href="alpha5_fitting_changes.css?v=1">
@@ -729,7 +731,7 @@ body.cx-modal-open{overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=1"></script>
 <script src="auth.js?v=1"></script>
-<script src="app.js?v=182"></script>
+<script src="app.js?v=183"></script>
 <script src="alpha5_fitting_changes.js?v=4"></script>
 <script src="fit.js?v=13"></script>
 <script src="cloud.js?v=6"></script>
