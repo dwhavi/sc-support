@@ -1731,7 +1731,7 @@ $('pwrReset')?.addEventListener('click', () => {
 // 왜곡(Distortion)은 편향 임계값이 없어 항상 통과로 본다 (선체 피해와는 별개).
 const FLAGSHIP_TIERS = [
   { cls: 'S1 초소형', ship: 'P-52 멀린', img: 'flagship/p-52-merlin-top.webp', bal: 8, en: 9 },
-  { cls: 'S2 소형', ship: '벌처', img: 'flagship/vulture-top.webp', bal: 30, en: 23 },
+  { cls: 'S2 소형', ship: '어벤저 타이탄', img: 'flagship/avenger-titan-top.webp', bal: 18, en: 16 },
   { cls: 'S3 중형', ship: '프리랜서', img: 'flagship/freelancer-top.webp', bal: 67, en: 65 },
   { cls: 'S4 대형', ship: '컨스텔레이션', img: 'flagship/constellation-andromeda-top.webp', bal: 190, en: 189 },
   { cls: 'S5 초대형', ship: '헐 C', img: 'flagship/hull-c-top.webp', bal: 517, en: 540 },

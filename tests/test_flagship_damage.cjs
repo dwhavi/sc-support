@@ -32,7 +32,7 @@ test('mixed loadout shows partial pass where only some guns pierce', () => {
 });
 
 test('ballistic gatling uses the physical threshold', () => {
-  // Mantis GT-220: physical alpha 41.04 -> passes S2 (30), deflected at S3 (67)
+  // Mantis GT-220: physical alpha 41.04 -> passes S2 Avenger Titan (18), deflected at S3 (67)
   assert.deepEqual(run(`return flagshipStates([${gun('Mantis GT-220 Gatling')}]);`),
     ['ok', 'ok', 'no', 'no', 'no', 'no']);
 });
@@ -49,7 +49,7 @@ test('no guns or zero-alpha guns yield no bar', () => {
 
 test('tier thresholds and images match the approved sample', () => {
   assert.deepEqual(run(`return FLAGSHIP_TIERS.map(t => [t.ship, t.bal, t.en]);`), [
-    ['P-52 멀린', 8, 9], ['벌처', 30, 23], ['프리랜서', 67, 65],
+    ['P-52 멀린', 8, 9], ['어벤저 타이탄', 18, 16], ['프리랜서', 67, 65],
     ['컨스텔레이션', 190, 189], ['헐 C', 517, 540], ['폴라리스', 864, 830],
   ]);
   for (const img of run(`return FLAGSHIP_TIERS.map(t => t.img);`)) {
