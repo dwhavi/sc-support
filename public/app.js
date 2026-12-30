@@ -1725,6 +1725,83 @@ $('pwrReset')?.addEventListener('click', () => {
   updateStats();
 });
 
+// ---------- 플래그쉽 데미지 바 ----------
+// 장갑 편향 임계값: 탄 한 발의 피해가 임계값보다 작으면 장갑·선체·컴포넌트 모두 0.
+// 기준 함선은 사이즈 등급별 대표 1척, 임계값은 5.0 실탄(Physical)/에너지(Energy).
+// 왜곡(Distortion)은 편향 임계값이 없어 항상 통과로 본다 (선체 피해와는 별개).
+const FLAGSHIP_TIERS = [
+  { cls: 'S1 초소형', ship: 'P-52 멀린', img: 'flagship/p-52-merlin-top.webp', bal: 8, en: 9 },
+  { cls: 'S2 소형', ship: '벌처', img: 'flagship/vulture-top.webp', bal: 30, en: 23 },
+  { cls: 'S3 중형', ship: '프리랜서', img: 'flagship/freelancer-top.webp', bal: 67, en: 65 },
+  { cls: 'S4 대형', ship: '컨스텔레이션', img: 'flagship/constellation-andromeda-top.webp', bal: 190, en: 189 },
+  { cls: 'S5 초대형', ship: '헐 C', img: 'flagship/hull-c-top.webp', bal: 517, en: 540 },
+  { cls: 'S6 캐피털', ship: '폴라리스', img: 'flagship/polaris-top.webp', bal: 864, en: 830 },
+];
+// 무기 1문의 대표 타입·발당 피해. alphaRaw 의 최대 항목을 쓴다
+// (왜곡 산탄총의 Energy 0.002 같은 부수 항목으로 판정하지 않기 위함).
+function flagshipGun(c) {
+  const raw = c && c.alphaRaw;
+  if (!raw) return null;
+  let best = null;
+  for (const [type, v] of Object.entries(raw)) {
+    if (Number.isFinite(v) && v > 0 && (!best || v > best.alpha)) best = { type, alpha: v };
+  }
+  return best;
+}
+function flagshipPass(gun, tier) {
+  if (gun.type === 'Physical') return gun.alpha >= tier.bal;
+  if (gun.type === 'Energy') return gun.alpha >= tier.en;
+  return true; // Distortion 등 편향 임계값이 없는 타입
+}
+// guns: 장착 무기 컴포넌트 배열 -> 등급별 'ok'|'part'|'no' (무기 없으면 null)
+function flagshipStates(guns) {
+  const list = (guns || []).map(flagshipGun).filter(Boolean);
+  if (!list.length) return null;
+  return FLAGSHIP_TIERS.map(t => {
+    const pass = list.filter(g => flagshipPass(g, t)).length;
+    return pass === list.length ? 'ok' : pass > 0 ? 'part' : 'no';
+  });
+}
+function renderFlagship(f) {
+  const el = $('flagshipBar');
+  if (!el) return;
+  const list = (f.guns || []).map(flagshipGun).filter(Boolean);
+  const states = flagshipStates(f.guns);
+  if (!states) { el.innerHTML = ''; return; }
+  const range = type => {
+    const a = list.filter(g => g.type === type).map(g => g.alpha);
+    if (!a.length) return '';
+    const lo = Math.min(...a), hi = Math.max(...a);
+    const label = { Energy: '에너지', Physical: '실탄', Distortion: '왜곡' }[type] || type;
+    return `${label} 한 발 <b>${fmt(lo)}${hi !== lo ? '–' + fmt(hi) : ''}</b>`;
+  };
+  const myAlpha = ['Energy', 'Physical', 'Distortion'].map(range).filter(Boolean).join(' · ');
+  const lastOk = states.lastIndexOf('ok');
+  const lastPart = states.lastIndexOf('part');
+  let verdict;
+  if (lastOk === FLAGSHIP_TIERS.length - 1) verdict = '<b>캐피털까지 전부 통과</b>';
+  else if (lastPart > lastOk) {
+    verdict = (lastOk >= 0 ? `<b>${FLAGSHIP_TIERS[lastOk].ship}</b>까지 전부 통과 · ` : '')
+      + `${FLAGSHIP_TIERS[lastPart].ship}은 일부 무기만`
+      + (lastPart < FLAGSHIP_TIERS.length - 1 ? ` · <span class="fs-no">${FLAGSHIP_TIERS[lastPart + 1].ship} 이상은 데미지 없음</span>` : '');
+  } else if (lastOk >= 0) {
+    verdict = `<b>${FLAGSHIP_TIERS[lastOk].ship}</b>까지 통과 · <span class="fs-no">${FLAGSHIP_TIERS[lastOk + 1].ship} 이상은 데미지 없음</span>`;
+  } else verdict = '<span class="fs-no">전 등급 데미지 없음</span>';
+  const stateKo = { ok: '통과', part: '일부 통과', no: '데미지 없음' };
+  el.innerHTML = `<div class="fs-bar">
+    <div class="fs-head"><span class="fs-title">상대 가능 함선</span>
+      <span><span class="fs-verdict">${verdict}</span>
+      <div class="fs-myalpha">내 무기 ${myAlpha}</div></span></div>
+    <div class="fs-tiers">${FLAGSHIP_TIERS.map((t, i) => `<div class="fs-tier ${states[i]}">
+      <img src="${t.img}" alt="${t.ship}" loading="lazy">
+      <div class="fs-ship">${t.ship}</div><div class="fs-cls">${t.cls}</div>
+      <div class="fs-state">${stateKo[states[i]]}</div>
+      <div class="fs-thresh">실탄 ${t.bal} · 에너지 ${t.en}</div></div>`).join('')}
+    </div>
+    <p class="fs-note">수치는 편향 임계값 · 온전한 장갑 기준 · 장갑이 닳으면 임계값이 내려가 작은 무기도 통합니다 · 터렛/추진기 등 부위는 본체보다 임계값이 낮습니다 · 미사일 제외 · 산탄총 발당 피해는 펠릿 합계라 실제 통과는 펠릿 단위로 갈릴 수 있습니다</p>
+  </div>`;
+}
+
 function updateStats() {
   const f = fitStats();
   window.__fitCache = f;
@@ -1732,9 +1809,10 @@ function updateStats() {
   $('overviewData').hidden = !ship;
   $('overviewEmpty').hidden = !!ship;
   $('deltaBar').hidden = !ship;
-  if (!ship) return;
+  if (!ship) { const fb = $('flagshipBar'); if (fb) fb.innerHTML = ''; return; }
   renderPwrBlocks(f, ship);
   renderFirepower(f);
+  renderFlagship(f);
   renderTravel(f, ship);
   renderShieldTank(f);
   renderMissiles(f);
