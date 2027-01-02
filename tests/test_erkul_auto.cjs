@@ -66,6 +66,12 @@ for (const [budget, cls] of Object.entries(PPS)) {
   // ⑧ 은 레이더를 2핍까지만 올린다. 무기·실드가 최대인 17핍에서만 후속 순서로 3핍이 된다.
   assert.equal(s.perGroup.radar.units, budget === '17' ? 3 : 2, `${budget}핍 레이더`);
 }
+// 실드 최소는 '실드마다' 붙는다 — 13핍에서도 실드 4핍(2+2)을 지키고 무기를 줄인다(Erkul 실측).
+const tight = stats(TITAN, titanBuild(PPS[13]), true);
+assert.equal(tight.perGroup.shield.units, 4);
+assert.equal(tight.perGroup.shield.maxUnits, 6);
+assert.ok(tight.perGroup.weapon.units < tight.perGroup.weapon.maxUnits);
+
 // 남는 전력은 실드로 간다(Erkul 실측 16·17핍과 같은 방향).
 assert.equal(stats(TITAN, titanBuild(PPS[17]), true).perGroup.shield.units, 6);
 assert.equal(stats(TITAN, titanBuild(PPS[16]), true).perGroup.shield.units, 6);
