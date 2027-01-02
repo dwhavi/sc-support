@@ -39,6 +39,46 @@ class SlotTests(unittest.TestCase):
         entry={'Type':'WeaponMount.WeaponControl','ClassName':'WeaponMount_Gun_S1_Test',
                'Loadout':[{'Type':'WeaponGun.Gun'}]}
         self.assertEqual(m.classify(entry),('weapon_mounts','weapon'))
+    def test_empty_weapon_port_uses_wiki_compatible_types(self):
+        # An empty item port has no Type in the game files, so only the Wiki
+        # compatible types say whether the slot takes a mount or a fixed gun.
+        m=load('fix_empty_weapon_slots')
+        self.assertEqual(m.classify({'editable':True,'size':1,'compatible':['Turret','WeaponGun']}),
+                         ('weapon_mounts','weapon',1))
+        self.assertEqual(m.classify({'editable':True,'size':3,'compatible':['Turret']}),('weapon_mounts','weapon',3))
+        self.assertEqual(m.classify({'editable':True,'size':2,'compatible':['WeaponGun']}),('weapons','weapon',2))
+        self.assertEqual(m.classify({'editable':True,'size':3,'compatible':['MissileLauncher']}),
+                         ('missile_racks','weapon',3))
+        # Fixed ports offer nothing to choose; EMP and empty compatibility are not guns.
+        self.assertIsNone(m.classify({'editable':False,'size':3,'compatible':['WeaponGun']}))
+        self.assertIsNone(m.classify({'editable':True,'size':4,'compatible':['EMP']}))
+        self.assertIsNone(m.classify({'editable':True,'size':5,'compatible':[]}))
+
+    def test_mustang_wing_hardpoints_stay_visible(self):
+        # The snapshot carried the empty S1 wing ports as 'unknown' and app.js
+        # slotKind() hides those, so the fitting screen showed only the nose turret.
+        slots=json.loads((ROOT/'public/ship_slots.json').read_text())
+        for cls in ('CNOU_Mustang_Alpha','CNOU_Mustang_Beta'):
+            got={s['port']['name']:s['port'] for s in slots['slots'] if s['class']==cls}
+            for name in ('hardpoint_weapon_wing_left','hardpoint_weapon_wing_right'):
+                p=got[name]
+                self.assertEqual((p['category'],p['group'],p['maxSize'],p['source']),
+                                 ('weapon_mounts','weapon',1,'game_files'),cls+' '+name)
+            # Fixed rocket pods must stay out of the fitting list.
+            for name,p in got.items():
+                if name.startswith('hardpoint_rocket'):
+                    self.assertNotIn(p['category'],('weapons','weapon_mounts'),cls+' '+name)
+            # The S3 nose turret that holds the two S2 guns is untouched.
+            self.assertEqual(got['hardpoint_weapon_nose']['category'],'weapon_mounts')
+
+    def test_verified_empty_weapon_ports_are_recorded(self):
+        cache=json.loads((ROOT/'data/empty_weapon_ports.json').read_text())
+        self.assertTrue(cache)
+        for slug,entry in cache.items():
+            self.assertIn('-LIVE.',entry['version'],slug)
+            self.assertTrue(entry['class'],slug)
+            self.assertTrue(any('compatible' in p for p in entry['ports']),slug)
+
     def test_pipeline_is_idempotent_on_committed_snapshot(self):
         import subprocess
         raw=ROOT/'data/raw/.sync_meta.json'
