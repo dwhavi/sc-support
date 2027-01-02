@@ -1,7 +1,7 @@
 {
  "cnou-mustang-alpha": {
   "class": "CNOU_Mustang_Alpha",
-  "fetched": "2027-01-02T06:22:28Z",
+  "fetched": "2027-01-02T12:32:01Z",
   "ports": [
    {
     "compatible": [
@@ -9,7 +9,8 @@
     ],
     "editable": false,
     "name": "helper_int_cockpit",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -17,7 +18,8 @@
     ],
     "editable": false,
     "name": "hardpoint_int_cockpit",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -25,7 +27,8 @@
     ],
     "editable": false,
     "name": "hardpoint_cockpit_radar",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -33,7 +36,8 @@
     ],
     "editable": false,
     "name": "hardpoint_weapon_regen_pool",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -41,7 +45,8 @@
     ],
     "editable": false,
     "name": "hardpoint_weapon_regen_pool_turrets",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -49,7 +54,8 @@
     ],
     "editable": false,
     "name": "hardpoint_ext_lights",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -57,7 +63,8 @@
     ],
     "editable": true,
     "name": "hardpoint_cockpit_flair_hang",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -65,7 +72,8 @@
     ],
     "editable": false,
     "name": "hardpoint_scanner",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -73,7 +81,8 @@
     ],
     "editable": false,
     "name": "hardpoint_ping",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -81,7 +90,8 @@
     ],
     "editable": false,
     "name": "hardpoint_transponder",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -90,7 +100,10 @@
     ],
     "editable": true,
     "name": "hardpoint_weapon_wing_left",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": [
+     "GunTurret"
+    ]
    },
    {
     "compatible": [
@@ -98,7 +111,8 @@
     ],
     "editable": false,
     "name": "hardpoint_rocket_wing_left",
-    "size": 3
+    "size": 3,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -106,7 +120,8 @@
     ],
     "editable": true,
     "name": "hardpoint_avionics_motherboard",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -114,7 +129,8 @@
     ],
     "editable": false,
     "name": "hardpoint_main_thruster_center",
-    "size": 2
+    "size": 2,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -122,7 +138,8 @@
     ],
     "editable": false,
     "name": "hardpoint_int_body",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -130,7 +147,8 @@
     ],
     "editable": false,
     "name": "hardpoint_habitation_bed",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -139,7 +157,10 @@
     ],
     "editable": true,
     "name": "hardpoint_weapon_wing_right",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": [
+     "GunTurret"
+    ]
    },
    {
     "compatible": [
@@ -147,7 +168,8 @@
     ],
     "editable": false,
     "name": "hardpoint_rocket_wing_right",
-    "size": 3
+    "size": 3,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -155,7 +177,8 @@
     ],
     "editable": true,
     "name": "hardpoint_paint",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -163,14 +186,15 @@
     ],
     "editable": false,
     "name": "hardpoint_controller_missile",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    }
   ],
   "version": "5.0.0-LIVE.13486822"
  },
  "cnou-mustang-beta": {
   "class": "CNOU_Mustang_Beta",
-  "fetched": "2027-01-02T06:22:28Z",
+  "fetched": "2027-01-02T12:32:01Z",
   "ports": [
    {
     "compatible": [
@@ -178,7 +202,8 @@
     ],
     "editable": false,
     "name": "helper_int_cockpit",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -186,7 +211,8 @@
     ],
     "editable": false,
     "name": "hardpoint_int_cockpit",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -194,7 +220,8 @@
     ],
     "editable": false,
     "name": "hardpoint_cockpit_radar",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -202,7 +229,8 @@
     ],
     "editable": false,
     "name": "hardpoint_weapon_regen_pool",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -210,7 +238,8 @@
     ],
     "editable": false,
     "name": "hardpoint_weapon_regen_pool_turrets",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -218,7 +247,8 @@
     ],
     "editable": false,
     "name": "hardpoint_ext_lights",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -226,7 +256,8 @@
     ],
     "editable": true,
     "name": "hardpoint_cockpit_flair_hang",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -234,7 +265,8 @@
     ],
     "editable": false,
     "name": "hardpoint_scanner",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -242,7 +274,8 @@
     ],
     "editable": false,
     "name": "hardpoint_ping",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -250,7 +283,8 @@
     ],
     "editable": false,
     "name": "hardpoint_transponder",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -259,7 +293,10 @@
     ],
     "editable": true,
     "name": "hardpoint_weapon_wing_left",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": [
+     "GunTurret"
+    ]
    },
    {
     "compatible": [
@@ -267,7 +304,8 @@
     ],
     "editable": false,
     "name": "hardpoint_rocket_wing_left",
-    "size": 3
+    "size": 3,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -275,7 +313,8 @@
     ],
     "editable": true,
     "name": "hardpoint_avionics_motherboard",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -283,7 +322,8 @@
     ],
     "editable": false,
     "name": "hardpoint_main_thruster_center",
-    "size": 2
+    "size": 2,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -291,7 +331,8 @@
     ],
     "editable": false,
     "name": "hardpoint_int_body",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -299,7 +340,8 @@
     ],
     "editable": false,
     "name": "hardpoint_habitation_bed",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -308,7 +350,10 @@
     ],
     "editable": true,
     "name": "hardpoint_weapon_wing_right",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": [
+     "GunTurret"
+    ]
    },
    {
     "compatible": [
@@ -316,7 +361,8 @@
     ],
     "editable": false,
     "name": "hardpoint_rocket_wing_right",
-    "size": 3
+    "size": 3,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -324,7 +370,8 @@
     ],
     "editable": true,
     "name": "hardpoint_paint",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    },
    {
     "compatible": [
@@ -332,7 +379,8 @@
     ],
     "editable": false,
     "name": "hardpoint_controller_missile",
-    "size": 1
+    "size": 1,
+    "turret_subtypes": []
    }
   ],
   "version": "5.0.0-LIVE.13486822"
