@@ -43,9 +43,18 @@ class SlotTests(unittest.TestCase):
         # An empty item port has no Type in the game files, so only the Wiki
         # compatible types say whether the slot takes a mount or a fixed gun.
         m=load('fix_empty_weapon_slots')
+        # Gimbal (GunTurret) + gun: the mount card would only add a click, so the
+        # slot opens the gun list directly (Mustang Alpha/Beta wing S1 ports).
+        self.assertEqual(m.classify({'editable':True,'size':1,'compatible':['Turret','WeaponGun'],
+                                     'turret_subtypes':['GunTurret']}),('weapons','weapon',1))
+        # A real turret brings its own gun layout: keep the mount card.
+        self.assertEqual(m.classify({'editable':True,'size':2,'compatible':['Turret','WeaponGun'],
+                                     'turret_subtypes':['BallTurret']}),('weapon_mounts','weapon',2))
+        # Caches written before the subtype was recorded keep the old behaviour.
         self.assertEqual(m.classify({'editable':True,'size':1,'compatible':['Turret','WeaponGun']}),
                          ('weapon_mounts','weapon',1))
-        self.assertEqual(m.classify({'editable':True,'size':3,'compatible':['Turret']}),('weapon_mounts','weapon',3))
+        self.assertEqual(m.classify({'editable':True,'size':3,'compatible':['Turret'],
+                                     'turret_subtypes':['BallTurret']}),('weapon_mounts','weapon',3))
         self.assertEqual(m.classify({'editable':True,'size':2,'compatible':['WeaponGun']}),('weapons','weapon',2))
         self.assertEqual(m.classify({'editable':True,'size':3,'compatible':['MissileLauncher']}),
                          ('missile_racks','weapon',3))
@@ -57,13 +66,14 @@ class SlotTests(unittest.TestCase):
     def test_mustang_wing_hardpoints_stay_visible(self):
         # The snapshot carried the empty S1 wing ports as 'unknown' and app.js
         # slotKind() hides those, so the fitting screen showed only the nose turret.
+        # They take a gimbal or a gun, so the slot opens the S1 gun list directly.
         slots=json.loads((ROOT/'public/ship_slots.json').read_text())
         for cls in ('CNOU_Mustang_Alpha','CNOU_Mustang_Beta'):
             got={s['port']['name']:s['port'] for s in slots['slots'] if s['class']==cls}
             for name in ('hardpoint_weapon_wing_left','hardpoint_weapon_wing_right'):
                 p=got[name]
                 self.assertEqual((p['category'],p['group'],p['maxSize'],p['source']),
-                                 ('weapon_mounts','weapon',1,'game_files'),cls+' '+name)
+                                 ('weapons','weapon',1,'game_files'),cls+' '+name)
             # Fixed rocket pods must stay out of the fitting list.
             for name,p in got.items():
                 if name.startswith('hardpoint_rocket'):
@@ -78,6 +88,9 @@ class SlotTests(unittest.TestCase):
             self.assertIn('-LIVE.',entry['version'],slug)
             self.assertTrue(entry['class'],slug)
             self.assertTrue(any('compatible' in p for p in entry['ports']),slug)
+            # turret_subtypes decides gun-first vs mount card; the Mustang wing
+            # ports are the case that needs it, so the cache must record it.
+            self.assertTrue(all('turret_subtypes' in p for p in entry['ports']),slug)
 
     def test_pipeline_is_idempotent_on_committed_snapshot(self):
         import subprocess

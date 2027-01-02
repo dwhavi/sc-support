@@ -8,8 +8,11 @@ Citizen Wiki API still knows what each port accepts (`compatible_types`), so thi
 step re-reads those ports and gives them the category the app uses.
 
 Example (2027-01-02): CNOU_Mustang_Alpha has empty S1 wing ports
-`hardpoint_weapon_wing_left/right` (compatible Turret + WeaponGun). The snapshot
-carried them as `unknown`, so the fitting screen showed only the S3 nose turret.
+`hardpoint_weapon_wing_left/right` (compatible Turret/GunTurret + WeaponGun/Gun).
+The snapshot carried them as `unknown`, so the fitting screen showed only the S3
+nose turret. Restored as a gun port (`weapons`), the wing slot opens the S1 gun
+list in one step; a port that also takes a real turret (BallTurret 등) keeps the
+mount card, because that card brings its own gun layout.
 
 Sources — both must agree on the pinned LIVE build:
   data/raw/                           scunpacked ship files (sync_data.py): port name, MaxSize
@@ -47,6 +50,10 @@ CANDIDATE = re.compile(r'^hardpoint_(weapon|gun|turret|missile|rocket)', re.I)
 # Missile racks carry their own capacity semantics, so this step fills gun
 # hardpoints only; missile ports are reported, not written.
 GUN_CATEGORIES = ('weapon_mounts', 'weapons')
+# A gimbal mount carries one same-size gun: app.js draws its mount card with a
+# sub-weapon list that is the same gun list one click deeper, so a port whose
+# only turret option is a gimbal is better served by the gun list itself.
+GIMBAL_TURRETS = {'GunTurret'}
 NOT_A_WEAPON_TYPES = {'EMP', 'Module', 'QuantumInterdictionGenerator', 'SeatAccess',
                       'WeaponRegenPool', 'WeaponController', 'MissileController'}
 
@@ -77,6 +84,24 @@ def empty_candidates(loadout, parents=()):
     return out
 
 
+def gun_first(port):
+    """True when the port's weapon choice should open the gun list in one step.
+
+    A port that only takes guns always does. A port that also takes a turret does
+    too when the only turret it takes is a gimbal (Turret/GunTurret): the app's
+    mount card for it holds one same-size gun, so the card adds a click and, on
+    ports with no compat data, every unrelated S1 mount in the list. A real
+    turret (BallTurret, MannedTurret 등) carries its own gun layout, so those
+    ports keep the mount card. Caches written before the turret subtype was
+    recorded cannot tell the two apart and keep the old mount-first behaviour.
+    """
+    types = set(port.get('compatible') or [])
+    if 'Turret' not in types:
+        return True                                    # WeaponGun only
+    subs = port.get('turret_subtypes')
+    return bool(subs) and set(subs) <= GIMBAL_TURRETS
+
+
 def classify(port):
     """Wiki port -> (category, group, size) or None when it is not a weapon port."""
     if port.get('editable') is False:
@@ -89,10 +114,10 @@ def classify(port):
         return None
     if types <= {'MissileLauncher', 'BombLauncher'}:
         return ('missile_racks', 'weapon', size)       # filtered out by GUN_CATEGORIES
+    if 'WeaponGun' in types and gun_first(port):
+        return ('weapons', 'weapon', size)             # 주포 직결: 무기 목록 바로
     if 'Turret' in types:                              # Turret, or Turret + WeaponGun
         return ('weapon_mounts', 'weapon', size)
-    if types <= {'WeaponGun'}:
-        return ('weapons', 'weapon', size)
     return None
 
 
@@ -116,7 +141,10 @@ def wiki_ports(cls, slug, version, cache, refresh=False):
     # Only ports with nothing installed can need a category; installed ports keep
     # the category the snapshot already has.
     ports = [{'name': p.get('name'), 'editable': p.get('editable'), 'size': (p.get('sizes') or {}).get('max'),
-              'compatible': [t.get('type') for t in p.get('compatible_types') or [] if t.get('type')]}
+              'compatible': [t.get('type') for t in p.get('compatible_types') or [] if t.get('type')],
+              # Turret sub_types tell a gimbal (GunTurret) from a real turret.
+              'turret_subtypes': sorted({st for t in p.get('compatible_types') or []
+                                         if t.get('type') == 'Turret' for st in t.get('sub_types') or []})}
              for p in data.get('ports') or [] if not p.get('class_name')]
     cache[slug] = {'class': cls, 'version': version, 'ports': ports,
                    'fetched': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
