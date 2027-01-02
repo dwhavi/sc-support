@@ -535,7 +535,11 @@
         else if (SHOPS.notSold && SHOPS.notSold.includes(cls)) why = 'UEX·Cornerstone 판매처 제보 없음 · 제작/전리품 경로도 확인되지 않음';
         else why = 'UEX·Cornerstone 판매처 제보 없음';
       }
-      return latest || `<div class="cx-shop fit-dim">${why}</div>`;
+      const note = a ? `<div class="cx-shop fit-dim">${why}</div>` : '';
+      // 5.0 UEX 제보 블록이 비어 있어도 그려지는 경우가 있으므로(제보 없음 안내),
+      // 획득 경로는 그 블록과 별개로 항상 붙인다.
+      if (latest) return latest + note;
+      return note || `<div class="cx-shop fit-dim">${why}</div>`;
     }
     const offers = SHOPS.items[cls].slice().sort((a, b) => a[1] - b[1]);
     const terms = SHOPS.terms || [];
