@@ -85,6 +85,7 @@ jobs:
           python3 reconcile_slots.py
           python3 enrich_turret_slots.py
           python3 apply_verified_stock.py
+          python3 fix_empty_weapon_slots.py
           python3 build_missions.py .update-source
           python3 scripts/build_codex_extras.py .update-source
           python3 scripts/build_personal.py
