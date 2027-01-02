@@ -23,6 +23,7 @@ sync_data.py             scunpacked 원본 동기화 + 패치 감지
 extract_power_rn.py      전력 핍 추출 검증용 (build_db 내장, 교차검증 시 사용)
 fetch_all_ship_slots.py  슬롯 스냅샷 생성 (FleetYards)
 enrich_turret_slots.py   터렛 호환 보강 (ship_slots.json 후처리)
+fix_empty_weapon_slots.py 빈 무장 하드포인트 복구 (게임 파일 + Wiki 호환 타입)
 ```
 
 ## 데이터 출처
@@ -31,6 +32,7 @@ enrich_turret_slots.py   터렛 호환 보강 (ship_slots.json 후처리)
 |---|---|
 | 부품 · 함선 성능 | `StarCitizenWiki/scunpacked-data` (게임 파일 덤프, 패치마다 갱신) |
 | 함선 슬롯 | FleetYards API `/v1/models/{slug}/hardpoints` (`source=game_files`만) |
+| 빈 무장 하드포인트 호환 타입 | Star Citizen Wiki API (`api.star-citizen.wiki`, `compatible_types`) |
 | 부품 구매처·가격 | UEX Corp API 2.0 + Cornerstone UIF (둘 다 커뮤니티 제보 기반) |
 | 부품 획득 경로(제작·전리품) | Star Citizen Wiki API (`api.star-citizen.wiki`) |
 | 채광 위치·확률·정제·판매처 | Sc_PadSupport JSON 스냅샷 (위치: Mining Material Finder 2.0, 판매처: UEX) 및 수동 검토한 정제 방식표 |
