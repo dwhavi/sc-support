@@ -23,7 +23,7 @@
   let SHOPS = null; // null=로딩전, false=실패
   async function loadShops() {
     if (SHOPS !== null) return SHOPS;
-    try { const r = await fetch('shops.json?v=3', { cache: 'no-store' }); SHOPS = await r.json(); }
+    try { const r = await fetch('shops.json?v=4', { cache: 'no-store' }); SHOPS = await r.json(); }
     catch (e) { SHOPS = false; }
     return SHOPS;
   }
@@ -35,6 +35,16 @@
   }
   function minPrice(cls) { const o = offers(cls); return o.length ? o[0][1] : null; }
   function anyPrice(cls) { return SHOPS && SHOPS.items[cls] ? SHOPS.items[cls][0][1] : null; }
+  // 상점 제보가 없을 때 이유: 제작 청사진 / 전리품 / 제보 자체가 없음 (shops.json acq = SC Wiki 획득 경로)
+  function missWhy(cls) {
+    if (anyPrice(cls) != null) return '다른 지역에는 있음 (지역 칩 확인)';
+    const a = SHOPS && SHOPS.acq && SHOPS.acq[cls];
+    if (a && a.craft && a.loot) return '상점 판매 기록 없음 · 제작 청사진 또는 전리품으로 획득';
+    if (a && a.craft) return '상점 판매 기록 없음 · 제작 청사진으로 제작' + (a.bp ? ` (${a.bp})` : '');
+    if (a && a.loot) return '상점 판매 기록 없음 · 전리품으로 획득';
+    if (SHOPS && SHOPS.notSold && SHOPS.notSold.includes(cls)) return 'UEX·UIF 모두 판매처 제보 없음 · 제작/전리품 경로도 확인되지 않음';
+    return '데이터 없음 · 인게임 확인 필요';
+  }
 
   // ---------- 슬롯 열거 ----------
   const STOCK_KINDS = ['weapon', 'shield', 'power', 'cooler', 'qd', 'radar'];
@@ -467,13 +477,13 @@
     });
     if (plan.missing.length) {
       h += `<div class="fit-stop fit-miss"><div class="fit-stop-h">⚠️ 구매처 미확인 (선택 지역 ${opt.sys.map(sysLabel).join('/')} 기준)</div>`
-        + plan.missing.slice().sort(lineSort).map(m => { const p = anyPrice(m.cls); const ns = SHOPS.notSold && SHOPS.notSold.includes(m.cls); return `<div class="fit-line"><span>${esc(m.name)}${m.qty > 1 ? ' ×' + m.qty : ''}</span><span class="fit-dim">${p != null ? '다른 지역에는 있음 (지역 칩 확인)' : (ns ? 'UEX·UIF 모두 등록된 판매처 없음 · 판매 여부 미확인' : '데이터 없음 · 인게임 확인 필요')}</span></div>`; }).join('') + '</div>';
+        + plan.missing.slice().sort(lineSort).map(m => `<div class="fit-line"><span>${esc(m.name)}${m.qty > 1 ? ' ×' + m.qty : ''}</span><span class="fit-dim">${missWhy(m.cls)}</span></div>`).join('') + '</div>';
     }
     if (plan.budgetRoute) h += '<div class="fit-note">예산 안에 맞추기 위해 같은 정거장보다 품목별 최저가를 우선했어요.</div>';
     if (plan.stops.length) h += `<div class="fit-total">합계 ${nf(plan.total)} aUEC <span class="fit-dim">(스테이션 묶음 기준${plan.minTotal < plan.total ? ' · 품목별 최저가 합 ' + nf(plan.minTotal) : ''})</span></div>`;
     return h;
   }
-  const shopNote = () => SHOPS ? `가격·판매처: UEX Corp + Cornerstone UIF (둘 다 커뮤니티 제보 기반) · 최신 제보 ${esc(SHOPS.meta.newestReport)} · 제보 게임 버전 ${esc(Object.keys(SHOPS.meta.reportVersions).sort().join('/'))} 혼합 (UEX는 과거 버전 제보도 유지). 3.20 이후 게임 파일에 상점 재고가 없어 모든 사이트가 제보 기반이라 실제와 다를 수 있음 — 구매 전 인게임에서 확인.` : '구매처 데이터를 불러오지 못했습니다.';
+  const shopNote = () => SHOPS ? `가격·판매처: UEX Corp + Cornerstone UIF (둘 다 커뮤니티 제보 기반) · 최신 제보 ${esc(SHOPS.meta.newestReport)} · 제보 게임 버전 ${esc(Object.keys(SHOPS.meta.reportVersions).sort().join('/'))} 혼합 (UEX는 과거 버전 제보도 유지). 상점 제보가 없는 부품의 획득 경로(제작·전리품)는 SC Wiki 기준. 3.20 이후 게임 파일에 상점 재고가 없어 모든 사이트가 제보 기반이라 실제와 다를 수 있음 — 구매 전 인게임에서 확인.` : '구매처 데이터를 불러오지 못했습니다.';
 
   // ---------- 지역 칩 ----------
   function sysChipsHTML(idAttr) {
@@ -811,6 +821,6 @@
     loadShops().then(() => { renderShopPanel(); });
     updateFitBtn();
   }
-  window.SCFIT = { enumSlots, evalAsg, optimize, auditFit, eligibleComponent, itemsFromAsg, combatMetrics, PROFILES, fitContextKey, radarVector, topRadars, combatRadarRules, radarNoteHTML, PRESETS, opt, loadShops, offers, buildPlan, openFitModal, get RES() { return RES; } };
+  window.SCFIT = { missWhy, enumSlots, evalAsg, optimize, auditFit, eligibleComponent, itemsFromAsg, combatMetrics, PROFILES, fitContextKey, radarVector, topRadars, combatRadarRules, radarNoteHTML, PRESETS, opt, loadShops, offers, buildPlan, openFitModal, get RES() { return RES; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

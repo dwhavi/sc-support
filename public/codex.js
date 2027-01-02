@@ -510,7 +510,7 @@
   async function ensureShops() {
     if (SHOPS || shopsTried) return;
     shopsTried = true;
-    try { const r = await fetch('shops.json?v=11', { cache: 'no-store' }); if (r.ok) SHOPS = await r.json(); } catch (e) { /* 없으면 구매처 미확인 */ }
+    try { const r = await fetch('shops.json?v=12', { cache: 'no-store' }); if (r.ok) SHOPS = await r.json(); } catch (e) { /* 없으면 구매처 미확인 */ }
   }
   const marketDate = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
   const marketNum = new Intl.NumberFormat('en-US', {maximumFractionDigits:6});
@@ -525,8 +525,18 @@
   }
   function shopHTML(cls) {
     const latest = shop5HTML(cls, MARKET5);
-    if (!SHOPS?.items?.[cls]?.length)
-      return latest || '<div class="cx-shop fit-dim">이전 구매처 정보 없음</div>';
+    if (!SHOPS?.items?.[cls]?.length) {
+      const a = SHOPS?.acq?.[cls];
+      let why = '이전 구매처 정보 없음';
+      if (a) {
+        if (a.craft && a.loot) why = '상점 판매 기록 없음 · 제작 청사진 또는 전리품으로 획득';
+        else if (a.craft) why = `상점 판매 기록 없음 · 제작 청사진으로 제작${a.bp ? ` (${esc(a.bp)})` : ''}`;
+        else if (a.loot) why = '상점 판매 기록 없음 · 전리품으로 획득';
+        else if (SHOPS.notSold && SHOPS.notSold.includes(cls)) why = 'UEX·Cornerstone 판매처 제보 없음 · 제작/전리품 경로도 확인되지 않음';
+        else why = 'UEX·Cornerstone 판매처 제보 없음';
+      }
+      return latest || `<div class="cx-shop fit-dim">${why}</div>`;
+    }
     const offers = SHOPS.items[cls].slice().sort((a, b) => a[1] - b[1]);
     const terms = SHOPS.terms || [];
     const rows = offers.slice(0, 5).map(([t, p]) => {
