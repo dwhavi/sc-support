@@ -21,7 +21,7 @@ let build = {}; // slotId -> component class
 // 인게임 캐패시터 삼각형은 '전력이 부족할 때만' 작동하는데, 여기서는 핍을 직접 빼는 방식이
 // 그 역할을 대신하므로 스로틀·삼각형 UI 는 두지 않는다.
 // 무기 풀: Erkul U()/Ln() — selected=min(poolSize, poolSel), poolRatio=min(1,selected/소모).
-const defaultPwr = () => ({ segOff: {}, grpOff: {}, coolerSegs: {}, coolerOff: {}, poolSel: null, groupUnits: null });
+const defaultPwr = () => ({ segOff: {}, grpOff: {}, coolerSegs: {}, coolerOff: {}, poolSel: null, groupUnits: null, erkul: false });
 let pwr = defaultPwr();
 const PWR_EPSILON = 1e-7;
 const savedPwr = () => ({ ...pwr });
@@ -35,6 +35,7 @@ function restorePwr(saved) {
     }
   }
   if (Number.isFinite(saved?.poolSel)) state.poolSel = saved.poolSel;
+  state.erkul = saved?.erkul === true; // Erkul식 Auto 모드 여부
   return state;
 }
 function pwrIsManual() {
@@ -992,6 +993,63 @@ function planPwr(rows, budget, manual) {
   return { units, requested };
 }
 
+// ---- Erkul식 Auto (관찰 기반 가설 v0.1, 미검증) ------------------------------
+// 2027-01-02 사용자가 전달한 제보 문서("Star Citizen Alpha 5.0 LIVE · 관찰 기반 알고리즘 v0.1")를
+// 그대로 옮긴 별도 배분 모드. 기존 우선순위 자동 배분(planPwr)을 대체하지 않고 나란히 둔다.
+// 문서 스스로 미확인으로 표시한 항목은 여기서도 확정하지 않는다:
+//   · ⑧ 이후 반복 순서 (문서 3장)          → 아래 ERKUL_FILL_ORDER 는 실측(16·17핍)으로 정한 잠정값
+//   · 냉각 부족 판정 기준·안전 여유 (문서 4장) → 5.0 데이터에 냉각 요구량이 없어 판정 불가(미검증)
+//   · 레이더 초기 요구량 (문서 10장 ③)      → 레이더의 최소 작동 핍(pwMinFrac)을 초기 요구량으로 본다
+// 실측 대조(Erkul 5.0.0-LIVE.13486822, Avenger Titan 기준 장비)는 docs/ERKUL_AUTO.md 참고.
+// 최소 동작 핍을 먼저 확보하는 순서 (Erkul 13~17핍 실측에서 확인).
+// 문서 3장의 초기 순서(엔진→무기→실드→레이더→생명유지→무기→레이더)를 최소 핍 기준으로 다시 세운 것이다:
+// 발전량이 모자랄 때 Erkul 은 실드를 '실드마다' 최소 핍으로 지키고 무기를 줄였다(13핍 실측).
+const ERKUL_MINIMUMS = ['engine', 'radar', 'shield', 'lifeSupport'];
+// 최소 핍 이후: 무기를 풀까지 채우고, 그다음 실드를 최대로, 마지막에 나머지 계통.
+const ERKUL_FILL_ORDER = [['weapon'], ['shield'], ['radar', 'engine', 'utility']];
+
+function erkulAutoPlan(rows, budget) {
+  const installed = new Map(rows.map(row => [row.key, row]));
+  const units = Object.fromEntries(rows.map(row => [row.key, 0]));
+  const usedPower = () => rows.reduce((sum, row) => sum + row.cost(units[row.key]), 0);
+  const coolers = rows.filter(row => row.key.startsWith('cooler:'));
+  // 1핍 추가를 임시 배분해 보고, 총전력 조건을 넘으면 되돌린다(문서 6장).
+  const put = (row, target) => {
+    if (!row) return false;
+    const next = Math.min(row.max, Math.max(0, Math.floor(target)));
+    if (next <= units[row.key]) return false;
+    const delta = row.cost(next) - row.cost(units[row.key]);
+    if (usedPower() + delta > budget + PWR_EPSILON) return false;
+    units[row.key] = next;
+    return true;
+  };
+  const putOne = key => put(installed.get(key), units[key] + 1);
+  const minimum = row => (row.minUnits != null ? row.minUnits : row.steps[0]);
+  // ① 쿨러 최소 작동 전력
+  for (const cooler of coolers) put(cooler, cooler.steps[0]);
+  // ②~⑤ 최소 동작 핍: 엔진 → 레이더 → 실드(실드마다) → 생명유지
+  for (const key of ERKUL_MINIMUMS) {
+    const row = installed.get(key);
+    if (row) put(row, minimum(row));
+  }
+  // ⑥ 남는 전력으로 무기를 풀까지
+  for (const tier of ERKUL_FILL_ORDER) {
+    for (let progress = true; progress;) {
+      progress = false;
+      for (const key of tier) {
+        const row = installed.get(key);
+        if (!row) continue;
+        if (units[key] < minimum(row)) { if (put(row, minimum(row))) progress = true; continue; }
+        if (putOne(key)) progress = true;
+      }
+    }
+  }
+  // ⑦ 냉각 부족 시 쿨러 +1 — 미검증: 5.0 데이터에 부품별 냉각 요구량이 없어 판정할 수 없다.
+  //    Erkul 실측으로는 쿨러 핍이 수요에 따라 2~3핍으로 바뀐다(같은 함선·같은 발전량에서 쿨러만 교체:
+  //    Bracer 3핍 78% ↔ Glacier 2핍 99%). 수요 모델이 생기면 여기서 coolers 에 1핍씩 더한다.
+  return { units, requested: usedPower() };
+}
+
 function pwrStart(it) {
   return Math.min(it.maxU, Math.max(1, Math.round(it.maxU * (it.c.pwMinFrac || 1 / it.maxU))));
 }
@@ -1180,12 +1238,16 @@ function fitStats({ uncapped = false } = {}) {
   for (const [gid, group] of groupItems) {
     let max = 0;
     const steps = [];
+    const starts = [];
     for (const it of group) {
       const start = (gid === 'shield' || gid === 'radar') ? pwrStart(it) : 1;
+      starts.push(start);
       steps.push(...seq(max + start, max + it.maxU));
       max += it.maxU;
     }
-    rows.push({ key: gid, max, target: selected(gid, max), steps,
+    // minUnits: 계통이 동작하는 최소 핍 합계. 실드는 '실드마다' 최소 핍이 필요하다(Erkul 실측).
+    const minUnits = starts.reduce((a, b) => a + b, 0);
+    rows.push({ key: gid, max, minUnits, target: selected(gid, max), steps,
       cost: units => {
         let left = units;
         return group.reduce((sum, it) => {
@@ -1198,8 +1260,10 @@ function fitStats({ uncapped = false } = {}) {
   if (weaponPooled) rows.push({ key: 'weapon', max: weaponCap, target: weaponTarget,
     steps: seq(1, weaponCap), cost: units => Math.min(weaponRawPower, units) });
   const manual = pwrIsManual();
+  // Erkul식 Auto 는 별도 모드다 — 수동 편집이 없을 때만 적용하고, 핍을 직접 만지면 해제된다.
+  const erkulMode = pwr.erkul === true && !manual;
   const plan = uncapped ? { units: Object.fromEntries(rows.map(row => [row.key, row.target])) } :
-    planPwr(rows, s.output, manual);
+    erkulMode ? erkulAutoPlan(rows, s.output) : planPwr(rows, s.output, manual);
   const weaponSelected = plan.units.weapon || 0;
   // Explain zero firepower only for installed guns included in the DPS model.
   const hasModeledGun = weaponItems.some(it => !it.special && (it.c.dps > 0 || it.c.sustain > 0));
@@ -1211,6 +1275,7 @@ function fitStats({ uncapped = false } = {}) {
   s.maxDemand = rows.reduce((sum, row) => sum + row.cost(row.max), 0);
   s.requestedPower = plan.requested ?? rows.reduce((sum, row) => sum + row.cost(row.target), 0);
   s.pwrManual = manual;
+  s.pwrErkul = erkulMode;
   s.pwrMissing = !uncapped && rows.some(row => {
     const key = row.key;
     if (key !== 'lifeSupport' && key !== 'engine' && !key.startsWith('cooler:')) return false;
@@ -1415,7 +1480,7 @@ function renderPwrBlocks(f, ship) {
   $('pwrSignature').innerHTML = sig('ir', ship.irTotal, '순정 적외선') + sig('em', ship.emTotal, '순정 전자기') + sig('cs', cs, '순정 단면적 최대', axis);
   const overLimit = f.short > 0;
   const demandShort = f.maxDemand > f.avail + PWR_EPSILON;
-  const mode = f.pwrManual ? '수동 배분' : '우선순위 자동 배분';
+  const mode = f.pwrErkul ? 'Erkul식 Auto · 관찰 기반 가설(미검증)' : f.pwrManual ? '수동 배분' : '우선순위 자동 배분';
   const limitNotice = f.pwrManual && f.requestedPower > f.avail + PWR_EPSILON ? ' · 수동 배분 일부 제한' : '';
   const reserveNotice = f.pwrMissing ? ' · 필수 계통 전력 부족' : '';
   $('pwrTotalBar').innerHTML = `<div class="${overLimit ? 'bad' : 'ok'}" title="실제 배분 / 발전 출력">실배분 <strong>${fmt(f.power)} / ${fmt(f.avail)}</strong> 핍</div><div class="pwr-balance" title="장착 계통을 모두 최대로 쓸 때의 요구 전력"><span class="${demandShort ? 'bad' : ''}">최대 요구 ${fmt(f.maxDemand)}핍</span> · ${mode}</div>`;
@@ -1482,6 +1547,11 @@ function renderPwrBlocks(f, ship) {
     };
   });
   rendered.find(el => el.dataset.grp === focusGrp)?.querySelector(focusKind)?.focus({ preventScroll: true });
+  const erkulBtn = $('pwrErkul');
+  if (erkulBtn) {
+    erkulBtn.setAttribute('aria-pressed', String(!!f.pwrErkul));
+    erkulBtn.classList.toggle('on', !!f.pwrErkul);
+  }
 }
 
 let pwrFeedback = '';
@@ -1491,6 +1561,7 @@ function editPwrColumn(id, cooler, { k, repeat = true, toggle = false, fillToFit
   if (!entry?.maxUnits) return false;
   const previous = pwr;
   const state = restorePwr(previous);
+  state.erkul = false; // 핍을 직접 만지면 Erkul식 Auto 에서 빠져나온다
   const existingOffs = cooler ? state.coolerOff : state.grpOff;
   const wasOff = !!existingOffs[id];
   // Copy the actual table into manual state, retaining remembered values for switched-off rows.
@@ -1722,6 +1793,18 @@ function renderFirepower(f) {
 
 $('pwrReset')?.addEventListener('click', () => {
   pwr = defaultPwr();
+  updateStats();
+});
+// Erkul식 Auto 토글: 켜면 문서 순서대로 배분하고, 끄면 기존 우선순위 자동 배분으로 돌아간다.
+$('pwrErkul')?.addEventListener('click', () => {
+  const next = restorePwr(pwr);
+  next.erkul = !next.erkul;
+  if (next.erkul) {
+    // 모드를 켜는 순간 수동 배분 상태는 버린다 — 두 배분을 같은 조건에서 비교하기 위해서다.
+    next.groupUnits = null; next.poolSel = null; next.segOff = {};
+    next.coolerSegs = {}; next.coolerOff = {};
+  }
+  pwr = next;
   updateStats();
 });
 

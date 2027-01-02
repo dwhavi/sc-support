@@ -555,7 +555,8 @@ body.cx-modal-open{overflow:hidden}
           </div>
           <div id="pwrBlocks" aria-label="계통별 전력 배분" role="group"></div>
           <div class="pwr-foot">
-            <details class="pwr-help"><summary>조작 방법</summary><p>자동 배분 순서: 레이더 → 실드 → 무기 → 생명유지 → 쿨러 → 엔진. 쿨러가 여러 개면 1번 쿨러부터 최대한 채워요. 유틸은 남는 전력으로 동작합니다. 엔진에 따로 배정하는 최소 핍은 없어요. 전력이 모자라면 원하는 계통을 올리기 전에 다른 계통에서 먼저 줄이세요.</p><p>빈 칸을 누르면 아래부터 그 칸까지 채워요. 전력이 부족하면 가능한 만큼만 채워요. 같은 칸을 다시 누르거나 우클릭하면 1핍을 뺍니다. 아이콘은 계통의 전원을 켜고 끕니다. 키보드의 화살표로도 핍을 조절할 수 있어요.</p><p>시그니처는 순정 함선 값이며 CS는 가장 큰 축입니다. 냉각 출력은 장착 쿨러의 최대 출력 대비 현재 출력이며, 과열 판정값이 아닙니다.</p><div id="pwrCoolingDetail"></div></details>
+            <details class="pwr-help"><summary>조작 방법</summary><p>자동 배분 순서: 레이더 → 실드 → 무기 → 생명유지 → 쿨러 → 엔진. 쿨러가 여러 개면 1번 쿨러부터 최대한 채워요. 유틸은 남는 전력으로 동작합니다. 엔진에 따로 배정하는 최소 핍은 없어요. 전력이 모자라면 원하는 계통을 올리기 전에 다른 계통에서 먼저 줄이세요.</p><p>빈 칸을 누르면 아래부터 그 칸까지 채워요. 전력이 부족하면 가능한 만큼만 채워요. 같은 칸을 다시 누르거나 우클릭하면 1핍을 뺍니다. 아이콘은 계통의 전원을 켜고 끕니다. 키보드의 화살표로도 핍을 조절할 수 있어요.</p><p>시그니처는 순정 함선 값이며 CS는 가장 큰 축입니다. 냉각 출력은 장착 쿨러의 최대 출력 대비 현재 출력이며, 과열 판정값이 아닙니다.</p><p><b>Erkul식 Auto</b>는 Erkul 화면을 관찰해 만든 가설(2027-01-02 제보 문서 v0.1)입니다. 쿨러 최소 전력 → 엔진 → 무기 → 실드 → 레이더 → 생명유지 → 무기 → 레이더 순으로 1핍씩 배분하고, 남는 전력은 무기·실드에 먼저 채웁니다. 문서가 미확인으로 둔 ⑧ 이후 순서와 냉각 부족 보정은 검증되지 않았습니다(5.0 데이터에 냉각 요구량이 없어 보정 판정을 할 수 없음). 핍을 직접 만지면 이 모드에서 빠집니다.</p><div id="pwrCoolingDetail"></div></details>
+            <button type="button" class="pwr-erkul" id="pwrErkul" aria-pressed="false" title="관찰 기반 가설(미검증) 순서로 배분합니다. 켜고 끄면서 우선순위 자동 배분과 비교하세요." aria-label="Erkul식 Auto 전력 배분 켜기">Erkul식 Auto <small>가설</small></button>
             <button type="button" class="pwr-reset" id="pwrReset" title="장착 부품은 유지하고 우선순위 자동 배분으로 되돌립니다" aria-label="전력 배분 초기화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6"/></svg><span>초기화</span></button>
           </div>
         </section>
