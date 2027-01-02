@@ -87,7 +87,11 @@
   };
   const profileOf = k => Object.hasOwn(PROFILES[k], opt.profiles?.[k]) ? opt.profiles[k] : Object.keys(PROFILES[k])[0];
   const selectedPreset = () => Object.hasOwn(PRESETS, opt.preset) ? opt.preset : 'combat';
-  const nonWeapons = { travel: new Set(['weapon']), tank: new Set(['weapon', 'qd', 'radar']) };
+  const nonWeapons = { travel: new Set(['weapon']), tank: new Set(['weapon', 'radar']) };
+  // 퀀텀 드라이브는 모든 취향에서 후보. 이동은 자체 기준(항행·연속·연비)으로 크게 보고,
+  // 나머지 취향은 이동 시간(10 Gm 1회 + 스풀) 항을 작게 더해 확실히 빠른 드라이브만 제안한다.
+  // 퀀텀 핍은 비행 모드 전력 계산 밖이라는 기존 결정을 그대로 둔다.
+  const QD_W = { combat: .12, stealth: .10, tank: .08 };
   const travelSupport = s => s.kind === 'shield' || s.kind === 'radar';
   // ---------- 평가 ----------
   const freshPwr = () => defaultPwr();
@@ -229,6 +233,8 @@
     return v;
   }
   const dominatesRadar = (a, b) => a.length === b.length && a.every((v, i) => v >= b[i]) && a.some((v, i) => v > b[i]);
+  // 장착 핍 = 게임값 pw(SPowerSegmentResourceUnit.units)를 올림한 값.
+  const radarPips = c => Math.max(1, Math.ceil(c.pw != null ? c.pw : 1));
   function topRadars(s, baseAsg) {
     // Stock/current equipment can stay on its own hull. Bespoke variants must
     // not leak to unrelated hulls just because their nominal size matches.
@@ -241,7 +247,15 @@
     return slots.filter(s => s.kind === 'radar').map(s => {
       const rank = topRadars(s, baseAsg);
       const fixed = locked('radar') || pinned(s);
-      return { s, ...rank, fixed, candidates: fixed ? [] : rank.top.filter(c => allowed(s, c.class, baseAsg)) };
+      const avail = fixed ? [] : rank.top.filter(c => allowed(s, c.class, baseAsg));
+      // 하드 규칙의 근거는 탐지력이다. 탐지가 같다면 핍을 더 쓸 이유가 없다.
+      // 최상위군이 하나의 탐지 벡터로 모일 때만 최소 핍을 우선하고, 그 안에서는
+      // 기존 EM·가격 tie-break 를 쓴다. 항목별 우열이 갈리는 군에서는 핍으로
+      // 탐지력을 맞바꾸지 않도록 예전 동작(비지배 후보 전체)을 유지한다.
+      const equalTier = !rank.unknown && new Set(rank.top.map(c => JSON.stringify(radarVector(c)))).size === 1;
+      const minPips = equalTier && avail.length ? Math.min(...avail.map(radarPips)) : null;
+      const candidates = equalTier ? avail.filter(c => radarPips(c) === minPips) : avail;
+      return { s, ...rank, fixed, equalTier, minPips, candidates };
     });
   }
   function radarNoteHTML(slots, asg, baseAsg) {
@@ -251,9 +265,12 @@
       const c = findComp('radar', curOf(r.s, asg));
       const satisfied = r.top.some(t => t.class === (c && c.class));
       const vectors = new Set(r.top.map(t => JSON.stringify(radarVector(t))));
+      const curPips = c ? radarPips(c) : null;
       let status = r.unknown ? '⚠️ 탐지 원본 누락: 최상위 판정 불가, 현재 장착 유지.'
         : !satisfied ? `⚠️ 최상위 탐지 조건 미충족: ${r.fixed ? '레이더 잠금 유지' : '구매 지역/구매 가능 조건 충돌'}.`
-        : `최상위 탐지군 ${r.top.length}종 중 선택${r.top.length > 1 ? (vectors.size > 1 ? ' (항목별 우열이 달라 단일 1위 없음)' : ' (탐지 성능 동률, 기존 효율·저EM 기준 유지)') : ''}.`;
+        : r.equalTier && r.minPips != null
+          ? `최상위 탐지군 ${r.top.length}종이 탐지 성능 동률 → ${curPips === r.minPips ? `최소 소모 ${r.minPips}핍 유지` : `최소 소모 ${r.minPips}핍 우선 (현재 ${curPips}핍)`}.`
+          : `최상위 탐지군 ${r.top.length}종 중 선택${r.top.length > 1 && vectors.size > 1 ? ' (항목별 우열이 달라 단일 1위 없음)' : ''}.`;
       const d = c && c.detection;
       return `<div class="fit-note">📡 <b>전투 레이더 S${r.s.size}: ${esc(c ? c.name : '미장착')}</b><br>${status}${d ? `<br>원본 감도 IR/CS/EM/RS: ${['IR','CS','EM','RS'].map(k => esc(d.Sensitivity[k])).join('/')} · 원본 Cooldown ${esc(d.Cooldown)}s` : ''}<br>감도·관통·탐지 허용·원본 Cooldown 원본값 비교. 등급/가격/조준 보조 거리는 탐지 거리로 환산하지 않음. 실제 게임 탐지 거리 실측 아님.</div>`;
     }).join('');
@@ -306,7 +323,8 @@
         const penalty = preset === 'balanced' && profile === 'core' ? .092 : swapPenalty[preset];
         const repairs = support ? slots.filter(s => travelSupport(s) && curOf(s, asg) !== curOf(s, baseAsg)).length : 0;
         v = PRESETS[preset].f(mm, base0, profile) - TIE_EM * gain(mm.em, base0.em, 1000) - penalty * count - cost - .13 * repairs
-          - (mm.powerMissing ? 10000 + mm.essential.length * 20 + mm.demandGap : 0);
+          - (mm.powerMissing ? 10000 + mm.essential.length * 20 + mm.demandGap : 0)
+          + (QD_W[preset] || 0) * lower(mm.hop, base0.hop, 5);
         memo.set(k, v);
       }
       return v;
@@ -528,8 +546,12 @@
       const names = m.essential.map(k => labels[k] || '쿨러 ' + k.split(':')[1]);
       issues.push('적용 후 필수 계통 전력 부족' + (names.length ? ': ' + names.join(', ') : '') + '.');
     }
-    if (preset === 'combat' && combatRadarRules(slots, baseAsg).some(r =>
-      r.unknown || !r.top.some(c => c.class === curOf(r.s, asg)))) issues.push('최상위 탐지 레이더 조건을 확인하거나 충족할 수 없습니다.');
+    if (preset === 'combat' && combatRadarRules(slots, baseAsg).some(r => {
+      // 탐지 동률에서 저핍 후보가 있으면 그쪽을 써야 한다. 살 수 있는 후보가 없을 때만
+      // 예전처럼 최상위군 안에 있는지만 본다(구매 조건 충돌은 별도 문구로 안내).
+      const want = r.candidates.length ? r.candidates : r.top;
+      return r.unknown || !want.some(c => c.class === curOf(r.s, asg));
+    })) issues.push('최상위 탐지 레이더 조건을 확인하거나 충족할 수 없습니다.');
     if ((opt.onlyBuy || opt.budget > 0) && plan.missing.length) issues.push('신규 부품의 구매처 또는 가격을 확인할 수 없습니다.');
     if (opt.budget > 0 && plan.total > opt.budget) issues.push('구매 경로 합계가 예산을 초과합니다.');
     return issues;
@@ -661,25 +683,27 @@
     const profile = profileOf(sel);
     const rows = {
       combat: [[combatLabels[profile], 'combat', m => m.combat[profile], nf], ['파일럿 지속 DPS', 'pilot', m => m.pilot, nf], ['터렛 지속 DPS', 'turret', m => m.turret, nf],
-        ['파일럿 탄속 차이 (m/s)', 'span', m => m.combat.span, nf], ['파일럿 실탄 무기 수', 'finite', m => m.combat.finite, nf], ['실드 HP', 'hp', m => m.hp, nf]],
+        ['파일럿 탄속 차이 (m/s)', 'span', m => m.combat.span, nf], ['파일럿 실탄 무기 수', 'finite', m => m.combat.finite, nf], ['실드 HP', 'hp', m => m.hp, nf],
+        ['10 Gm 1회 + 스풀', 'hop', m => m.hop, seconds]],
       stealth: [['비행 EM 추정', 'em', m => m.em, nf], ['비행 IR 추정', 'ir', m => m.ir, nf],
-        ['파일럿 지속 DPS', 'pilot', m => m.pilot, nf], ['실드 HP', 'hp', m => m.hp, nf]],
+        ['파일럿 지속 DPS', 'pilot', m => m.pilot, nf], ['실드 HP', 'hp', m => m.hp, nf], ['10 Gm 1회 + 스풀', 'hop', m => m.hop, seconds]],
       travel: [['10 Gm 항행', 't10', m => m.t10, seconds], ['스풀', 'spool', m => m.spool, seconds], ['쿨다운', 'cooldown', m => m.cooldown, seconds],
         ['10 Gm 1회 + 스풀', 'hop', m => m.hop, seconds], ['10 Gm × 2 + 중간 쿨다운', 'twoHops', m => m.twoHops, seconds], ['연료 (µSCU/Gm)', 'fuel', m => m.fuel, fuelUnit], ['실드 HP', 'hp', m => m.hp, nf]],
       tank: [['실드 HP', 'hp', m => m.hp, nf], ['평균 물리 피해 흡수', 'absorption', m => m.absorption, v => v == null ? '—' : nf(100 * v) + '%'],
         ['실드 재생 HP/s', 'regen', m => m.regen, nf], ['피격 후 재생 지연', 'damagedDelay', m => m.damagedDelay, seconds],
-        ['완파 후 재생 지연', 'downedDelay', m => m.downedDelay, seconds], ['8초 휴식 회복량', 'recovery', m => m.recovery, nf]],
+        ['완파 후 재생 지연', 'downedDelay', m => m.downedDelay, seconds], ['8초 휴식 회복량', 'recovery', m => m.recovery, nf],
+        ['10 Gm 1회 + 스풀', 'hop', m => m.hop, seconds]],
       balanced: [['파일럿 지속 DPS', 'pilot', m => m.pilot, nf], ['실드 HP', 'hp', m => m.hp, nf],
         ['8초 휴식 회복량', 'recovery', m => m.recovery, nf], ['10 Gm 1회 + 스풀', 'hop', m => m.hop, seconds], ['비행 EM 추정', 'em', m => m.em, nf]]
     }[sel];
     const cs = ['X', 'Y', 'Z'].filter(k => Number.isFinite(r.m.cs?.[k])).map(k => k + ' ' + nf(r.m.cs[k])).join(' · ');
     const note = {
-      combat: '보정 화력은 선택 거리와 해당 세부 기준의 비교 점수로, 명중률이나 목표물 피해량 실측이 아니에요. 탄창 데이터가 없어 실탄 소진 시간은 계산하지 않아요.',
-      stealth: `자동 배분으로 가동하는 부품의 정격치 기반 추정이며 스풀을 제외해요. 실제 탐지 거리가 아니에요.${cs ? ' 순정 방향별 CS: ' + cs + ' (부품을 바꿔도 그대로).' : ' 순정 방향별 CS 데이터 없음.'}`,
+      combat: '보정 화력은 선택 거리와 해당 세부 기준의 비교 점수로, 명중률이나 목표물 피해량 실측이 아니에요. 탄창 데이터가 없어 실탄 소진 시간은 계산하지 않아요. 퀀텀 드라이브는 10 Gm 1회 이동 시간으로 작게 반영해요.',
+      stealth: `자동 배분으로 가동하는 부품의 정격치 기반 추정이며 스풀을 제외해요. 실제 탐지 거리가 아니에요.${cs ? ' 순정 방향별 CS: ' + cs + ' (부품을 바꿔도 그대로).' : ' 순정 방향별 CS 데이터 없음.'}${profileOf('stealth') === 'approach' ? ' 조용한 접근은 퀀텀을 쓰지 않으므로 드라이브는 그대로 둬요.' : ' 퀀텀 드라이브는 이동 시간으로 작게 반영해요(비행 중 방출은 계산에서 빼요).'}`,
       travel: '10 Gm 항행값은 데이터 기준입니다. 실제 경로의 정렬·대기·급유 시간은 제외하고 함선별 최대 항속거리는 계산하지 않아요.'
         + (r.changes.some(c => travelSupport(c.s)) ? ' 기존 실드·레이더를 유지하면 필수 계통이 켜지지 않아 지원 부품도 바꿨어요.' : ''),
-      tank: '8초 동안 피격이 멈추고 실드가 완파되지 않았다고 가정해요. 회복량은 최대 HP를 넘지 않으며, 선체 장갑이나 생존 시간은 계산하지 않아요.',
-      balanced: '부품 수와 구매비에 감점을 두고, 성능이 비슷하면 낮은 EM을 우선해요. 남는 발전 핍에 따로 점수를 주지 않아요.'
+      tank: '8초 동안 피격이 멈추고 실드가 완파되지 않았다고 가정해요. 회복량은 최대 HP를 넘지 않으며, 선체 장갑이나 생존 시간은 계산하지 않아요. 퀀텀 드라이브는 이동 시간으로 작게 반영해요.',
+      balanced: '부품 수와 구매비에 감점을 두고, 성능이 비슷하면 낮은 EM을 우선해요. 남는 발전 핍에 따로 점수를 주지 않아요. 퀀텀 드라이브는 이동 시간으로 작게 반영해요.'
     }[sel];
     const tabs = Object.entries(PRESETS).map(([k, p]) => `<button class="chip${sel === k ? ' on' : ''}" data-t="${k}">${p.ico} ${p.t}</button>`).join('');
     const cmp = rows.map(([lbl, k, g, f]) => `<tr><td>${lbl}</td><td>${f(g(base0))}</td>${deltaCell(k, g(base0), g(r.m), f)}</tr>`).join('');

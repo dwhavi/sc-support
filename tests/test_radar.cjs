@@ -47,6 +47,21 @@ const unknown=JSON.parse(JSON.stringify(ordinary[0])); delete unknown.detection;
 slots=[{...slots[0],opts:[...ordinary,unknown]}];
 assert.equal(optimize().r,base.r);
 assert.match(fit.radarNoteHTML(slots,base,base),/최상위 판정 불가/);
+// 탐지가 같은 최상위군에서는 핍이 적은 쪽을 제안한다 (사용자 요청 2027-01-02).
+// 항목별 우열이 갈리는 레이더와는 핍으로 탐지력을 맞바꾸지 않는다.
+fit.opt.lock=[]; fit.opt.pins={}; fit.opt.onlyBuy=false;
+const lowPip=ordinary.find(c=>c.pw===2);
+const highPip=ordinary.find(c=>c.pw===5);
+const tierSlots=[{...slots[0],opts:[lowPip,highPip]}];
+const tierBase={r:highPip.class};
+const tier0=fit.evalAsg(tierSlots,tierBase,{});
+assert.deepEqual(fit.radarVector(lowPip),fit.radarVector(highPip));
+assert.equal(fit.optimize(tierSlots,'combat',{},tier0,tierBase).r,lowPip.class,'Equal detection: fewer pips wins');
+assert.match(fit.radarNoteHTML(tierSlots,{r:lowPip.class},tierBase),/최소 소모 2핍/);
+const weakPip=JSON.parse(JSON.stringify(lowPip)); weakPip.class='weakPip2';
+weakPip.detection.Sensitivity.RS=0.6;
+const mixSlots=[{...slots[0],opts:[weakPip,highPip]}];
+assert.equal(fit.optimize(mixSlots,'combat',{},fit.evalAsg(mixSlots,tierBase,{}),tierBase).r,highPip.class,'Lower pips with worse detection is still dominated');
 // An incomparable vector is retained, not reduced to an arbitrary sum.
 const a=JSON.parse(JSON.stringify(ordinary[0])), b=JSON.parse(JSON.stringify(ordinary[0]));
 a.class='a';b.class='b';a.detection.Sensitivity.IR=1.1;b.detection.Sensitivity.CS=1.1;

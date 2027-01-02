@@ -56,7 +56,15 @@ function boot(shops = realShops) {
   assert.notEqual(key, fit.fitContextKey());
   await fit.runFit();
   const longRun = fit.RES.results.combat;
-  assert.notEqual(rec.m.combat.finite, longRun.m.combat.finite);
+  // 취향 세부 기준은 점수에 들어가지만, 5.0 데이터에서는 아벤저 탠의 최적 무장이 두 기준 모두
+  // 레이저 캐논이라 결과가 같을 수 있다. 기준 자체가 실탄을 감점하는지는 순수 함수로 확인한다.
+  const shot = {sustain: 100, range: 2000, speed: 1200, dmgtype: ['Physical']};
+  const laser = {sustain: 100, range: 2000, speed: 1200, dmgtype: ['Energy'], capAmmo: 4, capRegen: 1};
+  const mShot = fit.combatMetrics({pilot: [shot], turret: []}, 1000, 0, 1800);
+  const mLaser = fit.combatMetrics({pilot: [laser], turret: []}, 1000, 0, 1800);
+  assert.ok(mLaser.endurance > mShot.endurance, 'endurance profile must credit renewable ammo over finite ammo');
+  assert.equal(mShot.finite, 1); assert.equal(mLaser.finite, 0);
+  assert.ok(rec.m.combat.dogfight > 0 && longRun.m.combat.endurance > 0);
   assert.equal(longRun.issues.length, 0);
   ship('drak-cutter'); fit.opt.profiles = {};
   await fit.runFit();
@@ -80,5 +88,21 @@ function boot(shops = realShops) {
   const route = mock.fit.buildPlan(basket, 100);
   assert.equal(route.total, 80); assert.equal(route.stops.length, 2); assert.ok(route.budgetRoute);
   assert.equal(mock.fit.buildPlan(basket, 79).total, 125);
-  console.log('Eligibility, essential-power gate, apply-value parity, ammo profiles, scenario invalidation, fixed travel weapons, per-hop timing, owned items and budget routing passed.');
+  // 2027-01-02: 탐지 동률이면 저핍 레이더, 퀀텀 드라이브도 후보 (F8C 실사례)
+  ship('anvl-lightning-f8c'); fit.opt.profiles = {}; fit.opt.budget = 0; fit.opt.onlyBuy = true;
+  await fit.runFit();
+  const f8 = fit.RES.results.combat;
+  assert.equal(f8.issues.length, 0);
+  const radarSlot = fit.RES.slots.find(x => x.kind === 'radar');
+  const pip = cls => Math.ceil(radarSlot.opts.find(c => c.class === cls).pw);
+  const radarNow = radarSlot.opts.find(c => c.class === f8.asg[radarSlot.id]);
+  const radarStock = radarSlot.opts.find(c => c.class === radarSlot.stock);
+  assert.deepEqual(fit.radarVector(radarNow), fit.radarVector(radarStock), 'F8C radar swap must keep detection equal');
+  assert.ok(pip(radarNow.class) < pip(radarStock.class), 'F8C radar swap must free pips');
+  const qdChange = f8.changes.find(c => c.s.kind === 'qd');
+  assert.ok(qdChange, 'combat preset must offer a quantum drive when travel time improves');
+  assert.ok(f8.m.hop < fit.RES.base0.hop, 'quantum swap must improve 10 Gm hop');
+  const stealthApproach = fit.RES.results.stealth;
+  assert.ok(!stealthApproach.changes.some(c => c.s.kind === 'qd'), 'silent approach keeps the drive');
+  console.log('Eligibility, essential-power gate, apply-value parity, ammo profiles, scenario invalidation, fixed travel weapons, per-hop timing, owned items, budget routing, equal-detection radar pips and quantum candidates passed.');
 })().catch(e => { console.error(e); process.exitCode = 1; });
