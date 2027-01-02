@@ -120,6 +120,9 @@
 #pwrPanel .pwr-delta { display: block; min-block-size: 13px; margin: 0; font-size: 9px; line-height: 13px; }
 .pwr-foot { border-top: 1px solid var(--line); padding-top: 4px; align-items: start; }
 .pwr-reset { display: flex; align-items: center; gap: 3px; padding: 3px 5px; min-height: 26px; font-size: 10px; flex: none; }
+.pwr-erkul { display: flex; align-items: center; gap: 3px; padding: 3px 6px; min-height: 26px; font-size: 10px; flex: none; border: 1px solid currentColor; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; opacity: .75; }
+.pwr-erkul small { font-size: 9px; opacity: .8; }
+.pwr-erkul.on { opacity: 1; font-weight: 700; box-shadow: inset 0 0 0 1px currentColor; }
 .pwr-help { min-width: 0; font-size: 10px; color: var(--dim); }
 .pwr-help summary { width: fit-content; cursor: pointer; padding: 5px 0; }
 .pwr-help p { margin: 4px 0; line-height: 1.5; }
