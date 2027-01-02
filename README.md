@@ -13,9 +13,9 @@ public/                  배포 대상 (Vercel 정적 호스팅)
   db.json                부품/함선 DB        ← build_db.py 산출물
   ship_slots.json        함선별 슬롯 스냅샷   ← fetch_all_ship_slots.py 산출물
   fit.js                 최적 피팅 템플릿(취향 프리셋) + 구매 목록 패널 (app.js 전역 사용)
-  shops.json             부품 구매처·가격 스냅샷 ← fetch_shops.py 산출물 (UEX Corp API)
+  shops.json             부품 구매처·가격 스냅샷 ← fetch_shops.py 산출물 (UEX + Cornerstone + SC Wiki)
 
-  fetch_shops.py           shops.json 생성 (UEX Corp API 2.0, 표준 라이브러리만)
+  fetch_shops.py           shops.json 생성 (UEX Corp API 2.0 + Cornerstone UIF + SC Wiki API, 표준 라이브러리만)
   mining.js                채광도감 UI (방법·항성계·광물 체크박스 → 확률 합산 내림차순)
   mining.json              채광 스냅샷 (Sc_PadSupport 공개 데이터로 갱신)
   build_db.py              db.json 생성 (scunpacked 원본 → 큐레이션, 단독 실행)
@@ -31,6 +31,8 @@ enrich_turret_slots.py   터렛 호환 보강 (ship_slots.json 후처리)
 |---|---|
 | 부품 · 함선 성능 | `StarCitizenWiki/scunpacked-data` (게임 파일 덤프, 패치마다 갱신) |
 | 함선 슬롯 | FleetYards API `/v1/models/{slug}/hardpoints` (`source=game_files`만) |
+| 부품 구매처·가격 | UEX Corp API 2.0 + Cornerstone UIF (둘 다 커뮤니티 제보 기반) |
+| 부품 획득 경로(제작·전리품) | Star Citizen Wiki API (`api.star-citizen.wiki`) |
 | 채광 위치·확률·정제·판매처 | Sc_PadSupport JSON 스냅샷 (위치: Mining Material Finder 2.0, 판매처: UEX) 및 수동 검토한 정제 방식표 |
 
 `data/raw/` 는 동기화된 프리스틴 원본이며 `.gitignore` 대상입니다 (`sync_data.py` 로 복구).
@@ -85,9 +87,10 @@ cd public && python3 -m http.server 8811     # 로컬 서버
   (같은 종류 슬롯 일괄 → 슬롯 개별 → 전력 쌍 이동; 다른 취향 결과도 시작점으로 사용).
   카드(마운트·터렛)는 바꾸지 않고 하위 무기만 고른다. 미사일 랙·추진부는 대상 아님.
 - **EM/IR 지표**는 부품 정격값의 합(상대 비교용). 게임 내 실제 탐지 거리가 아니다.
-- **구매처**: `shops.json` 은 `python3 fetch_shops.py` 로 UEX Corp API(커뮤니티 제보)에서 만든 스냅샷이다.
-  db.json 부품과는 **이름+사이즈**로 매칭하고, 같은 이름의 변종 class(마운트형·NPC·AA 등)는 대표 1개에만 연결한다.
-  구매처가 없는 부품은 "구매처 미확인". 패치마다 `build_db.py` 후 `fetch_shops.py` 를 다시 실행할 것.
+- **구매처**: `shops.json` 은 `python3 fetch_shops.py` 로 만든 스냅샷이다 (UEX Corp + Cornerstone UIF 상점 제보 + SC Wiki 획득 경로).
+  db.json 부품과는 **uuid(게임 엔티티 id) 우선, 이름+사이즈 보조**로 매칭하고, 같은 이름의 변종 class(마운트형·NPC·AA 등)는 대표 1개에만 연결한다.
+  상점 제보가 없는 부품은 `acq`(제작 청사진 / 전리품 / 기록 없음)로 이유를 표시하고, 판매처를 지어내지 않는다.
+  패치마다 `build_db.py` 후 `fetch_shops.py` 를 다시 실행할 것. 커버리지 근거: `docs/SHOPS_COVERAGE_2027-01-02.md`.
 - 현재 빌드가 전력 부족(전 계통 100% 가동 기준)이면 DPS 증가율이 과장돼 보일 수 있다 (UI에 경고 표시).
 
 ## 2026-11-20 패치 점검
