@@ -1001,11 +1001,12 @@ function planPwr(rows, budget, manual) {
 //   · 냉각 부족 판정 기준·안전 여유 (문서 4장) → 5.0 데이터에 냉각 요구량이 없어 판정 불가(미검증)
 //   · 레이더 초기 요구량 (문서 10장 ③)      → 레이더의 최소 작동 핍(pwMinFrac)을 초기 요구량으로 본다
 // 실측 대조(Erkul 5.0.0-LIVE.13486822, Avenger Titan 기준 장비)는 docs/ERKUL_AUTO.md 참고.
-const ERKUL_INITIAL = ['engine', 'weapon', 'shield', 'radar', 'lifeSupport', 'weapon', 'radar'];
-// ⑧ 이후 잔여 전력: 1차로 무기·실드를 번갈아 채우고, 그다음 나머지 계통으로 넘어간다.
-const ERKUL_FILL_ORDER = [['weapon', 'shield'], ['radar', 'engine', 'utility']];
-// ⑧ 레이더 +1은 2핍까지만 (Erkul 실측: 13~17핍 모두 레이더 2핍 유지)
-const ERKUL_RADAR_SECOND_PIP = 2;
+// 최소 동작 핍을 먼저 확보하는 순서 (Erkul 13~17핍 실측에서 확인).
+// 문서 3장의 초기 순서(엔진→무기→실드→레이더→생명유지→무기→레이더)를 최소 핍 기준으로 다시 세운 것이다:
+// 발전량이 모자랄 때 Erkul 은 실드를 '실드마다' 최소 핍으로 지키고 무기를 줄였다(13핍 실측).
+const ERKUL_MINIMUMS = ['engine', 'radar', 'shield', 'lifeSupport'];
+// 최소 핍 이후: 무기를 풀까지 채우고, 그다음 실드를 최대로, 마지막에 나머지 계통.
+const ERKUL_FILL_ORDER = [['weapon'], ['shield'], ['radar', 'engine', 'utility']];
 
 function erkulAutoPlan(rows, budget) {
   const installed = new Map(rows.map(row => [row.key, row]));
@@ -1023,29 +1024,29 @@ function erkulAutoPlan(rows, budget) {
     return true;
   };
   const putOne = key => put(installed.get(key), units[key] + 1);
-  // ① 쿨러 최소 작동 전력 확보
+  const minimum = row => (row.minUnits != null ? row.minUnits : row.steps[0]);
+  // ① 쿨러 최소 작동 전력
   for (const cooler of coolers) put(cooler, cooler.steps[0]);
-  // ②~⑧ 관찰된 초기 순서: 엔진 → 무기 → 실드 → 레이더 → 생명유지 → 무기 → 레이더
-  for (const [step, key] of ERKUL_INITIAL.entries()) {
+  // ②~⑤ 최소 동작 핍: 엔진 → 레이더 → 실드(실드마다) → 생명유지
+  for (const key of ERKUL_MINIMUMS) {
     const row = installed.get(key);
-    if (!row) continue; // 미장착 계통은 건너뛴다
-    if (key === 'radar') {
-      const target = step === 3 ? Math.max(units.radar, row.steps[0]) : ERKUL_RADAR_SECOND_PIP;
-      put(row, target);
-      continue;
-    }
-    putOne(key);
+    if (row) put(row, minimum(row));
   }
-  // ⑨ 냉각 부족 시 쿨러 +1 — 미검증: 5.0 게임 데이터에는 부품별 냉각 요구량이 없다.
-  //    (scunpacked ResourceNetwork 의 Coolant 소비 Rate 가 전 부품 0). 판정 근거가 생기면
-  //    여기서 coolers 에 1핍씩 더하고 다시 판정한다.
-  // ⑩ 남은 전력을 후속 순서로 배분
+  // ⑥ 남는 전력으로 무기를 풀까지
   for (const tier of ERKUL_FILL_ORDER) {
     for (let progress = true; progress;) {
       progress = false;
-      for (const key of tier) if (putOne(key)) progress = true;
+      for (const key of tier) {
+        const row = installed.get(key);
+        if (!row) continue;
+        if (units[key] < minimum(row)) { if (put(row, minimum(row))) progress = true; continue; }
+        if (putOne(key)) progress = true;
+      }
     }
   }
+  // ⑦ 냉각 부족 시 쿨러 +1 — 미검증: 5.0 데이터에 부품별 냉각 요구량이 없어 판정할 수 없다.
+  //    Erkul 실측으로는 쿨러 핍이 수요에 따라 2~3핍으로 바뀐다(같은 함선·같은 발전량에서 쿨러만 교체:
+  //    Bracer 3핍 78% ↔ Glacier 2핍 99%). 수요 모델이 생기면 여기서 coolers 에 1핍씩 더한다.
   return { units, requested: usedPower() };
 }
 
@@ -1237,12 +1238,16 @@ function fitStats({ uncapped = false } = {}) {
   for (const [gid, group] of groupItems) {
     let max = 0;
     const steps = [];
+    const starts = [];
     for (const it of group) {
       const start = (gid === 'shield' || gid === 'radar') ? pwrStart(it) : 1;
+      starts.push(start);
       steps.push(...seq(max + start, max + it.maxU));
       max += it.maxU;
     }
-    rows.push({ key: gid, max, target: selected(gid, max), steps,
+    // minUnits: 계통이 동작하는 최소 핍 합계. 실드는 '실드마다' 최소 핍이 필요하다(Erkul 실측).
+    const minUnits = starts.reduce((a, b) => a + b, 0);
+    rows.push({ key: gid, max, minUnits, target: selected(gid, max), steps,
       cost: units => {
         let left = units;
         return group.reduce((sum, it) => {
