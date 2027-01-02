@@ -23,7 +23,7 @@ sync_data.py             scunpacked 원본 동기화 + 패치 감지
 extract_power_rn.py      전력 핍 추출 검증용 (build_db 내장, 교차검증 시 사용)
 fetch_all_ship_slots.py  슬롯 스냅샷 생성 (FleetYards)
 enrich_turret_slots.py   터렛 호환 보강 (ship_slots.json 후처리)
-fix_empty_weapon_slots.py 빈 무장 하드포인트 복구 (게임 파일 + Wiki 호환 타입)
+fix_empty_weapon_slots.py 빈 무장 하드포인트 복구 (게임 파일 + Wiki 호환 타입, 짐벌 호환 포트는 무기 직결)
 ```
 
 ## 데이터 출처
